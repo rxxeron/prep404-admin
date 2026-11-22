@@ -1,0 +1,373 @@
+import React, { useState, useEffect } from 'react';
+import { AdminApiClient } from '../lib/api-client';
+
+export const LearnersDirectoryTab: React.FC = () => {
+  const [learners, setLearners] = useState<any[]>([]);
+  const [totalLearners, setTotalLearners] = useState(0);
+  const [search, setSearch] = useState('');
+  const [mediumFilter, setMediumFilter] = useState('all');
+  const [page, setPage] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Drilldown modal state
+  const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
+  const [learnerHistory, setLearnerHistory] = useState<any | null>(null);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+  const [historyTab, setHistoryTab] = useState<'exams' | 'practice' | 'profile'>('exams');
+
+  const loadLearners = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await AdminApiClient.fetchLearners({
+        search: search.trim() || undefined,
+        medium: mediumFilter !== 'all' ? mediumFilter : undefined,
+        limit: 30,
+        offset: page * 30,
+      });
+      setLearners(res.learners || []);
+      setTotalLearners(res.total || 0);
+    } catch (err: any) {
+      setError(err.message || 'Failed to load learners');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadLearners();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search, mediumFilter, page]);
+
+  const openLearnerHistory = async (id: string) => {
+    setSelectedLearnerId(id);
+    setIsHistoryLoading(true);
+    setHistoryTab('exams');
+    try {
+      const data = await AdminApiClient.fetchLearnerHistory(id);
+      setLearnerHistory(data);
+    } catch (err: any) {
+      setError(err.message || 'Failed to load learner history');
+    } finally {
+      setIsHistoryLoading(false);
+    }
+  };
+
+  const formatDate = (iso?: string | null) => {
+    if (!iso) return '—';
+    try {
+      return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    } catch {
+      return '—';
+    }
+  };
+
+  return (
+    <section className="space-y-6">
+      {/* Header & Intro */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-white/[0.08] pb-4">
+        <div>
+          <h2 className="text-base font-bold text-white">Learners Directory & Full History</h2>
+          <p className="mt-0.5 text-xs text-slate-400">
+            Search candidates, inspect complete exam attempts, practice mastery, and academic profiles.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            value={search}
+            onChange={(e) => { setPage(0); setSearch(e.target.value); }}
+            placeholder="Search name, phone, email, college..."
+            className="h-10 w-64 sm:w-80 rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-xs text-slate-200 outline-none focus:border-[#FF7A36]"
+          />
+          <select
+            value={mediumFilter}
+            onChange={(e) => { setPage(0); setMediumFilter(e.target.value); }}
+            className="h-10 rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-xs text-slate-300 outline-none focus:border-[#FF7A36]"
+          >
+            <option value="all">All Mediums</option>
+            <option value="bangla_medium">Bangla Medium</option>
+            <option value="english_version">English Version</option>
+            <option value="english_medium">English Medium</option>
+          </select>
+        </div>
+      </div>
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-rose-400/30 bg-rose-400/[0.08] p-4 text-xs text-rose-200">
+          {error}
+        </div>
+      )}
+
+      {/* Learners Table */}
+      <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#1F2937]">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-white/[0.06] bg-white/[0.02] text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <tr>
+              <th className="px-5 py-3.5">Learner Profile</th>
+              <th className="px-5 py-3.5">Medium & Institution</th>
+              <th className="px-5 py-3.5">Target Universities</th>
+              <th className="px-5 py-3.5">Performance & Submissions</th>
+              <th className="px-5 py-3.5 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/[0.04]">
+            {isLoading ? (
+              <tr><td colSpan={5} className="py-10 text-center text-slate-400">Loading candidates...</td></tr>
+            ) : learners.length === 0 ? (
+              <tr><td colSpan={5} className="py-10 text-center text-slate-400">No candidates match your search.</td></tr>
+            ) : (
+              learners.map((learner) => {
+                const targetList = Array.isArray(learner.targetUniversities) ? learner.targetUniversities : [];
+                return (
+                  <tr key={learner.id} className="hover:bg-white/[0.02] transition-colors">
+                    <td className="px-5 py-4">
+                      <div className="font-bold text-white text-sm">{learner.fullName || 'Candidate'}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">{learner.email || learner.phone || '—'}</div>
+                      <div className="font-mono text-[10px] text-slate-400 mt-0.5">ID: {learner.id.slice(0, 8)}...</div>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="font-semibold text-slate-200">{learner.institutionName || 'College not selected'}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        {learner.medium ? learner.medium.replace(/_/g, ' ') : 'Bangla Medium'} · {learner.academicBatch || 'HSC'}
+                      </div>
+                    </td>
+                    <td className="px-5 py-4">
+                      {targetList.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {targetList.map((targetUni: string, idx: number) => (
+                            <span key={idx} className="rounded-md bg-[#FF7A36]/15 px-2 py-0.5 text-[10px] font-bold text-[#FF7A36]">
+                              {targetUni}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">None selected</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        <div>
+                          <div className="font-bold text-[#FF7A36] text-xs">{learner.submissionCount || 0}</div>
+                          <div className="text-[10px] text-slate-400">Exam Attempts</div>
+                        </div>
+                        <div>
+                          <div className="font-bold text-slate-200 text-xs">{learner.topicsTracked || 0}</div>
+                          <div className="text-[10px] text-slate-400">Topics Mastered</div>
+                        </div>
+                        <div>
+                          <div className="font-bold text-amber-300 text-xs">{learner.totalXp || 0}</div>
+                          <div className="text-[10px] text-slate-400">Total XP</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <button
+                        onClick={() => openLearnerHistory(learner.id)}
+                        className="min-h-11 rounded-xl border border-[#FF7A36]/30 bg-[#FF7A36]/10 px-3 py-1.5 text-xs font-bold text-[#FF7A36] hover:bg-[#FF7A36]/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                      >
+                        Whole History →
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Pagination Bar */}
+      {totalLearners > 30 && (
+        <div className="flex items-center justify-between text-xs text-slate-400 pt-2">
+          <span>Showing {page * 30 + 1}–{Math.min((page + 1) * 30, totalLearners)} of {totalLearners.toLocaleString()} candidates</span>
+          <div className="flex gap-2">
+            <button
+              disabled={page === 0}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              className="min-h-11 rounded-lg border border-white/[0.1] px-3 py-1.5 text-slate-300 hover:bg-white/[0.05] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            >
+              Previous
+            </button>
+            <button
+              disabled={(page + 1) * 30 >= totalLearners}
+              onClick={() => setPage((p) => p + 1)}
+              className="min-h-11 rounded-lg border border-white/[0.1] px-3 py-1.5 text-slate-300 hover:bg-white/[0.05] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* WHOLE HISTORY DRILLDOWN MODAL */}
+      {/* ========================================================================= */}
+      {selectedLearnerId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 backdrop-blur-md sm:p-6"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) setSelectedLearnerId(null); }}
+        >
+          <div className="my-auto w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#161F2E] shadow-2xl">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4 bg-[#1F2937]/50">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#FF7A36]">Learner Dossier & Complete History</div>
+                <h3 className="text-base font-bold text-white mt-0.5">
+                  {learnerHistory?.learner?.fullName || 'Candidate Record'}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Joined: {formatDate(learnerHistory?.learner?.createdAt)} · Track: {learnerHistory?.learner?.track || 'General'}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedLearnerId(null)}
+                className="flex h-11 w-11 min-h-11 items-center justify-center rounded-lg text-slate-400 hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Modal Subtabs */}
+            <div className="flex border-b border-white/[0.07] px-5 bg-black/20 text-xs">
+              <button
+                onClick={() => setHistoryTab('exams')}
+                className={`min-h-11 py-3 px-4 font-semibold border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${historyTab === 'exams' ? 'border-[#FF7A36] text-[#FF7A36]' : 'border-transparent text-slate-400 hover:text-white'}`}
+              >
+                Exam Submissions ({learnerHistory?.submissions?.length || 0})
+              </button>
+              <button
+                onClick={() => setHistoryTab('practice')}
+                className={`min-h-11 py-3 px-4 font-semibold border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${historyTab === 'practice' ? 'border-[#FF7A36] text-[#FF7A36]' : 'border-transparent text-slate-400 hover:text-white'}`}
+              >
+                Practice Progress ({learnerHistory?.practiceProgress?.length || 0})
+              </button>
+              <button
+                onClick={() => setHistoryTab('profile')}
+                className={`min-h-11 py-3 px-4 font-semibold border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${historyTab === 'profile' ? 'border-[#FF7A36] text-[#FF7A36]' : 'border-transparent text-slate-400 hover:text-white'}`}
+              >
+                Academic & Contact Profile
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
+              {isHistoryLoading ? (
+                <p className="py-12 text-center text-xs text-slate-400">Loading complete learner history...</p>
+              ) : !learnerHistory ? (
+                <p className="py-12 text-center text-xs text-slate-400">Unable to load details.</p>
+              ) : (
+                <>
+                  {/* TAB 1: ALL EXAM SUBMISSIONS */}
+                  {historyTab === 'exams' && (
+                    <div className="space-y-3">
+                      {learnerHistory.submissions?.length === 0 ? (
+                        <p className="py-8 text-center text-xs text-slate-400">No exam attempts recorded yet.</p>
+                      ) : (
+                        learnerHistory.submissions.map((sub: any) => (
+                          <div
+                            key={sub.id}
+                            className="rounded-xl border border-white/[0.06] bg-black/20 p-4 space-y-2"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div>
+                                <h4 className="font-semibold text-xs text-white">{sub.examTitle || 'Exam'}</h4>
+                                <div className="text-[11px] text-slate-400 mt-0.5">
+                                  Track: {sub.examTrack || 'General'} · Submitted {formatDate(sub.submittedAt)}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className={`rounded px-2 py-0.5 text-[10px] font-bold ${sub.isPractice ? 'bg-amber-400/15 text-amber-300' : 'bg-emerald-400/15 text-emerald-300'}`}>
+                                  {sub.isPractice ? 'Practice Mode' : 'Live Official'}
+                                </span>
+                                <div className="rounded-lg bg-[#FF7A36]/15 px-3 py-1 text-xs font-bold text-[#FF7A36]">
+                                  Score: {sub.score} / {sub.totalMarks || '—'}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap gap-4 text-[11px] text-slate-300 border-t border-white/[0.04] pt-2">
+                              <span>✓ Correct: <strong className="text-emerald-400">{sub.correctCount ?? 0}</strong></span>
+                              <span>✗ Wrong: <strong className="text-rose-400">{sub.wrongCount ?? 0}</strong></span>
+                              <span>— Unanswered: <strong>{sub.unansweredCount ?? 0}</strong></span>
+                              <span>⏱ Time: <strong>{Math.round((sub.timeTakenSeconds || 0) / 60)} mins</strong></span>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB 2: PRACTICE PROGRESS */}
+                  {historyTab === 'practice' && (
+                    <div className="space-y-3">
+                      {learnerHistory.practiceProgress?.length === 0 ? (
+                        <p className="py-8 text-center text-xs text-slate-400">No practice drill records found.</p>
+                      ) : (
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {learnerHistory.practiceProgress.map((p: any, idx: number) => (
+                            <div key={idx} className="rounded-xl border border-white/[0.06] bg-black/20 p-3">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="font-semibold text-xs text-slate-200">{p.topicName || 'Topic'}</div>
+                                <span className="font-bold text-xs text-emerald-400">
+                                  {Math.round(Number(p.accuracyRate || 0) * 100)}%
+                                </span>
+                              </div>
+                              <div className="mt-1 text-[10px] text-slate-400">
+                                Subject: {p.subjectName || 'General'} · {p.totalAttempts || 0} Attempts ({p.correctCount || 0} Correct)
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB 3: ACADEMIC PROFILE */}
+                  {historyTab === 'profile' && (
+                    <div className="space-y-4 text-xs">
+                      <div className="rounded-xl border border-white/[0.06] bg-black/20 p-4 space-y-3">
+                        <h4 className="font-bold text-slate-200 uppercase tracking-wider text-[11px]">Personal & Contact Details</h4>
+                        <div className="grid grid-cols-2 gap-3 text-slate-300">
+                          <div>Name: <strong className="text-white">{learnerHistory.learner?.fullName}</strong></div>
+                          <div>Email: <strong className="text-white">{learnerHistory.learner?.email || '—'}</strong></div>
+                          <div>Phone: <strong className="text-white">{learnerHistory.learner?.phone || '—'}</strong></div>
+                          <div>Medium: <strong className="text-white">{learnerHistory.learner?.medium || '—'}</strong></div>
+                          <div>Batch: <strong className="text-white">{learnerHistory.learner?.academicBatch || '—'}</strong></div>
+                          <div>Institution: <strong className="text-white">{learnerHistory.learner?.institutionName || '—'}</strong></div>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-white/[0.06] bg-black/20 p-4 space-y-3">
+                        <h4 className="font-bold text-slate-200 uppercase tracking-wider text-[11px]">Academic Records (HSC / SSC / O-A Levels)</h4>
+                        <div className="grid grid-cols-2 gap-3 text-slate-300">
+                          <div>HSC Group: <strong className="text-white">{learnerHistory.learner?.hscGroup || '—'}</strong></div>
+                          <div>HSC GPA: <strong className="text-white">{learnerHistory.learner?.hscGpa || '—'}</strong></div>
+                          <div>SSC Group: <strong className="text-white">{learnerHistory.learner?.sscGroup || '—'}</strong></div>
+                          <div>SSC GPA: <strong className="text-white">{learnerHistory.learner?.sscGpa || '—'}</strong></div>
+                          <div>A-Level Board: <strong className="text-white">{learnerHistory.learner?.aLevelBoard || '—'}</strong></div>
+                          <div>A-Level Grades: <strong className="text-white">{learnerHistory.learner?.aLevelGrades || '—'}</strong></div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="border-t border-white/[0.08] px-5 py-3 bg-[#1F2937]/50 flex justify-end">
+              <button
+                onClick={() => setSelectedLearnerId(null)}
+                className="h-11 min-h-11 rounded-xl border border-white/[0.1] px-4 text-xs font-semibold text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+};

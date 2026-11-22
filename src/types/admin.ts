@@ -1,0 +1,180 @@
+export type StaffRole = 'setter' | 'moderator' | 'scheduler' | 'support' | 'super_admin';
+
+export interface StaffUser {
+  userId: string;
+  email: string;
+  name: string;
+  role: StaffRole;
+  token?: string;
+}
+
+export interface StaffDirectoryEntry {
+  id: string;
+  email: string;
+  username: string;
+  fullName: string;
+  role: StaffRole;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface QuestionOption {
+  id: string;
+  text: string;
+  isCorrect?: boolean;
+}
+
+export interface CurriculumTopic {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export interface CurriculumSubject {
+  id: string;
+  slug: string;
+  name: string;
+  topics: CurriculumTopic[];
+}
+
+export interface QuestionDraft {
+  id?: string;
+  subjectId: string;
+  subjectName?: string;
+  topicId: string;
+  topicName?: string;
+  questionText: string;
+  hasMath: boolean;
+  options: QuestionOption[];
+  correctOption: string;
+  explanation: string;
+  hints: string[];
+  difficulty: number;
+  targetUniversityId?: string | null;
+  targetUniversityName?: string | null;
+  targetTrack?: 'engineering' | 'humanities' | 'business' | 'sciences' | 'pharmacy' | 'architecture' | 'law' | null;
+  language?: 'bangla' | 'english' | 'mixed';
+  optionCount?: number;
+  correctOptionCount?: number;
+  isExamReady?: boolean;
+  setterName: string;
+  status?: 'draft' | 'under_review' | 'approved' | 'rejected';
+  examAppearances?: QuestionExamAppearance[];
+  createdAt?: string;
+}
+
+export interface QuestionExamAppearance {
+  examId: string;
+  examTitle: string;
+  track?: string;
+  status: 'draft' | 'scheduled' | 'live' | 'ended';
+  startsAt?: string | null;
+  endsAt?: string | null;
+  isUpcoming: boolean;
+}
+
+export interface QuestionTargetOption { id: string; name: string; code: string }
+
+export interface QuestionBankPage {
+  questions: QuestionDraft[];
+  total: number;
+}
+
+export interface DeployedExamMetadata {
+  id: string;
+  slug: string;
+  title: string;
+  track: string;
+  durationMinutes: number;
+  totalMarks: number;
+  negativeMark: number;
+  questionCount: number;
+  totalSubmissions?: number;
+  shareableUrl: string;
+  startsAt: string;
+  endsAt?: string | null;
+  status?: 'draft' | 'scheduled' | 'live' | 'completed' | 'cancelled';
+  isActive?: boolean;
+  isDraft?: boolean;
+  targetUniversityId?: string | null;
+  deployedAt: string;
+}
+
+export interface TelemetryData {
+  slug: string;
+  totalSubmissions: number;
+  totalMarks: number;
+  summary?: {
+    totalSubmissions: number;
+    averageScore: number | null;
+    medianScore: number | null;
+    lowestScore: number | null;
+    highestScore: number | null;
+    averageTimeSeconds: number | null;
+    scoreDistribution: Array<{ label: string; count: number }>;
+  };
+  sessions?: { available: boolean; starts: number; completions: number; failures: number; completionRate: number | null };
+  leaderboard: Array<{
+    rank: number;
+    candidateName: string;
+    score: number;
+    timeTaken?: number;
+  }>;
+  generatedAt: string;
+}
+
+export interface AdminOverviewStats {
+  totalQuestions: number;
+  deployableQuestionCount?: number;
+  activeExamsCount: number;
+  totalSubmissions: number;
+  subjectCounts: Record<string, number>;
+  recentExams: Array<{
+    slug: string;
+    title: string;
+    deployedAt: string;
+    shareableUrl: string;
+  }>;
+}
+
+export interface NotificationHistoryItem {
+  title: string;
+  body: string;
+  imageUrl?: string;
+  eventType: string;
+  actionType: string;
+  targetRoute?: string;
+  recipientCount: number;
+  readCount: number;
+  createdAt: string;
+}
+
+export interface NotificationTelemetryCount {
+  event: string;
+  count: number;
+}
+
+export interface ActiveDeviceCount {
+  platform: string;
+  count: number;
+}
+
+export interface NotificationHistoryResponse {
+  success: boolean;
+  history: NotificationHistoryItem[];
+  telemetry: NotificationTelemetryCount[];
+  activeDevices: ActiveDeviceCount[];
+}
+
+export interface BroadcastNotificationPayload {
+  audience: 'all' | 'university' | 'user';
+  universityCode?: string;
+  userId?: string;
+  title: string;
+  body: string;
+  imageUrl?: string;
+  eventType?: string;
+  actionType?: 'app_open' | 'deep_link' | 'web_link';
+  targetRoute?: string;
+  externalUrl?: string;
+}

@@ -1,0 +1,338 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { QuestionDraft, QuestionTargetOption } from '../types/admin';
+import { KaTeXPreview } from './katex-preview';
+import { AdminApiClient } from '../lib/api-client';
+import { CurriculumSubject } from '../types/admin';
+
+interface QuestionBuilderFormProps {
+  onSave: (draft: QuestionDraft) => Promise<void>;
+  isLoading?: boolean;
+  initialDraft?: QuestionDraft;
+}
+
+export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave, isLoading = false, initialDraft }) => {
+  const [subjects, setSubjects] = useState<CurriculumSubject[]>([]);
+  const [targets, setTargets] = useState<QuestionTargetOption[]>([]);
+  const [curriculumLoading, setCurriculumLoading] = useState(true);
+  const [curriculumError, setCurriculumError] = useState<string | null>(null);
+  const [subjectId, setSubjectId] = useState(initialDraft?.subjectId || '');
+  const [topicId, setTopicId] = useState(initialDraft?.topicId || '');
+  const [questionText, setQuestionText] = useState(initialDraft?.questionText || '');
+  const [options, setOptions] = useState(initialDraft?.options?.length ? initialDraft.options.map((option) => ({ id: option.id, text: option.text })) : [
+    { id: 'A', text: '' },
+    { id: 'B', text: '' },
+    { id: 'C', text: '' },
+    { id: 'D', text: '' },
+  ]);
+  const [correctOption, setCorrectOption] = useState(initialDraft?.correctOption || 'A');
+  const [explanation, setExplanation] = useState(initialDraft?.explanation || '');
+  const [hint1, setHint1] = useState(initialDraft?.hints?.[0] || '');
+  const [hint2, setHint2] = useState(initialDraft?.hints?.[1] || '');
+  const [difficulty, setDifficulty] = useState(initialDraft?.difficulty ?? 1.2);
+  const [targetUniversityId, setTargetUniversityId] = useState(initialDraft?.targetUniversityId || '');
+  const [targetTrack, setTargetTrack] = useState<NonNullable<QuestionDraft['targetTrack']> | ''>(initialDraft?.targetTrack || '');
+  const [language, setLanguage] = useState<QuestionDraft['language']>(initialDraft?.language || 'mixed');
+  const [savedSuccess, setSavedSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    AdminApiClient.fetchCurriculum()
+      .then((items) => {
+        if (!mounted) return;
+        setSubjects(items);
+        if (!initialDraft) setSubjectId(items[0]?.id || '');
+      })
+      .catch((error) => {
+        if (mounted) setCurriculumError(error instanceof Error ? error.message : 'Unable to load curriculum');
+      })
+      .finally(() => { if (mounted) setCurriculumLoading(false); });
+    AdminApiClient.fetchQuestionTargets().then((items) => { if (mounted) setTargets(items); }).catch(() => {
+      if (mounted) setSaveError('University targeting options could not be loaded. You can still save questions without an institution target.');
+    });
+    return () => { mounted = false; };
+  }, [initialDraft]);
+
+  const topics = useMemo(() => subjects.find((subject) => subject.id === subjectId)?.topics || [], [subjects, subjectId]);
+
+  const handleOptionChange = (index: number, text: string) => {
+    const updated = [...options];
+    updated[index] = { ...updated[index], text };
+    setOptions(updated);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaveError(null);
+    setSavedSuccess(false);
+    try {
+      await onSave({
+        subjectId,
+        topicId: topicId || '',
+        questionText,
+        hasMath: /\$[^$]+\$/.test(questionText),
+        options,
+        correctOption,
+        explanation,
+        hints: [hint1, hint2].filter(Boolean),
+        difficulty,
+        targetUniversityId: targetUniversityId || null,
+        targetTrack: targetTrack || null,
+        language: language || 'mixed',
+        setterName: 'Faculty Setter',
+      });
+      setSavedSuccess(true);
+      window.setTimeout(() => setSavedSuccess(false), 4000);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Unable to save this question');
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 gap-5 font-sans 2xl:grid-cols-[1.05fr_0.95fr]">
+      {/* Left Pane: Authoring Form */}
+      <form onSubmit={handleSubmit} className="space-y-5 rounded-2xl border border-white/[0.08] bg-[#1F2937] p-5 shadow-xl sm:p-6">
+        <div className="flex items-center justify-between border-b border-white/[0.06] pb-4">
+          <div>
+            <h2 className="text-base font-semibold text-white">{initialDraft ? 'Revise question' : 'Create a question'}</h2>
+            <p className="mt-1 text-xs text-slate-400">Complete the content and choose the correct answer.</p>
+          </div>
+          <span className="rounded-lg border border-[#FFD166]/20 bg-[#FFD166]/10 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#FFD166]">
+            Review required
+          </span>
+        </div>
+
+        <p className="-mt-2 text-xs leading-relaxed text-slate-400">
+          {initialDraft ? 'Submitting a correction unpublishes the current version until a reviewer approves the update.' : 'New questions remain unpublished until a reviewer approves them.'} Review the answer and explanation before submitting.
+        </p>
+
+        {curriculumError && (
+          <div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/[0.06] p-3 text-xs text-rose-200">
+            {curriculumError}. The curriculum service must be available to save a question.
+          </div>
+        )}
+
+        {/* Taxonomy Row */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="question-subject" className="mb-1.5 block text-xs font-semibold text-slate-300">Subject</label>
+            <select
+              id="question-subject"
+              value={subjectId}
+              onChange={(e) => { setSubjectId(e.target.value); setTopicId(''); }}
+              disabled={curriculumLoading || !subjects.length}
+              className="h-11 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none transition-colors focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36] disabled:opacity-50"
+              required
+            >
+              <option value="">{curriculumLoading ? 'Loading subjects…' : 'Select subject'}</option>
+              {subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="question-institution" className="mb-1.5 block text-xs font-semibold text-slate-300">Institution target</label>
+            <select id="question-institution" value={targetUniversityId} onChange={(e) => setTargetUniversityId(e.target.value)} className="h-11 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]">
+              <option value="">General question</option>
+              {targets.map((target) => <option key={target.id} value={target.id}>{target.name} · {target.code}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="question-track" className="mb-1.5 block text-xs font-semibold text-slate-300">Target track</label>
+            <select id="question-track" value={targetTrack} onChange={(e) => setTargetTrack(e.target.value as typeof targetTrack)} className="h-11 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]">
+              <option value="">General / any track</option>
+              <option value="engineering">Engineering</option>
+              <option value="humanities">Humanities</option>
+              <option value="business">Business</option>
+              <option value="sciences">Sciences</option>
+              <option value="pharmacy">Pharmacy</option>
+              <option value="architecture">Architecture</option>
+              <option value="law">Law</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="question-language" className="mb-1.5 block text-xs font-semibold text-slate-300">Language</label>
+            <select id="question-language" value={language || 'mixed'} onChange={(e) => setLanguage(e.target.value as QuestionDraft['language'])} className="h-11 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]">
+              <option value="bangla">Bangla</option>
+              <option value="english">English</option>
+              <option value="mixed">Mixed / both</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="question-topic" className="mb-1.5 block text-xs font-semibold text-slate-300">Topic</label>
+            <select id="question-topic" required value={topicId} onChange={(e) => setTopicId(e.target.value)} disabled={!topics.length} className="h-11 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none transition-colors focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36] disabled:opacity-50">
+              <option value="">{topics.length ? 'Select a topic' : 'No topics available'}</option>
+              {topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="question-difficulty" className="mb-1.5 block text-xs font-semibold text-slate-300">Difficulty (0.5–2.5)</label>
+            <input
+              id="question-difficulty"
+              type="number"
+              step="0.1"
+              min="0.5"
+              max="2.5"
+              value={difficulty}
+              onChange={(e) => setDifficulty(parseFloat(e.target.value))}
+              className="h-11 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            />
+          </div>
+        </div>
+
+        {/* Question Text */}
+        <div>
+          <label htmlFor="question-body" className="mb-1.5 block text-xs font-semibold text-slate-300">
+            Question body <span className="font-normal text-slate-400">(Use $…$ for inline math and $$…$$ for display math)</span>
+          </label>
+          <textarea
+            id="question-body"
+            rows={3}
+            value={questionText}
+            onChange={(e) => setQuestionText(e.target.value)}
+            className="w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 py-3 text-sm leading-relaxed text-slate-100 outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            placeholder="Type question with LaTeX..."
+            required
+          />
+        </div>
+
+        {/* 4-Option Matrix */}
+        <div className="space-y-2">
+          <div className="mb-2 flex items-center justify-between">
+            <label className="text-xs font-semibold text-slate-300">Answer options</label>
+            <span className="text-[11px] text-slate-400">Select the radio for the correct answer</span>
+          </div>
+          {options.map((opt, idx) => (
+            <div key={opt.id} className="flex items-center gap-3">
+              <input
+                type="radio"
+                name="correctOption"
+                aria-label={`Mark option ${opt.id} as correct`}
+                checked={correctOption === opt.id}
+                onChange={() => setCorrectOption(opt.id)}
+                className="h-4 w-4 accent-[#FF7A36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+              />
+              <span className="w-6 font-bold text-xs text-slate-400">{opt.id}</span>
+              <input
+                type="text"
+                value={opt.text}
+                onChange={(e) => handleOptionChange(idx, e.target.value)}
+                aria-label={`Option ${opt.id} text`}
+                className="h-10 min-w-0 flex-1 rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                placeholder={`Option ${opt.id} LaTeX`}
+                required
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* Explanation & Hints */}
+        <div>
+          <label htmlFor="question-explanation" className="mb-1.5 block text-xs font-semibold text-slate-300">Explanation</label>
+          <textarea
+            id="question-explanation"
+            rows={2}
+            value={explanation}
+            onChange={(e) => setExplanation(e.target.value)}
+            className="w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 py-3 text-sm leading-relaxed text-slate-100 outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            placeholder="Detailed explanation with math..."
+            required
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="question-hint-1" className="mb-1.5 block text-xs font-semibold text-slate-300">Hint 1 <span className="font-normal text-slate-400">(optional)</span></label>
+            <input
+              id="question-hint-1"
+              type="text"
+              value={hint1}
+              onChange={(e) => setHint1(e.target.value)}
+              className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            />
+          </div>
+          <div>
+            <label htmlFor="question-hint-2" className="mb-1.5 block text-xs font-semibold text-slate-300">Hint 2 <span className="font-normal text-slate-400">(optional)</span></label>
+            <input
+              id="question-hint-2"
+              type="text"
+              value={hint2}
+              onChange={(e) => setHint2(e.target.value)}
+              className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={isLoading || curriculumLoading || !subjects.length}
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#FF7A36] py-3 text-sm font-bold text-white shadow-lg shadow-[#FF7A36]/20 transition-colors hover:bg-[#e66c2d] disabled:cursor-wait disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+        >
+          {isLoading ? 'Submitting…' : initialDraft ? 'Submit correction for review' : 'Submit question for review'}
+        </button>
+
+        {saveError && <div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/[0.06] p-3 text-sm text-rose-200">{saveError}</div>}
+
+        {savedSuccess && (
+          <div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] p-3 text-sm text-emerald-200">
+            Question submitted for review. It will be published after approval.
+          </div>
+        )}
+      </form>
+
+      {/* Right Pane: Live KaTeX Student Preview */}
+      <div className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#1F2937] p-5 shadow-xl sm:p-6">
+        <div>
+          <div className="mb-4 flex items-center justify-between border-b border-white/[0.06] pb-4">
+            <div>
+              <h2 className="text-base font-semibold text-white">Student preview</h2>
+              <p className="mt-1 text-xs text-slate-400">Live rendering of the question and answer choices</p>
+            </div>
+            <span className="rounded-lg border border-white/[0.08] bg-white/[0.025] px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Preview</span>
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111827] p-5 shadow-inner">
+            <div className="flex items-center justify-between mb-3 text-xs text-slate-400">
+              <span>Question 01 of 25</span>
+              <span className="font-semibold text-[#FFD166] font-mono">1.0 Mark</span>
+            </div>
+
+            <KaTeXPreview content={questionText} className="text-base font-medium leading-relaxed mb-6" />
+
+            <div className="space-y-3">
+              {options.map((opt) => {
+                const isSelected = correctOption === opt.id;
+                return (
+                  <div
+                    key={opt.id}
+                    className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${
+                      isSelected
+                        ? 'bg-[#FF7A36]/15 border-[#FF7A36] text-white shadow-sm'
+                        : 'bg-[#1F2937] border-white/[0.07] text-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center ${
+                        isSelected ? 'bg-[#FF7A36] text-white' : 'bg-white/[0.06] text-slate-400'
+                      }`}
+                    >
+                      {opt.id}
+                    </span>
+                    <KaTeXPreview content={opt.text} className="text-sm font-mono" />
+                    {isSelected && <span className="ml-auto text-xs font-semibold text-[#FF7A36]">Correct answer</span>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Explanation Card */}
+        <div className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.025] p-4">
+          <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.15em] text-slate-400">
+            Explanation preview
+          </div>
+          <KaTeXPreview content={explanation} className="text-xs text-slate-300 leading-relaxed" />
+        </div>
+      </div>
+    </div>
+  );
+};
