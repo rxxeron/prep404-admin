@@ -27,6 +27,14 @@ export const UniversityAcademicsTab: React.FC = () => {
   const [editingProgram, setEditingProgram] = useState<any | null>(null);
   const [isCreatingProgram, setIsCreatingProgram] = useState(false);
 
+  // Editing Academic Unit (Faculty/School) modal
+  const [editingUnit, setEditingUnit] = useState<any | null>(null);
+  const [isCreatingUnit, setIsCreatingUnit] = useState(false);
+
+  // Editing Admission Cycle / Slot modal
+  const [editingCycle, setEditingCycle] = useState<any | null>(null);
+  const [isCreatingCycle, setIsCreatingCycle] = useState(false);
+
   // Institutions state
   const [institutions, setInstitutions] = useState<any[]>([]);
   const [instTotal, setInstTotal] = useState(0);
@@ -227,6 +235,74 @@ export const UniversityAcademicsTab: React.FC = () => {
       await loadUniDetails(selectedUniId);
     } catch (err: any) {
       setActionError(err.message || 'Failed to save program');
+    }
+  };
+
+  // Academic Unit (Faculty/School) save
+  const handleSaveAcademicUnit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!selectedUniId) return;
+    setActionError(null);
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+
+    const payload = {
+      name: String(formData.get('name') || '').trim(),
+      shortCode: String(formData.get('shortCode') || '').trim() || null,
+      unitType: String(formData.get('unitType') || 'faculty').trim(),
+    };
+
+    try {
+      if (editingUnit) {
+        await AdminApiClient.updateAcademicUnit(editingUnit.id, payload);
+        flashSuccess('Faculty / Academic Unit updated successfully!');
+      } else {
+        await AdminApiClient.createAcademicUnit(selectedUniId, payload);
+        flashSuccess('Faculty / Academic Unit created successfully!');
+      }
+      setEditingUnit(null);
+      setIsCreatingUnit(false);
+      await loadUniDetails(selectedUniId);
+    } catch (err: any) {
+      setActionError(err.message || 'Failed to save academic unit');
+    }
+  };
+
+  // Admission Cycle / Slot save
+  const handleSaveAdmissionCycle = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!selectedUniId) return;
+    setActionError(null);
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+
+    const payload = {
+      season: String(formData.get('season') || 'Spring').trim(),
+      academicYear: Number(formData.get('academicYear')) || 2026,
+      status: String(formData.get('status') || 'upcoming').trim(),
+      slotNumber: Number(formData.get('slotNumber')) || 1,
+      slotTitle: String(formData.get('slotTitle') || '').trim() || null,
+      examDate: String(formData.get('examDate') || '').trim(),
+      examTime: String(formData.get('examTime') || '').trim() || null,
+      applicationDeadline: String(formData.get('applicationDeadline') || '').trim() || null,
+      applicationFee: String(formData.get('applicationFee') || '৳ 1,500').trim(),
+      venue: String(formData.get('venue') || '').trim() || null,
+      notes: String(formData.get('notes') || '').trim() || null,
+    };
+
+    try {
+      if (editingCycle) {
+        await AdminApiClient.updateAdmissionCycle(editingCycle.id, payload);
+        flashSuccess('Admission cycle updated successfully!');
+      } else {
+        await AdminApiClient.createAdmissionCycle(selectedUniId, payload);
+        flashSuccess('Admission cycle created successfully!');
+      }
+      setEditingCycle(null);
+      setIsCreatingCycle(false);
+      await loadUniDetails(selectedUniId);
+    } catch (err: any) {
+      setActionError(err.message || 'Failed to save admission cycle');
     }
   };
 
@@ -483,6 +559,135 @@ export const UniversityAcademicsTab: React.FC = () => {
                       </a>
                     )}
                   </div>
+                </div>
+
+                {/* Faculties & Academic Units */}
+                <div className="rounded-2xl border border-white/[0.08] bg-[#1F2937] p-5 space-y-4">
+                  <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+                    <div>
+                      <h4 className="text-sm font-bold text-white">Faculties & Academic Units ({selectedUniDetails.units?.length || 0})</h4>
+                      <p className="text-xs text-slate-400">Schools, faculties, and academic divisions governing degree programs.</p>
+                    </div>
+                    <button
+                      onClick={() => { setEditingUnit(null); setIsCreatingUnit(true); }}
+                      className="min-h-11 rounded-lg bg-[#FF7A36] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#e66c2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                    >
+                      + Add Faculty / Unit
+                    </button>
+                  </div>
+
+                  {selectedUniDetails.units?.length === 0 ? (
+                    <p className="py-4 text-xs text-slate-400">No faculties or academic units defined yet.</p>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {selectedUniDetails.units?.map((u: any) => (
+                        <div key={u.id} className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-black/20 p-3">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              {u.shortCode && (
+                                <span className="rounded bg-sky-400/15 px-1.5 py-0.5 text-[10px] font-mono text-sky-300">
+                                  {u.shortCode}
+                                </span>
+                              )}
+                              <span className="font-semibold text-xs text-slate-200">{u.name}</span>
+                            </div>
+                            <div className="text-[10px] text-slate-400 mt-1 capitalize">
+                              Type: {u.unitType} · {u.programCount ?? 0} Programs
+                            </div>
+                          </div>
+                          <div className="flex gap-1">
+                            <button
+                              onClick={() => { setEditingUnit(u); setIsCreatingUnit(false); }}
+                              className="min-h-11 px-2 text-[11px] text-[#FF7A36] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                            >
+                              Edit
+                            </button>
+                            <span className="text-slate-400 self-center">·</span>
+                            <button
+                              onClick={async () => {
+                                if (confirm(`Remove faculty "${u.name}"?`)) {
+                                  await AdminApiClient.deleteAcademicUnit(u.id);
+                                  flashSuccess('Academic unit removed.');
+                                  if (selectedUniId) await loadUniDetails(selectedUniId);
+                                }
+                              }}
+                              className="min-h-11 px-2 text-[11px] text-rose-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                            >
+                              Del
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Admission Cycles & Test Slots */}
+                <div className="rounded-2xl border border-white/[0.08] bg-[#1F2937] p-5 space-y-4">
+                  <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+                    <div>
+                      <h4 className="text-sm font-bold text-white">Admission Cycles & Test Slots ({selectedUniDetails.cycles?.length || 0})</h4>
+                      <p className="text-xs text-slate-400">Manage real intake windows, slot dates, fees, and application deadlines.</p>
+                    </div>
+                    <button
+                      onClick={() => { setEditingCycle(null); setIsCreatingCycle(true); }}
+                      className="min-h-11 rounded-lg bg-[#FF7A36] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#e66c2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                    >
+                      + Add Cycle / Slot
+                    </button>
+                  </div>
+
+                  {selectedUniDetails.cycles?.length === 0 ? (
+                    <p className="py-4 text-xs text-slate-400">No admission cycles or exam slots scheduled.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {selectedUniDetails.cycles?.map((c: any) => (
+                        <div key={c.id} className="rounded-xl border border-white/[0.06] bg-black/20 p-4">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-xs text-white">{c.slotTitle || `Slot ${c.slotNumber}`}</span>
+                                <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${c.status === 'upcoming' ? 'bg-emerald-500/20 text-emerald-300' : c.status === 'active' ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-700 text-slate-300'}`}>
+                                  {c.status}
+                                </span>
+                              </div>
+                              <div className="mt-1.5 flex flex-wrap gap-3 text-[11px] text-slate-400">
+                                <span><strong>Season:</strong> {c.season} {c.academicYear}</span>
+                                <span>·</span>
+                                <span><strong>Exam Date:</strong> {c.examDate} ({c.examTime || 'TBA'})</span>
+                                <span>·</span>
+                                <span><strong>Fee:</strong> {c.applicationFee}</span>
+                                <span>·</span>
+                                <span><strong>Deadline:</strong> {c.applicationDeadline ? c.applicationDeadline.split('T')[0] : 'N/A'}</span>
+                              </div>
+                              {c.venue && <div className="mt-1 text-[11px] text-slate-300"><strong>Venue:</strong> {c.venue}</div>}
+                              {c.notes && <div className="mt-1 text-[10px] text-slate-400 italic">{c.notes}</div>}
+                            </div>
+                            <div className="flex gap-2">
+                              <button
+                                onClick={() => { setEditingCycle(c); setIsCreatingCycle(false); }}
+                                className="min-h-11 rounded px-2.5 py-1 text-[11px] text-[#FF7A36] hover:bg-[#FF7A36]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  if (confirm(`Delete admission cycle "${c.slotTitle || c.season}"?`)) {
+                                    await AdminApiClient.deleteAdmissionCycle(c.id);
+                                    flashSuccess('Admission cycle removed.');
+                                    if (selectedUniId) await loadUniDetails(selectedUniId);
+                                  }
+                                }}
+                                className="min-h-11 rounded px-2.5 py-1 text-[11px] text-rose-400 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Admission Test Patterns (Exam Types) */}
@@ -840,6 +1045,15 @@ export const UniversityAcademicsTab: React.FC = () => {
                 <label className="text-slate-300 font-semibold mb-1 block">Program Name *</label>
                 <input required name="name" defaultValue={editingProgram?.name} placeholder="e.g. B.Sc. in Computer Science & Engineering" className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200" />
               </div>
+              <div>
+                <label className="text-slate-300 font-semibold mb-1 block">Faculty / Academic Unit</label>
+                <select name="academicUnitId" defaultValue={editingProgram?.academicUnitId || ''} className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200">
+                  <option value="">General / Unassigned</option>
+                  {selectedUniDetails?.units?.map((u: any) => (
+                    <option key={u.id} value={u.id}>{u.name} ({u.shortCode || u.unitType})</option>
+                  ))}
+                </select>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-slate-300 font-semibold mb-1 block">Track Category *</label>
@@ -870,6 +1084,112 @@ export const UniversityAcademicsTab: React.FC = () => {
             <div className="flex justify-end gap-2 pt-2 border-t border-white/[0.06]">
               <button type="button" onClick={() => { setEditingProgram(null); setIsCreatingProgram(false); }} className="h-11 min-h-11 rounded-xl border border-white/[0.1] px-4 text-xs font-semibold text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Cancel</button>
               <button type="submit" className="h-11 min-h-11 rounded-xl bg-[#FF7A36] px-4 text-xs font-bold text-white hover:bg-[#e66c2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Save Program</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: CREATE / EDIT ACADEMIC UNIT (FACULTY / SCHOOL) */}
+      {/* ========================================================================= */}
+      {(editingUnit || isCreatingUnit) && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <form onSubmit={handleSaveAcademicUnit} className="w-full max-w-md space-y-4 rounded-2xl border border-white/[0.1] bg-[#1F2937] p-6 shadow-2xl">
+            <h3 className="text-base font-bold text-white">{editingUnit ? 'Edit Faculty / School' : 'Add Faculty / Academic Unit'}</h3>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="text-slate-300 font-semibold mb-1 block">Unit / Faculty Full Name *</label>
+                <input required name="name" defaultValue={editingUnit?.name} placeholder="e.g. School of Engineering & Physical Sciences" className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-slate-300 font-semibold mb-1 block">Short Code / Acronym</label>
+                  <input name="shortCode" defaultValue={editingUnit?.shortCode || ''} placeholder="e.g. SEPS" className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200 uppercase" />
+                </div>
+                <div>
+                  <label className="text-slate-300 font-semibold mb-1 block">Unit Type *</label>
+                  <select name="unitType" defaultValue={editingUnit?.unitType || 'school'} className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200">
+                    <option value="school">School</option>
+                    <option value="faculty">Faculty</option>
+                    <option value="department">Department</option>
+                    <option value="institute">Institute</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-white/[0.06]">
+              <button type="button" onClick={() => { setEditingUnit(null); setIsCreatingUnit(false); }} className="h-11 min-h-11 rounded-xl border border-white/[0.1] px-4 text-xs font-semibold text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Cancel</button>
+              <button type="submit" className="h-11 min-h-11 rounded-xl bg-[#FF7A36] px-4 text-xs font-bold text-white hover:bg-[#e66c2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Save Faculty</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: CREATE / EDIT ADMISSION CYCLE / SLOT */}
+      {/* ========================================================================= */}
+      {(editingCycle || isCreatingCycle) && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <form onSubmit={handleSaveAdmissionCycle} className="w-full max-w-xl space-y-4 rounded-2xl border border-white/[0.1] bg-[#1F2937] p-6 shadow-2xl">
+            <h3 className="text-base font-bold text-white">{editingCycle ? 'Edit Admission Cycle / Slot' : 'Add Admission Cycle & Test Slot'}</h3>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="text-slate-300 font-semibold mb-1 block">Season *</label>
+                <select name="season" defaultValue={editingCycle?.season || 'Spring'} className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200">
+                  <option value="Spring">Spring</option>
+                  <option value="Summer">Summer</option>
+                  <option value="Autumn">Autumn</option>
+                  <option value="Fall">Fall</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-slate-300 font-semibold mb-1 block">Academic Year *</label>
+                <input required type="number" name="academicYear" defaultValue={editingCycle?.academicYear || 2026} className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200" />
+              </div>
+              <div>
+                <label className="text-slate-300 font-semibold mb-1 block">Slot Number *</label>
+                <input required type="number" name="slotNumber" defaultValue={editingCycle?.slotNumber || 1} className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200" />
+              </div>
+              <div>
+                <label className="text-slate-300 font-semibold mb-1 block">Status *</label>
+                <select name="status" defaultValue={editingCycle?.status || 'upcoming'} className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200">
+                  <option value="upcoming">Upcoming</option>
+                  <option value="active">Active</option>
+                  <option value="completed">Completed</option>
+                </select>
+              </div>
+              <div className="col-span-2">
+                <label className="text-slate-300 font-semibold mb-1 block">Slot Title / Intake Description *</label>
+                <input required name="slotTitle" defaultValue={editingCycle?.slotTitle || ''} placeholder="e.g. Slot 1: Engineering & Architecture Entrance Exam" className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200" />
+              </div>
+              <div>
+                <label className="text-slate-300 font-semibold mb-1 block">Exam Date (YYYY-MM-DD) *</label>
+                <input required name="examDate" defaultValue={editingCycle?.examDate || '2026-11-28'} placeholder="2026-11-28" className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200" />
+              </div>
+              <div>
+                <label className="text-slate-300 mb-1 block">Exam Time (Shift / Hours)</label>
+                <input name="examTime" defaultValue={editingCycle?.examTime || '10:00 AM - 12:30 PM'} placeholder="10:00 AM - 12:30 PM" className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200" />
+              </div>
+              <div>
+                <label className="text-slate-300 font-semibold mb-1 block">Application Fee *</label>
+                <input required name="applicationFee" defaultValue={editingCycle?.applicationFee || '৳ 1,500'} placeholder="৳ 1,500" className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200" />
+              </div>
+              <div>
+                <label className="text-slate-300 mb-1 block">Application Deadline</label>
+                <input name="applicationDeadline" defaultValue={editingCycle?.applicationDeadline || ''} placeholder="2026-11-20T17:59:59+00:00" className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200" />
+              </div>
+              <div className="col-span-2">
+                <label className="text-slate-300 mb-1 block">Exam Venue / Campus</label>
+                <input name="venue" defaultValue={editingCycle?.venue || ''} placeholder="e.g. Permanent Campus, Bashundhara R/A, Dhaka" className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-slate-200" />
+              </div>
+              <div className="col-span-2">
+                <label className="text-slate-300 mb-1 block">Notes & Format Guidelines</label>
+                <textarea rows={2} name="notes" defaultValue={editingCycle?.notes || ''} placeholder="Any specific requirements or instructions..." className="w-full rounded-xl border border-white/[0.09] bg-[#111827] p-2 text-slate-200" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-white/[0.06]">
+              <button type="button" onClick={() => { setEditingCycle(null); setIsCreatingCycle(false); }} className="h-11 min-h-11 rounded-xl border border-white/[0.1] px-4 text-xs font-semibold text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Cancel</button>
+              <button type="submit" className="h-11 min-h-11 rounded-xl bg-[#FF7A36] px-4 text-xs font-bold text-white hover:bg-[#e66c2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Save Cycle</button>
             </div>
           </form>
         </div>

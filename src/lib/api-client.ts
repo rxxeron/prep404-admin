@@ -366,6 +366,86 @@ export class AdminApiClient {
     }
   }
 
+  // Academic Units (Faculties & Schools)
+  static async createAcademicUnit(uniId: string, payload: any): Promise<any> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/academic/universities/${uniId}/units`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to create academic unit');
+    return data;
+  }
+
+  static async updateAcademicUnit(unitId: string, payload: any): Promise<any> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/academic/units/${unitId}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to update academic unit');
+    return data;
+  }
+
+  static async deleteAcademicUnit(unitId: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/academic/units/${unitId}`, {
+      method: 'DELETE',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Failed to delete academic unit');
+    }
+  }
+
+  // Admission Cycles & Test Slots
+  static async createAdmissionCycle(uniId: string, payload: any): Promise<any> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/academic/universities/${uniId}/cycles`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to create admission cycle');
+    return data;
+  }
+
+  static async updateAdmissionCycle(cycleId: string, payload: any): Promise<any> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/academic/cycles/${cycleId}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to update admission cycle');
+    return data;
+  }
+
+  static async deleteAdmissionCycle(cycleId: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/academic/cycles/${cycleId}`, {
+      method: 'DELETE',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Failed to delete admission cycle');
+    }
+  }
+
+  // Program Fee Structure
+  static async updateProgramFees(programId: string, payload: any): Promise<any> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/academic/programs/${programId}/fees`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to update program fees');
+    return data;
+  }
+
   static async fetchUniversityTargetsSummary(): Promise<any[]> {
     const res = await fetch(`${BASE_URL}/api/v1/management/academic/targets/summary`, {
       headers: this.getHeaders(),
