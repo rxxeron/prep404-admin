@@ -1,4 +1,4 @@
-import { QuestionDraft, DeployedExamMetadata, TelemetryData, StaffDirectoryEntry, StaffUser, AdminOverviewStats, CurriculumSubject, QuestionBankPage, QuestionTargetOption, BroadcastNotificationPayload, NotificationHistoryResponse } from '../types/admin';
+import { QuestionDraft, DeployedExamMetadata, TelemetryData, StaffDirectoryEntry, StaffUser, AdminOverviewStats, CurriculumSubject, QuestionBankPage, QuestionTargetOption, BroadcastNotificationPayload, NotificationHistoryResponse, BillingTransactionItem, BillingSummary, BillingSettings } from '../types/admin';
 import { isStaffRole } from './role-access';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040';
@@ -648,5 +648,69 @@ export class AdminApiClient {
     if (!res.ok)
       throw new Error(data.error || 'Failed to fetch notification history');
     return data;
+  }
+
+  static async fetchBillingTransactions(params?: {
+    status?: string;
+    search?: string;
+  }): Promise<{ transactions: BillingTransactionItem[]; summary: BillingSummary }> {
+    const qs = new URLSearchParams();
+    if (params?.status && params.status !== 'all') qs.set('status', params.status);
+    if (params?.search?.trim()) qs.set('search', params.search.trim());
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await fetch(`${BASE_URL}/api/v1/management/billing/transactions${suffix}`, {
+      headers: this.getHeaders(),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to load billing transactions');
+    return {
+      transactions: Array.isArray(data.transactions) ? data.transactions : [],
+      summary: data.summary || {
+        pendingCount: 0,
+        verifiedCount: 0,
+        rejectedCount: 0,
+        verifiedRevenueBdt: 0,
+      },
+    };
+  }
+
+  static async verifyBillingTransaction(id: string, note?: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/billing/transactions/${encodeURIComponent(id)}/verify`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(note ? { note } : {}),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to verify transaction');
+  }
+
+  static async rejectBillingTransaction(id: string, reason?: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/billing/transactions/${encodeURIComponent(id)}/reject`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(reason ? { reason } : {}),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to reject transaction');
+  }
+
+  static async fetchBillingSettings(): Promise<BillingSettings> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/billing/settings`, {
+      headers: this.getHeaders(),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to load billing settings');
+    return data.settings;
+  }
+
+  static async saveBillingSettings(input: Partial<BillingSettings>): Promise<BillingSettings> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/billing/settings`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(input),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to save billing settings');
+    return data.settings;
   }
 }

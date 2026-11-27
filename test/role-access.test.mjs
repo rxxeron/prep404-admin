@@ -12,7 +12,7 @@ test('staff roles only receive their assigned workspace sections', () => {
   assert.deepEqual(tabsFor('setter'), ['overview', 'authoring', 'pool', 'exams', 'analytics', 'coverage', 'universities']);
   assert.deepEqual(tabsFor('moderator'), ['overview', 'authoring', 'pool', 'exams', 'review', 'analytics', 'coverage', 'reports', 'aiReports', 'battleReports', 'universities', 'learners']);
   assert.deepEqual(tabsFor('scheduler'), ['overview', 'pool', 'exams', 'telemetry', 'analytics', 'incidents', 'coverage', 'notifications', 'universities', 'learners']);
-  assert.deepEqual(tabsFor('support'), ['support', 'learners']);
+  assert.deepEqual(tabsFor('support'), ['support', 'learners', 'billing']);
 });
 
 test('unknown roles and tabs are denied', () => {

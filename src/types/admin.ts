@@ -178,3 +178,39 @@ export interface BroadcastNotificationPayload {
   targetRoute?: string;
   externalUrl?: string;
 }
+
+export interface BillingTransactionItem {
+  id: string;
+  invoiceNumber: string;
+  userId: string;
+  userName?: string | null;
+  userEmail?: string | null;
+  userPhone?: string | null;
+  planSlug: string;
+  planName?: string | null;
+  amountBdt: number;
+  paymentMethod: string;
+  payerAccount?: string | null;
+  providerTrxId?: string | null;
+  status: 'pending' | 'verified' | 'failed' | 'refunded';
+  reviewedByEmail?: string | null;
+  reviewedAt?: string | null;
+  reviewNote?: string | null;
+  createdAt: string;
+}
+
+export interface BillingSummary {
+  pendingCount: number;
+  verifiedCount: number;
+  rejectedCount: number;
+  verifiedRevenueBdt: number;
+}
+
+export interface BillingSettings {
+  checkoutMode: 'manual_trxid' | 'sandbox' | 'live_gateway';
+  bkashNumber: string;
+  bkashAccountType: string;
+  nagadNumber: string;
+  nagadAccountType: string;
+  instructions: string;
+}

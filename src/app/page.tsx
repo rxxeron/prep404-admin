@@ -17,6 +17,7 @@ import { BulkImportModal } from '../components/bulk-import-modal';
 import { NotificationStudio } from '../components/notification-studio';
 import { UniversityAcademicsTab } from '../components/university-academics-tab';
 import { LearnersDirectoryTab } from '../components/learners-directory-tab';
+import { BillingVerificationTab } from '../components/billing-verification-tab';
 import { InspectorSheet } from '../components/inspector-sheet';
 import { adminPathForTab, canAccessAdminTab, defaultWorkspaceTab, EXAM_SCHEDULER_ROLES, QUESTION_AUTHOR_ROLES, REVIEW_ROLES, type AdminTab } from '../lib/role-access';
 
@@ -42,7 +43,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     id: 'learners',
     label: 'Learners & Moderation',
-    items: ['learners', 'review', 'support', 'reports', 'aiReports', 'battleReports'],
+    items: ['learners', 'billing', 'review', 'support', 'reports', 'aiReports', 'battleReports'],
   },
   {
     id: 'platform',
@@ -66,6 +67,7 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: str
   { id: 'coverage', label: 'Content coverage', caption: 'Topic gaps and quality', icon: 'book' },
   { id: 'universities', label: 'Universities & Schools', caption: 'Target list, exam formats & institutions', icon: 'book' },
   { id: 'learners', label: 'Learners & History', caption: 'Candidate profiles & whole history', icon: 'grid' },
+  { id: 'billing', label: 'Manual billing', caption: 'Verify bKash / Nagad TrxIDs', icon: 'exam' },
   { id: 'support', label: 'Learner support', caption: 'Cases and lookup', icon: 'grid' },
   { id: 'reports', label: 'Question reports', caption: 'Learner feedback', icon: 'edit' },
   { id: 'aiReports', label: 'Tutor response reports', caption: 'Safety and quality review', icon: 'edit' },
@@ -1146,6 +1148,8 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             {activeTab === 'universities' && <UniversityAcademicsTab />}
 
             {activeTab === 'learners' && <LearnersDirectoryTab />}
+
+            {activeTab === 'billing' && <BillingVerificationTab staffRole={staffUser.role} />}
 
             {activeTab === 'support' && <section className="space-y-5">
               <SectionIntro title="Learner support" detail="Search an exact phone number or user ID, then open a privacy-conscious case. Lookups and case updates are audited." />
