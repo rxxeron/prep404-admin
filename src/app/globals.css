@@ -9,12 +9,15 @@
   --color-brand-plum: #542747;
   --color-brand-cream: #FFF3E6;
   --color-brand-sunshine: #FFD166;
+  --color-brand-deep-plum: #2A1225;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans Bengali", sans-serif;
 }
 
 :root {
   color-scheme: light;
-  background-color: #F8FAFC;
-  color: #0F172A;
+  background-color: #FFF8F1;
+  color: #2A1225;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -39,9 +42,9 @@ html {
 body {
   min-height: 100vh;
   margin: 0;
-  background-color: #F8FAFC;
-  color: #0F172A;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: #FFF8F1;
+  color: #2A1225;
+  font-family: var(--font-sans);
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
@@ -166,4 +169,39 @@ button:disabled {
     transition-duration: 0.01ms !important;
     transform: none !important;
   }
+}
+
+
+/* ---------------------------------------------------------------------------
+   Admin Studio (Figma W4/W5): headings, cream light theme, low-data mode
+   --------------------------------------------------------------------------- */
+h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+
+/* Older tabs were drawn with hard-coded dark surfaces. In light mode, map them onto
+   the Studio's cream/plum tokens so every tab matches the redesign without a rewrite. */
+html:not(.dark) .studio-main { --studio-card: #FFFFFF; --studio-well: #FFF8F1; --studio-line: #F1E4D6; --studio-ink: #2A1225; --studio-muted: #7A6470; }
+html:not(.dark) .studio-main .bg-\[\#1F2937\],
+html:not(.dark) .studio-main .bg-\[\#0B1120\] { background-color: var(--studio-card); }
+html:not(.dark) .studio-main .bg-\[\#111827\] { background-color: var(--studio-well); }
+html:not(.dark) .studio-main [class*="border-white/"] { border-color: var(--studio-line); }
+html:not(.dark) .studio-main :is(.text-white, .text-slate-100, .text-slate-200, .text-slate-300) { color: var(--studio-ink); }
+html:not(.dark) .studio-main :is(.text-slate-400, .text-slate-500) { color: var(--studio-muted); }
+html:not(.dark) .studio-main [class*="bg-white/[0.0"] { background-color: #FFF3E6; }
+/* keep filled buttons, badges and the learner phone preview as designed */
+html:not(.dark) .studio-main :is(.bg-\[\#FF7A36\], .bg-\[\#2A1225\], .bg-\[\#542747\], [data-preview]) ,
+html:not(.dark) .studio-main :is(.bg-\[\#FF7A36\], .bg-\[\#2A1225\], [data-preview]) :is(.text-white, .text-slate-100, .text-slate-200, .text-slate-300, .text-slate-400) { color: #FFFFFF; }
+html:not(.dark) .studio-main [data-preview] .bg-\[\#542747\] { background-color: #542747; }
+html:not(.dark) .studio-main :is(.text-emerald-100, .text-emerald-200) { color: #17663F; }
+html:not(.dark) .studio-main :is(.text-rose-100, .text-rose-200) { color: #B4232C; }
+html:not(.dark) .studio-main :is(.text-amber-100, .text-amber-200) { color: #7A5200; }
+html:not(.dark) .studio-main .text-\[\#FFD166\] { color: #A86B00; }
+
+.studio-sidebar { font-family: var(--font-sans); }
+
+/* Low-data mode (2G): no motion, no blur, no decorative imagery */
+html.low-data *, html.low-data *::before, html.low-data *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; }
+html.low-data img:not([data-essential]) { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }

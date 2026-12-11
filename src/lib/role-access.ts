@@ -1,11 +1,12 @@
 import type { StaffRole } from '../types/admin';
+import { can, designRoleFor, grantFor, type Permission } from './rbac';
 
 export const STAFF_ROLES = ['setter', 'moderator', 'scheduler', 'support', 'super_admin'] as const satisfies readonly StaffRole[];
 
 export const ADMIN_TAB_IDS = [
   'overview', 'authoring', 'pool', 'exams', 'telemetry', 'review', 'analytics', 'audit',
   'health', 'incidents', 'coverage', 'support', 'reports', 'aiReports', 'battleReports', 'staff', 'notifications',
-  'universities', 'learners', 'billing',
+  'universities', 'learners', 'billing', 'ingestion', 'roles',
 ] as const;
 
 export type AdminTab = typeof ADMIN_TAB_IDS[number];
@@ -31,6 +32,8 @@ const TAB_PATHS: Record<AdminTab, string> = {
   universities: '/universities',
   learners: '/learners',
   billing: '/billing',
+  ingestion: '/ingestion',
+  roles: '/roles',
 };
 
 const ROUTE_SEGMENTS: Record<string, AdminTab> = Object.fromEntries(
@@ -64,8 +67,22 @@ export function isStaffRole(value: unknown): value is StaffRole {
   return typeof value === 'string' && (STAFF_ROLES as readonly string[]).includes(value);
 }
 
+/** Tabs added with the Admin Studio redesign are gated purely by the RBAC permission map. */
+const PERMISSION_TABS: Partial<Record<AdminTab, Permission>> = {
+  ingestion: 'data.ingest',
+  roles: 'users.manage',
+};
+
 export function canAccessAdminTab(role: string, tab: string): boolean {
-  return isStaffRole(role) && (ADMIN_TAB_IDS as readonly string[]).includes(tab) && ROLE_TABS[role].has(tab as AdminTab);
+  if (!isStaffRole(role) || !(ADMIN_TAB_IDS as readonly string[]).includes(tab)) return false;
+  const permission = PERMISSION_TABS[tab as AdminTab];
+  if (tab === 'roles') {
+    // Viewing the whole role matrix needs unscoped user management, not "own records" support access.
+    const design = designRoleFor(role);
+    return design != null && grantFor(design, 'users.manage')?.scope === 'any';
+  }
+  if (permission) return can({ role }, permission);
+  return ROLE_TABS[role].has(tab as AdminTab);
 }
 
 export function defaultWorkspaceTab(role: string): AdminTab {

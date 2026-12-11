@@ -17,7 +17,12 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
   const [curriculumError, setCurriculumError] = useState<string | null>(null);
   const [subjectId, setSubjectId] = useState(initialDraft?.subjectId || '');
   const [topicId, setTopicId] = useState(initialDraft?.topicId || '');
-  const [questionText, setQuestionText] = useState(initialDraft?.questionText || '');
+  // Bilingual stems: with language "mixed" the Bangla and English stems are stored together in
+  // questionText, separated by a blank line (Bangla first), so existing drafts and the API are unchanged.
+  const initialStems = splitStems(initialDraft?.questionText || '', initialDraft?.language || 'mixed');
+  const [stemBn, setStemBn] = useState(initialStems.bn);
+  const [stemEn, setStemEn] = useState(initialStems.en);
+  const [previewMode, setPreviewMode] = useState<'phone' | 'low-data' | 'screen-reader'>('phone');
   const [options, setOptions] = useState(initialDraft?.options?.length ? initialDraft.options.map((option) => ({ id: option.id, text: option.text })) : [
     { id: 'A', text: '' },
     { id: 'B', text: '' },
@@ -32,6 +37,7 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
   const [targetUniversityId, setTargetUniversityId] = useState(initialDraft?.targetUniversityId || '');
   const [targetTrack, setTargetTrack] = useState<NonNullable<QuestionDraft['targetTrack']> | ''>(initialDraft?.targetTrack || '');
   const [language, setLanguage] = useState<QuestionDraft['language']>(initialDraft?.language || 'mixed');
+  const questionText = language === 'bangla' ? stemBn : language === 'english' ? stemEn : [stemBn.trim(), stemEn.trim()].filter(Boolean).join('\n\n');
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -149,14 +155,6 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
             </select>
           </div>
           <div>
-            <label htmlFor="question-language" className="mb-1.5 block text-xs font-semibold text-slate-300">Language</label>
-            <select id="question-language" value={language || 'mixed'} onChange={(e) => setLanguage(e.target.value as QuestionDraft['language'])} className="h-11 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]">
-              <option value="bangla">Bangla</option>
-              <option value="english">English</option>
-              <option value="mixed">Mixed / both</option>
-            </select>
-          </div>
-          <div>
             <label htmlFor="question-topic" className="mb-1.5 block text-xs font-semibold text-slate-300">Topic</label>
             <select id="question-topic" required value={topicId} onChange={(e) => setTopicId(e.target.value)} disabled={!topics.length} className="h-11 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none transition-colors focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36] disabled:opacity-50">
               <option value="">{topics.length ? 'Select a topic' : 'No topics available'}</option>
@@ -178,21 +176,38 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
           </div>
         </div>
 
-        {/* Question Text */}
-        <div>
-          <label htmlFor="question-body" className="mb-1.5 block text-xs font-semibold text-slate-300">
-            Question body <span className="font-normal text-slate-400">(Use $…$ for inline math and $$…$$ for display math)</span>
-          </label>
-          <textarea
-            id="question-body"
-            rows={3}
-            value={questionText}
-            onChange={(e) => setQuestionText(e.target.value)}
-            className="w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 py-3 text-sm leading-relaxed text-slate-100 outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
-            placeholder="Type question with LaTeX..."
-            required
-          />
+        {/* Language + bilingual stems (Figma W5 · Question setter) */}
+        <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Question language">
+          {([['bangla', 'Bangla'], ['english', 'English'], ['mixed', 'Both']] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={language === value}
+              onClick={() => setLanguage(value)}
+              className={`min-h-9 rounded-full px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${language === value ? 'bg-[#FF7A36] text-white' : 'bg-[#FFF3E6] text-[#542747] dark:bg-white/[0.06] dark:text-slate-200'}`}
+            >
+              {label}
+            </button>
+          ))}
+          <span className="ml-auto text-[11px] text-slate-400">Use $…$ for inline math, $$…$$ for display math</span>
         </div>
+        {language !== 'english' && (
+          <div>
+            <label htmlFor="question-stem-bn" className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Stem (Bangla)</label>
+            <textarea id="question-stem-bn" lang="bn" rows={3} value={stemBn} onChange={(e) => setStemBn(e.target.value)}
+              className="w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 py-3 text-sm leading-relaxed text-slate-100 outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+              placeholder="প্রশ্নটি বাংলায় লিখুন…" required />
+          </div>
+        )}
+        {language !== 'bangla' && (
+          <div>
+            <label htmlFor="question-stem-en" className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Stem (English)</label>
+            <textarea id="question-stem-en" lang="en" rows={3} value={stemEn} onChange={(e) => setStemEn(e.target.value)}
+              className="w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 py-3 text-sm leading-relaxed text-slate-100 outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+              placeholder="Type the question in English…" required />
+          </div>
+        )}
 
         {/* 4-Option Matrix */}
         <div className="space-y-2">
@@ -283,13 +298,25 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
         <div>
           <div className="mb-4 flex items-center justify-between border-b border-white/[0.06] pb-4">
             <div>
-              <h2 className="text-base font-semibold text-white">Student preview</h2>
-              <p className="mt-1 text-xs text-slate-400">Live rendering of the question and answer choices</p>
+              <h2 className="text-base font-semibold text-white">Learner preview</h2>
+              <p className="mt-1 text-xs text-slate-400">How a student sees this question in the app</p>
             </div>
-            <span className="rounded-lg border border-white/[0.08] bg-white/[0.025] px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Preview</span>
           </div>
+          <div className="mb-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Preview mode">
+            {([['phone', 'Phone'], ['low-data', 'Low data'], ['screen-reader', 'Screen reader']] as const).map(([value, label]) => (
+              <button key={value} type="button" role="radio" aria-checked={previewMode === value} onClick={() => setPreviewMode(value)}
+                className={`min-h-8 rounded-full px-3 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${previewMode === value ? 'bg-[#2A1225] text-white' : 'bg-[#FFF3E6] text-[#542747] dark:bg-white/[0.06] dark:text-slate-200'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {previewMode === 'screen-reader' && (
+            <p className="mb-3 rounded-xl bg-[#FFF3E6] p-3 text-xs leading-relaxed text-[#542747] dark:bg-white/[0.04] dark:text-slate-300" aria-live="polite">
+              “Question 1 of 25. {questionText.replace(/\$+/g, '') || 'Question text'}. {options.map((o) => `Option ${o.id}, ${o.text.replace(/\$+/g, '') || 'blank'}`).join('. ')}.”
+            </p>
+          )}
 
-          <div className="rounded-2xl border border-white/[0.08] bg-[#111827] p-5 shadow-inner">
+          <div className={`mx-auto max-w-[340px] rounded-[28px] border-[6px] border-[#2A1225] bg-[#2A1225] p-5 text-white shadow-xl ${previewMode === 'low-data' ? 'saturate-0' : ''}`} data-preview="phone">
             <div className="flex items-center justify-between mb-3 text-xs text-slate-400">
               <span>Question 01 of 25</span>
               <span className="font-semibold text-[#FFD166] font-mono">1.0 Mark</span>
@@ -305,8 +332,8 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
                     key={opt.id}
                     className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${
                       isSelected
-                        ? 'bg-[#FF7A36]/15 border-[#FF7A36] text-white shadow-sm'
-                        : 'bg-[#1F2937] border-white/[0.07] text-slate-300'
+                        ? 'bg-[#FF7A36]/20 border-[#FF7A36] text-white shadow-sm'
+                        : 'bg-[#542747] border-white/[0.07] text-white/85'
                     }`}
                   >
                     <span
@@ -336,3 +363,11 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
     </div>
   );
 };
+
+function splitStems(text: string, language: QuestionDraft['language']): { bn: string; en: string } {
+  if (language === 'bangla') return { bn: text, en: '' };
+  if (language === 'english') return { bn: '', en: text };
+  const cut = text.indexOf('\n\n');
+  if (cut === -1) return /[\u0980-\u09FF]/.test(text) ? { bn: text, en: '' } : { bn: '', en: text };
+  return { bn: text.slice(0, cut), en: text.slice(cut + 2) };
+}
