@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 
 type Lang = 'bn' | 'en';
 const TEXT_SCALES = [1, 1.125, 1.25] as const;
@@ -9,32 +9,52 @@ const TEXT_SCALES = [1, 1.125, 1.25] as const;
  * Floating accessibility bar (Figma W4/W5): language, text size, dark mode, low-data.
  * Preferences persist in localStorage and apply to <html> so every screen picks them up.
  */
+function readPref(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writePref(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage full or blocked: keep the in-memory preference for this session.
+  }
+}
+
 export function AccessBar({ theme, onToggleTheme }: { theme: 'light' | 'dark'; onToggleTheme: () => void }) {
   const [lang, setLang] = useState<Lang>('en');
   const [scaleIndex, setScaleIndex] = useState(0);
   const [lowData, setLowData] = useState(false);
 
+  // Preferences are best-effort: a full or blocked store must never break the workspace.
+  const restored = useRef(false);
+
   useEffect(() => {
-    const savedLang = localStorage.getItem('prep404.admin.lang');
+    const savedLang = readPref('prep404.admin.lang');
     if (savedLang === 'bn' || savedLang === 'en') setLang(savedLang);
-    const savedScale = Number(localStorage.getItem('prep404.admin.textScale'));
+    const savedScale = Number(readPref('prep404.admin.textScale'));
     if (savedScale >= 0 && savedScale < TEXT_SCALES.length) setScaleIndex(savedScale);
-    setLowData(localStorage.getItem('prep404.admin.lowData') === '1');
+    setLowData(readPref('prep404.admin.lowData') === '1');
+    restored.current = true;
   }, []);
 
   useEffect(() => {
     document.documentElement.lang = lang;
-    localStorage.setItem('prep404.admin.lang', lang);
+    if (restored.current) writePref('prep404.admin.lang', lang);
   }, [lang]);
 
   useEffect(() => {
     document.documentElement.style.fontSize = `${TEXT_SCALES[scaleIndex] * 100}%`;
-    localStorage.setItem('prep404.admin.textScale', String(scaleIndex));
+    if (restored.current) writePref('prep404.admin.textScale', String(scaleIndex));
   }, [scaleIndex]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('low-data', lowData);
-    localStorage.setItem('prep404.admin.lowData', lowData ? '1' : '0');
+    if (restored.current) writePref('prep404.admin.lowData', lowData ? '1' : '0');
   }, [lowData]);
 
   const button = 'flex min-h-10 min-w-10 items-center justify-center rounded-full px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD166]';
