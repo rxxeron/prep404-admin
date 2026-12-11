@@ -23,7 +23,7 @@ export function DataIngestionTab({ onStartImport, lastImportNotice }: { onStartI
       <button
         type="button"
         onClick={onStartImport}
-        className="block w-full rounded-3xl border-2 border-dashed border-[#FF7A36]/70 bg-[#FFF3E6] p-7 text-left transition-colors hover:bg-[#FFEBD6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] dark:bg-white/[0.03] dark:hover:bg-white/[0.05]"
+        className="block w-full rounded-3xl border-2 border-dashed border-[#FF7A36]/70 bg-[#FFF3E6] p-7 text-left transition-colors hover:bg-[#FFEBD6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] dark:bg-white/[0.03] dark:hover:bg-white/[0.05] min-h-11"
       >
         <span className="font-display block text-xl font-bold text-[#2A1225] dark:text-white">Drop files or paste a link</span>
         <span className="mt-1 block text-sm text-[#7A6470] dark:text-slate-400">PDF · DOCX · XLSX/CSV · JPG/PNG (phone photos ok) · Google Drive · OMR sheets</span>

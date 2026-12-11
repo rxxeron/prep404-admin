@@ -1,5 +1,5 @@
 import type { StaffRole } from '../types/admin';
-import { can, designRoleFor, grantFor, type Permission } from './rbac';
+import { can, designRoleFor, grantFor, type Permission } from './rbac.ts';
 
 export const STAFF_ROLES = ['setter', 'moderator', 'scheduler', 'support', 'super_admin'] as const satisfies readonly StaffRole[];
 

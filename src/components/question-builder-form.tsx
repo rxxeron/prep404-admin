@@ -185,7 +185,7 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
               role="radio"
               aria-checked={language === value}
               onClick={() => setLanguage(value)}
-              className={`min-h-9 rounded-full px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${language === value ? 'bg-[#FF7A36] text-white' : 'bg-[#FFF3E6] text-[#542747] dark:bg-white/[0.06] dark:text-slate-200'}`}
+              className={`min-h-11 rounded-full px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${language === value ? 'bg-[#FF7A36] text-white' : 'bg-[#FFF3E6] text-[#542747] dark:bg-white/[0.06] dark:text-slate-200'}`}
             >
               {label}
             </button>
@@ -305,7 +305,7 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
           <div className="mb-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Preview mode">
             {([['phone', 'Phone'], ['low-data', 'Low data'], ['screen-reader', 'Screen reader']] as const).map(([value, label]) => (
               <button key={value} type="button" role="radio" aria-checked={previewMode === value} onClick={() => setPreviewMode(value)}
-                className={`min-h-8 rounded-full px-3 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${previewMode === value ? 'bg-[#2A1225] text-white' : 'bg-[#FFF3E6] text-[#542747] dark:bg-white/[0.06] dark:text-slate-200'}`}>
+                className={`min-h-11 rounded-full px-3 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${previewMode === value ? 'bg-[#2A1225] text-white' : 'bg-[#FFF3E6] text-[#542747] dark:bg-white/[0.06] dark:text-slate-200'}`}>
                 {label}
               </button>
             ))}

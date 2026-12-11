@@ -13,7 +13,7 @@ const GROUP_DOT: Record<RoleGroup, string> = {
 const SCOPE_SUFFIX: Record<Grant['scope'], string> = { any: '', subject: '·s', institution: '·i', own: 'read', content: '·c', sample: '*' };
 
 function cellStyle(grant?: Grant): string {
-  if (!grant) return 'bg-[#FBF5EF] text-[#B9A9B2] dark:bg-white/[0.03] dark:text-slate-500';
+  if (!grant) return 'bg-[#FBF5EF] text-[#B9A9B2] dark:bg-white/[0.03] dark:text-slate-400';
   if (grant.level === '2P') return 'bg-[#FFE1E1] text-[#B4232C]';
   if (grant.level === 'U' || (grant.level === 'E')) return 'bg-[#FFF0CC] text-[#7A5200]';
   if (grant.level === 'F') return 'bg-[#E3F5EA] text-[#17663F]';

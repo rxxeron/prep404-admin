@@ -42,19 +42,19 @@ export function AccessBar({ theme, onToggleTheme }: { theme: 'light' | 'dark'; o
   return (
     <div role="toolbar" aria-label="Accessibility" className="access-bar fixed bottom-5 right-5 z-40 flex items-center gap-1 rounded-full bg-[#2A1225] p-1.5 text-white shadow-2xl shadow-[#2A1225]/40 ring-1 ring-white/10">
       <button type="button" onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')} aria-label={lang === 'bn' ? 'Switch to English' : 'বাংলায় দেখুন'}
-        className={`${button} bg-[#FF7A36] px-4`}>
+        className={`${button} bg-[#FF7A36] px-4 min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]`}>
         {lang === 'bn' ? 'EN' : 'বাংলা'}
       </button>
       <button type="button" onClick={() => setScaleIndex((scaleIndex + 1) % TEXT_SCALES.length)} aria-label={`Text size ${Math.round(TEXT_SCALES[scaleIndex] * 100)}%, change`}
-        className={`${button} hover:bg-white/10`}>
+        className={`${button} hover:bg-white/10 min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]`}>
         Aa{scaleIndex > 0 ? '+'.repeat(scaleIndex) : '+'}
       </button>
       <button type="button" onClick={onToggleTheme} aria-pressed={theme === 'dark'} aria-label="Dark mode"
-        className={`${button} hover:bg-white/10 ${theme === 'dark' ? 'bg-white/15' : ''}`}>
+        className={`${button} hover:bg-white/10 ${theme === 'dark' ? 'bg-white/15' : ''} min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]`}>
         <span aria-hidden="true">◐</span>
       </button>
       <button type="button" onClick={() => setLowData(!lowData)} aria-pressed={lowData} aria-label="Low-data mode"
-        className={`${button} hover:bg-white/10 ${lowData ? 'bg-[#FFD166] text-[#2A1225]' : ''}`}>
+        className={`${button} hover:bg-white/10 ${lowData ? 'bg-[#FFD166] text-[#2A1225]' : ''} min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]`}>
         2G
       </button>
     </div>

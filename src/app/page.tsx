@@ -702,7 +702,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                 onClick={toggleSidebar}
                 title="Collapse sidebar"
                 aria-label="Collapse sidebar"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 dark:border-white/[0.08] text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.06] transition-colors"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 dark:border-white/[0.08] text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
               >
                 <Icon name="panel-left-close" className="h-4 w-4" />
               </button>
@@ -716,7 +716,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                 onClick={toggleSidebar}
                 title="Expand sidebar"
                 aria-label="Expand sidebar"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/80 dark:border-white/[0.08] text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.06] transition-colors"
+                className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200/80 dark:border-white/[0.08] text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
               >
                 <Icon name="panel-left-open" className="h-4 w-4" />
               </button>
@@ -848,7 +848,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                   onClick={toggleSidebar}
                   title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                   aria-label={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                  className="hidden lg:flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 text-slate-400 hover:text-slate-900 dark:border-white/[0.09] dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/[0.04] transition-colors"
+                  className="hidden lg:flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 text-slate-400 hover:text-slate-900 dark:border-white/[0.09] dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/[0.04] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                 >
                   <Icon name={isSidebarCollapsed ? "panel-left-open" : "panel-left-close"} className="h-4 w-4" />
                 </button>
