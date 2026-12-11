@@ -21,6 +21,7 @@ import { NotificationStudio } from '../components/notification-studio';
 import { UniversityAcademicsTab } from '../components/university-academics-tab';
 import { LearnersDirectoryTab } from '../components/learners-directory-tab';
 import { BillingVerificationTab } from '../components/billing-verification-tab';
+import { MentorInboxTab } from '../components/mentor-inbox-tab';
 import { InspectorSheet } from '../components/inspector-sheet';
 import { adminPathForTab, canAccessAdminTab, defaultWorkspaceTab, EXAM_SCHEDULER_ROLES, QUESTION_AUTHOR_ROLES, REVIEW_ROLES, type AdminTab } from '../lib/role-access';
 
@@ -36,7 +37,7 @@ const NAV_GROUPS: NavGroup[] = [
   { id: 'content', label: 'Content', items: ['authoring', 'pool', 'review', 'ingestion', 'universities', 'coverage'] },
   { id: 'exams', label: 'Exams & schedule', items: ['exams', 'telemetry', 'incidents', 'notifications'] },
   { id: 'money', label: 'Money', items: ['billing'] },
-  { id: 'people', label: 'People & roles', items: ['learners', 'support', 'staff', 'roles'] },
+  { id: 'people', label: 'People & roles', items: ['learners', 'mentoring', 'support', 'staff', 'roles'] },
   { id: 'quality', label: 'Quality', items: ['reports', 'aiReports', 'battleReports', 'analytics', 'health', 'audit'] },
 ];
 
@@ -58,6 +59,7 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: str
   { id: 'universities', label: 'Universities & Schools', caption: 'Target list, exam formats & institutions', icon: 'book' },
   { id: 'learners', label: 'Learners & History', caption: 'Candidate profiles & whole history', icon: 'grid' },
   { id: 'billing', label: 'Payments', caption: 'Verify bKash / Nagad TrxIDs', icon: 'exam' },
+  { id: 'mentoring', label: 'Mentor inbox', caption: 'Learners asking a human mentor', icon: 'edit' },
   { id: 'support', label: 'Learner support', caption: 'Cases and lookup', icon: 'grid' },
   { id: 'reports', label: 'Question reports', caption: 'Learner feedback', icon: 'edit' },
   { id: 'aiReports', label: 'Tutor response reports', caption: 'Safety and quality review', icon: 'edit' },
@@ -1140,6 +1142,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             {activeTab === 'learners' && <LearnersDirectoryTab />}
 
             {activeTab === 'billing' && <BillingVerificationTab staffRole={staffUser.role} />}
+            {activeTab === 'mentoring' && <MentorInboxTab />}
 
             {activeTab === 'support' && <section className="space-y-5">
               <SectionIntro title="Learner support" detail="Search an exact phone number or user ID, then open a privacy-conscious case. Lookups and case updates are audited." />

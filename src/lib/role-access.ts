@@ -6,7 +6,7 @@ export const STAFF_ROLES = ['setter', 'moderator', 'scheduler', 'support', 'supe
 export const ADMIN_TAB_IDS = [
   'overview', 'authoring', 'pool', 'exams', 'telemetry', 'review', 'analytics', 'audit',
   'health', 'incidents', 'coverage', 'support', 'reports', 'aiReports', 'battleReports', 'staff', 'notifications',
-  'universities', 'learners', 'billing', 'ingestion', 'roles',
+  'universities', 'learners', 'billing', 'ingestion', 'roles', 'mentoring',
 ] as const;
 
 export type AdminTab = typeof ADMIN_TAB_IDS[number];
@@ -34,6 +34,7 @@ const TAB_PATHS: Record<AdminTab, string> = {
   billing: '/billing',
   ingestion: '/ingestion',
   roles: '/roles',
+  mentoring: '/mentoring',
 };
 
 const ROUTE_SEGMENTS: Record<string, AdminTab> = Object.fromEntries(
@@ -56,8 +57,8 @@ export const LEARNER_SUPPORT_ROLES: ReadonlySet<StaffRole> = new Set(['support',
 export const REVIEW_ROLES: ReadonlySet<StaffRole> = new Set(['moderator', 'super_admin']);
 
 const ROLE_TABS: Record<StaffRole, ReadonlySet<AdminTab>> = {
-  setter: new Set(['overview', 'authoring', 'pool', 'exams', 'analytics', 'coverage', 'universities']),
-  moderator: new Set(['overview', 'authoring', 'pool', 'exams', 'review', 'analytics', 'coverage', 'reports', 'aiReports', 'battleReports', 'universities', 'learners']),
+  setter: new Set(['overview', 'authoring', 'pool', 'exams', 'analytics', 'coverage', 'universities', 'mentoring']),
+  moderator: new Set(['overview', 'authoring', 'pool', 'exams', 'review', 'analytics', 'coverage', 'reports', 'aiReports', 'battleReports', 'universities', 'learners', 'mentoring']),
   scheduler: new Set(['overview', 'pool', 'exams', 'telemetry', 'analytics', 'incidents', 'coverage', 'notifications', 'universities', 'learners']),
   support: new Set(['support', 'learners', 'billing']),
   super_admin: new Set(ADMIN_TAB_IDS),

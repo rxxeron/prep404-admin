@@ -1,4 +1,4 @@
-import { QuestionDraft, DeployedExamMetadata, TelemetryData, StaffDirectoryEntry, StaffUser, AdminOverviewStats, CurriculumSubject, QuestionBankPage, QuestionTargetOption, BroadcastNotificationPayload, NotificationHistoryResponse, BillingTransactionItem, BillingSummary, BillingSettings } from '../types/admin';
+import { QuestionDraft, DeployedExamMetadata, TelemetryData, StaffDirectoryEntry, StaffUser, AdminOverviewStats, CurriculumSubject, QuestionBankPage, QuestionTargetOption, BroadcastNotificationPayload, NotificationHistoryResponse, BillingTransactionItem, BillingSummary, BillingSettings, MentorRequestItem, MentorMessage, MentorStats } from '../types/admin';
 import { isStaffRole } from './role-access';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040';
@@ -692,6 +692,31 @@ export class AdminApiClient {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Failed to reject transaction');
+  }
+
+  static async fetchMentorRequests(status?: string): Promise<{ requests: MentorRequestItem[]; stats: MentorStats }> {
+    const qs = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : '';
+    const res = await fetch(`${BASE_URL}/api/v1/management/mentor/requests${qs}`, { headers: this.getHeaders() });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to load mentor requests');
+    return { requests: data.requests ?? [], stats: data.stats ?? { open: 0, claimed: 0, answered: 0, avgRating: null, medianHoursToAnswer: null } };
+  }
+
+  static async fetchMentorMessages(id: string): Promise<MentorMessage[]> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/mentor/requests/${encodeURIComponent(id)}/messages`, { headers: this.getHeaders() });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to load conversation');
+    return data.messages ?? [];
+  }
+
+  static async mentorAction(id: string, action: 'claim' | 'reply' | 'close', body?: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/mentor/requests/${encodeURIComponent(id)}/${action}`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(body ? { body } : {}),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Failed to ${action}`);
   }
 
   static async fetchBillingSettings(): Promise<BillingSettings> {

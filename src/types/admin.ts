@@ -199,6 +199,40 @@ export interface BillingTransactionItem {
   createdAt: string;
 }
 
+export interface MentorRequestItem {
+  id: string;
+  subject: string;
+  status: 'open' | 'claimed' | 'answered' | 'closed';
+  questionId?: string | null;
+  questionText?: string | null;
+  questionSubject?: string | null;
+  language: 'bn' | 'en';
+  context: { myAttempt?: string | null; hintsSeen?: number };
+  learnerName: string;
+  mentorName?: string | null;
+  claimedByEmail?: string | null;
+  rating?: number | null;
+  messageCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MentorMessage {
+  id: string;
+  authorType: 'learner' | 'mentor';
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface MentorStats {
+  open: number;
+  claimed: number;
+  answered: number;
+  avgRating: number | null;
+  medianHoursToAnswer: number | null;
+}
+
 export interface BillingSummary {
   pendingCount: number;
   verifiedCount: number;
