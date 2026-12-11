@@ -197,6 +197,24 @@ export interface BillingTransactionItem {
   reviewedAt?: string | null;
   reviewNote?: string | null;
   createdAt: string;
+  /** Result of matching the learner's TrxID against forwarded wallet SMS. */
+  smsMatch?: 'matched' | 'found' | 'amount_short' | 'suspicious' | 'duplicate' | 'none';
+  smsId?: string | null;
+}
+
+export interface SmsCandidate {
+  id: string;
+  wallet: 'bKash' | 'Nagad';
+  trxId: string;
+  amountBdt: number;
+  senderNumber?: string | null;
+  balanceChainOk?: boolean | null;
+  receivedAt: string;
+  rawText: string;
+  trxDistance: number;
+  amountOk: boolean;
+  senderOk: boolean;
+  score: number;
 }
 
 export interface BillingSummary {

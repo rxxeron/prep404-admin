@@ -1,4 +1,4 @@
-import { QuestionDraft, DeployedExamMetadata, TelemetryData, StaffDirectoryEntry, StaffUser, AdminOverviewStats, CurriculumSubject, QuestionBankPage, QuestionTargetOption, BroadcastNotificationPayload, NotificationHistoryResponse, BillingTransactionItem, BillingSummary, BillingSettings } from '../types/admin';
+import { QuestionDraft, DeployedExamMetadata, TelemetryData, StaffDirectoryEntry, StaffUser, AdminOverviewStats, CurriculumSubject, QuestionBankPage, QuestionTargetOption, BroadcastNotificationPayload, NotificationHistoryResponse, BillingTransactionItem, BillingSummary, BillingSettings, SmsCandidate } from '../types/admin';
 import { isStaffRole } from './role-access';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040';
@@ -692,6 +692,25 @@ export class AdminApiClient {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Failed to reject transaction');
+  }
+
+  static async fetchSmsCandidates(id: string): Promise<SmsCandidate[]> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/billing/transactions/${encodeURIComponent(id)}/sms-candidates`, {
+      headers: this.getHeaders(),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to load matching SMS');
+    return Array.isArray(data.candidates) ? data.candidates : [];
+  }
+
+  static async linkSmsToTransaction(id: string, smsId: string, note?: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v1/management/billing/transactions/${encodeURIComponent(id)}/link-sms`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(note ? { smsId, note } : { smsId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to link SMS');
   }
 
   static async fetchBillingSettings(): Promise<BillingSettings> {
