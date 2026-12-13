@@ -31,11 +31,12 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
   ]);
   const [correctOption, setCorrectOption] = useState(initialDraft?.correctOption || 'A');
   const [explanation, setExplanation] = useState(initialDraft?.explanation || '');
-  const [hint1, setHint1] = useState(initialDraft?.hints?.[0] || '');
-  const [hint2, setHint2] = useState(initialDraft?.hints?.[1] || '');
+  const [hintValues, setHintValues] = useState<string[]>(() => {
+    const init = Array.isArray(initialDraft?.hints) ? initialDraft.hints : [];
+    return init.length >= 2 ? init.slice(0, 5) : [init[0] || '', init[1] || ''];
+  });
   const [difficulty, setDifficulty] = useState(initialDraft?.difficulty ?? 1.2);
   const [targetUniversityId, setTargetUniversityId] = useState(initialDraft?.targetUniversityId || '');
-  const [targetTrack, setTargetTrack] = useState<NonNullable<QuestionDraft['targetTrack']> | ''>(initialDraft?.targetTrack || '');
   const [language, setLanguage] = useState<QuestionDraft['language']>(initialDraft?.language || 'mixed');
   const hasSplit = language === 'mixed' && Boolean(stemBn.trim()) && Boolean(stemEn.trim());
   const questionText =
@@ -88,10 +89,12 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
         options,
         correctOption,
         explanation,
-        hints: [hint1, hint2].filter(Boolean),
+        hints: hintValues.map((h) => h.trim()).filter(Boolean).slice(0, 5),
         difficulty,
+        passageId: initialDraft?.passageId ?? null,
+        sources: initialDraft?.sources,
         targetUniversityId: targetUniversityId || null,
-        targetTrack: targetTrack || null,
+        targetTrack: null,
         language: language || 'mixed',
         setterName: 'Faculty Setter',
       });
@@ -147,19 +150,6 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
             <select id="question-institution" value={targetUniversityId} onChange={(e) => setTargetUniversityId(e.target.value)} className="h-11 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]">
               <option value="">General question</option>
               {targets.map((target) => <option key={target.id} value={target.id}>{target.name} · {target.code}</option>)}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="question-track" className="mb-1.5 block text-xs font-semibold text-slate-300">Target track</label>
-            <select id="question-track" value={targetTrack} onChange={(e) => setTargetTrack(e.target.value as typeof targetTrack)} className="h-11 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]">
-              <option value="">General / any track</option>
-              <option value="engineering">Engineering</option>
-              <option value="humanities">Humanities</option>
-              <option value="business">Business</option>
-              <option value="sciences">Sciences</option>
-              <option value="pharmacy">Pharmacy</option>
-              <option value="architecture">Architecture</option>
-              <option value="law">Law</option>
             </select>
           </div>
           <div>
@@ -261,27 +251,36 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="question-hint-1" className="mb-1.5 block text-xs font-semibold text-slate-300">Hint 1 <span className="font-normal text-slate-400">(optional)</span></label>
-            <input
-              id="question-hint-1"
-              type="text"
-              value={hint1}
-              onChange={(e) => setHint1(e.target.value)}
-              className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
-            />
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {hintValues.map((value, idx) => (
+              <div key={idx}>
+                <label htmlFor={`question-hint-${idx + 1}`} className="mb-1.5 block text-xs font-semibold text-slate-300">
+                  Hint {idx + 1} <span className="font-normal text-slate-400">(optional)</span>
+                </label>
+                <input
+                  id={`question-hint-${idx + 1}`}
+                  type="text"
+                  value={value}
+                  onChange={(e) => {
+                    const next = [...hintValues];
+                    next[idx] = e.target.value;
+                    setHintValues(next);
+                  }}
+                  className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                />
+              </div>
+            ))}
           </div>
-          <div>
-            <label htmlFor="question-hint-2" className="mb-1.5 block text-xs font-semibold text-slate-300">Hint 2 <span className="font-normal text-slate-400">(optional)</span></label>
-            <input
-              id="question-hint-2"
-              type="text"
-              value={hint2}
-              onChange={(e) => setHint2(e.target.value)}
-              className="h-10 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
-            />
-          </div>
+          {hintValues.length < 5 && (
+            <button
+              type="button"
+              onClick={() => setHintValues((prev) => (prev.length < 5 ? [...prev, ''] : prev))}
+              className="min-h-11 rounded-xl border border-white/[0.1] px-3 text-xs font-semibold text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            >
+              + Add hint level ({hintValues.length}/5)
+            </button>
+          )}
         </div>
 
         <button
