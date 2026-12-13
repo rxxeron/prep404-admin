@@ -37,7 +37,15 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
   const [targetUniversityId, setTargetUniversityId] = useState(initialDraft?.targetUniversityId || '');
   const [targetTrack, setTargetTrack] = useState<NonNullable<QuestionDraft['targetTrack']> | ''>(initialDraft?.targetTrack || '');
   const [language, setLanguage] = useState<QuestionDraft['language']>(initialDraft?.language || 'mixed');
-  const questionText = language === 'bangla' ? stemBn : language === 'english' ? stemEn : [stemBn.trim(), stemEn.trim()].filter(Boolean).join('\n\n');
+  const hasSplit = language === 'mixed' && Boolean(stemBn.trim()) && Boolean(stemEn.trim());
+  const questionText =
+    language === 'bangla'
+      ? stemBn
+      : language === 'english'
+      ? stemEn
+      : hasSplit
+      ? `${stemBn.trim()}\n<!-- p404-en -->\n${stemEn.trim()}`
+      : stemBn.trim() || stemEn.trim();
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -197,7 +205,7 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
             <label htmlFor="question-stem-bn" className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Stem (Bangla)</label>
             <textarea id="question-stem-bn" lang="bn" rows={3} value={stemBn} onChange={(e) => setStemBn(e.target.value)}
               className="w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 py-3 text-sm leading-relaxed text-slate-100 outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
-              placeholder="প্রশ্নটি বাংলায় লিখুন…" required />
+              placeholder="প্রশ্নটি বাংলায় লিখুন…" required={language === 'bangla' || !stemEn.trim()} />
           </div>
         )}
         {language !== 'bangla' && (
@@ -205,7 +213,7 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
             <label htmlFor="question-stem-en" className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Stem (English)</label>
             <textarea id="question-stem-en" lang="en" rows={3} value={stemEn} onChange={(e) => setStemEn(e.target.value)}
               className="w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 py-3 text-sm leading-relaxed text-slate-100 outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
-              placeholder="Type the question in English…" required />
+              placeholder="Type the question in English…" required={language === 'english' || !stemBn.trim()} />
           </div>
         )}
 
@@ -364,10 +372,13 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
   );
 };
 
+const STEM_MARKER = '\n<!-- p404-en -->\n';
+
 function splitStems(text: string, language: QuestionDraft['language']): { bn: string; en: string } {
   if (language === 'bangla') return { bn: text, en: '' };
   if (language === 'english') return { bn: '', en: text };
-  const cut = text.indexOf('\n\n');
-  if (cut === -1) return /[\u0980-\u09FF]/.test(text) ? { bn: text, en: '' } : { bn: '', en: text };
-  return { bn: text.slice(0, cut), en: text.slice(cut + 2) };
+  const markerCut = text.indexOf(STEM_MARKER);
+  if (markerCut !== -1) return { bn: text.slice(0, markerCut), en: text.slice(markerCut + STEM_MARKER.length) };
+  // Legacy mixed drafts without an explicit boundary stay intact in one field rather than splitting on paragraph breaks.
+  return /[\u0980-\u09FF]/.test(text) ? { bn: text, en: '' } : { bn: '', en: text };
 }

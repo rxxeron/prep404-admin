@@ -14,6 +14,7 @@ import {
   BillingTransactionItem,
   BillingSummary,
   BillingSettings,
+  SmsCandidate,
   MentorRequestItem,
   MentorMessage,
   MentorStats,
@@ -1508,6 +1509,38 @@ export class AdminApiClient {
       body: JSON.stringify({ approve: false }),
     });
     if (!res.ok) throw new Error(await parseError(res, 'Failed to reject transaction'));
+  }
+
+  static async fetchSmsCandidates(id: string): Promise<SmsCandidate[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/payments/${encodeURIComponent(id)}/sms-candidates`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load matching SMS'));
+    const data = await res.json();
+    const list = Array.isArray(data.candidates) ? data.candidates : [];
+    return list.map((c: any): SmsCandidate => ({
+      id: c.id,
+      wallet: c.wallet === 'Nagad' || c.wallet === 'nagad' ? 'Nagad' : 'bKash',
+      trxId: c.trxId ?? c.trx_id ?? '',
+      amountBdt: c.amountBdt ?? Math.round(Number(c.amount_paisa || 0) / 100),
+      senderNumber: c.senderNumber ?? c.sender_number ?? null,
+      balanceChainOk: c.balanceChainOk ?? c.balance_chain_ok ?? null,
+      receivedAt: c.receivedAt ?? c.received_at ?? '',
+      rawText: c.rawText ?? c.raw_text ?? '',
+      trxDistance: Number(c.trxDistance ?? c.trx_distance ?? 0),
+      amountOk: Boolean(c.amountOk ?? c.amount_ok),
+      senderOk: Boolean(c.senderOk ?? c.sender_ok ?? true),
+      score: Number(c.score ?? 0),
+    }));
+  }
+
+  static async linkSmsToTransaction(id: string, smsId: string, note?: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/payments/${encodeURIComponent(id)}/link-sms`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(note ? { smsId, note } : { smsId }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to link SMS'));
   }
 
   static async fetchBillingSettings(): Promise<BillingSettings> {

@@ -186,7 +186,7 @@ html:not(.dark) .studio-main .bg-\[\#111827\] { background-color: var(--studio-w
 html:not(.dark) .studio-main [class*="border-white/"] { border-color: var(--studio-line); }
 html:not(.dark) .studio-main :is(.text-white, .text-slate-100, .text-slate-200, .text-slate-300) { color: var(--studio-ink); }
 html:not(.dark) .studio-main :is(.text-slate-400, .text-slate-500) { color: var(--studio-muted); }
-html:not(.dark) .studio-main [class*="bg-white/[0.0"] { background-color: #FFF3E6; }
+html:not(.dark) .studio-main [class*="bg-white/[0.0"]:not([data-preview], [data-preview] *) { background-color: #FFF3E6; }
 /* keep filled buttons, badges and the learner phone preview as designed */
 html:not(.dark) .studio-main :is(.bg-\[\#FF7A36\], .bg-\[\#2A1225\], .bg-\[\#542747\], [data-preview]) ,
 html:not(.dark) .studio-main :is(.bg-\[\#FF7A36\], .bg-\[\#2A1225\], [data-preview]) :is(.text-white, .text-slate-100, .text-slate-200, .text-slate-300, .text-slate-400) { color: #FFFFFF; }
