@@ -1,6 +1,14 @@
 import { notFound } from 'next/navigation';
 import AdminDashboardPage from '../page';
-import { adminTabForSection } from '../../lib/role-access';
+import { ADMIN_TAB_IDS, adminPathForTab, adminTabForSection } from '../../lib/role-access';
+
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return ADMIN_TAB_IDS
+    .filter((tab) => tab !== 'overview')
+    .map((tab) => ({ section: adminPathForTab(tab).slice(1) }));
+}
 
 export default async function AdminSectionPage({
   params,

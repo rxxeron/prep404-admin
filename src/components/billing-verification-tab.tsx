@@ -1,14 +1,24 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
-import type { BillingSettings, BillingSummary, BillingTransactionItem, StaffRole } from '../types/admin';
+import type { BillingSettings, BillingSummary, BillingTransactionItem, SmsCandidate, StaffRole } from '../types/admin';
 
 const STATUS_BADGE: Record<string, string> = {
   pending: 'border-amber-400/30 bg-amber-400/10 text-amber-200',
   verified: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200',
   failed: 'border-rose-400/30 bg-rose-400/10 text-rose-200',
   refunded: 'border-slate-400/30 bg-slate-400/10 text-slate-300',
+};
+
+// What the forwarded wallet SMS says about this payment.
+const SMS_MATCH: Record<string, { label: string; cls: string }> = {
+  matched: { label: 'SMS matched', cls: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200' },
+  found: { label: 'SMS found', cls: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200' },
+  amount_short: { label: 'SMS amount short', cls: 'border-amber-400/30 bg-amber-400/10 text-amber-200' },
+  suspicious: { label: 'Balance mismatch', cls: 'border-rose-400/30 bg-rose-400/10 text-rose-200' },
+  duplicate: { label: 'TrxID already used', cls: 'border-rose-400/30 bg-rose-400/10 text-rose-200' },
+  none: { label: 'No SMS yet', cls: 'border-white/10 bg-white/[0.04] text-slate-300' },
 };
 
 export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ staffRole }) => {
@@ -27,6 +37,51 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [smsFor, setSmsFor] = useState<string | null>(null);
+  const [smsCandidates, setSmsCandidates] = useState<SmsCandidate[] | null>(null);
+  const smsReqRef = useRef(0);
+
+  const closeSmsCandidates = () => {
+    smsReqRef.current += 1;
+    setSmsFor(null);
+    setSmsCandidates(null);
+  };
+
+  const openSmsCandidates = async (tx: BillingTransactionItem) => {
+    if (smsFor === tx.id) {
+      closeSmsCandidates();
+      return;
+    }
+    const reqId = ++smsReqRef.current;
+    setSmsFor(tx.id);
+    setSmsCandidates(null);
+    try {
+      const candidates = await AdminApiClient.fetchSmsCandidates(tx.id);
+      if (smsReqRef.current !== reqId) return;
+      setSmsCandidates(candidates);
+    } catch (err: any) {
+      if (smsReqRef.current !== reqId) return;
+      setError(err?.message || 'Unable to load matching SMS');
+      setSmsFor(null);
+    }
+  };
+
+  const linkSms = async (tx: BillingTransactionItem, sms: SmsCandidate) => {
+    if (tx.status !== 'pending') return;
+    setBusyId(tx.id);
+    setError(null);
+    try {
+      await AdminApiClient.linkSmsToTransaction(tx.id, sms.id, `Learner typed ${tx.providerTrxId || '—'}, SMS says ${sms.trxId}`);
+      setNotice(`Linked ${tx.invoiceNumber} to ${sms.wallet} SMS ${sms.trxId} and activated ${tx.planName || tx.planSlug}.`);
+      closeSmsCandidates();
+      await loadTransactions();
+    } catch (err: any) {
+      setError(err?.message || 'Unable to link SMS');
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -85,6 +140,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
     setNotice(null);
     try {
       await AdminApiClient.verifyBillingTransaction(tx.id);
+      if (smsFor === tx.id) closeSmsCandidates();
       setNotice(`Verified ${tx.invoiceNumber} (${tx.providerTrxId || 'N/A'}) and activated ${tx.planName || tx.planSlug}.`);
       await loadTransactions();
     } catch (err: any) {
@@ -103,6 +159,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
         tx.id,
         rejectReason.trim() || 'Transaction ID could not be matched with bKash/Nagad statement.',
       );
+      if (smsFor === tx.id) closeSmsCandidates();
       setRejectingId(null);
       setRejectReason('');
       setNotice(`Rejected ${tx.invoiceNumber}.`);
@@ -349,6 +406,11 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
                           {tx.paymentMethod}
                         </span>
                         <span className="text-sm font-bold text-[#FF7A36]">৳{tx.amountBdt}</span>
+                        {tx.smsMatch && SMS_MATCH[tx.smsMatch] && (tx.paymentMethod === 'bKash' || tx.paymentMethod === 'Nagad') ? (
+                          <span className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${SMS_MATCH[tx.smsMatch].cls}`}>
+                            {SMS_MATCH[tx.smsMatch].label}
+                          </span>
+                        ) : null}
                       </div>
                       <div className="text-xs text-slate-200">
                         <span className="font-semibold">{tx.userName || 'Student'}</span>
@@ -378,6 +440,17 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
                         >
                           {isBusy ? 'Processing…' : 'Verify & Activate'}
                         </button>
+                        {(tx.paymentMethod === 'bKash' || tx.paymentMethod === 'Nagad') && tx.smsMatch !== 'found' ? (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            aria-expanded={smsFor === tx.id}
+                            onClick={() => void openSmsCandidates(tx)}
+                            className="min-h-11 rounded-xl border border-white/[0.12] px-3.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                          >
+                            Find SMS
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           disabled={isBusy}
@@ -392,6 +465,44 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
                       </div>
                     )}
                   </div>
+
+                  {isPending && smsFor === tx.id && (
+                    <div className="space-y-2 rounded-xl border border-white/[0.08] bg-black/25 p-3">
+                      <p className="text-[11px] text-slate-400">
+                        Unmatched {tx.paymentMethod} SMS from 3 days around this payment that look close (TrxID typo, same sender, amount covers the plan).
+                      </p>
+                      {smsCandidates === null ? (
+                        <p className="text-xs text-slate-300">Searching…</p>
+                      ) : smsCandidates.length === 0 ? (
+                        <p className="text-xs text-slate-300">No close SMS. Ask the learner for a screenshot, or reject.</p>
+                      ) : (
+                        smsCandidates.map((c) => (
+                          <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.06] p-2.5">
+                            <div className="space-y-0.5 text-[11px] text-slate-300">
+                              <div>
+                                <strong className="font-mono text-emerald-300">{c.trxId}</strong>
+                                {c.trxDistance > 0 ? <span className="text-amber-200"> · {c.trxDistance} char off</span> : <span> · exact</span>}
+                                <span> · ৳{c.amountBdt}{c.amountOk ? '' : ' (short)'}</span>
+                                <span> · {c.senderNumber || 'unknown sender'}{c.senderOk ? ' ✓' : ''}</span>
+                              </div>
+                              <div className="text-slate-400">
+                                {formatDateTime(c.receivedAt)}
+                                {c.balanceChainOk === false ? <span className="text-rose-200"> · balance doesn’t add up — check the wallet app</span> : null}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={isBusy || !c.amountOk}
+                              onClick={() => void linkSms(tx, c)}
+                              className="min-h-11 rounded-lg bg-emerald-600 px-3.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                            >
+                              Link & activate
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
 
                   {rejectingId === tx.id && (
                     <div className="flex flex-col gap-2 rounded-xl border border-rose-400/20 bg-black/25 p-3 sm:flex-row sm:items-center">

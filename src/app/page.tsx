@@ -14,10 +14,14 @@ import { StatCard } from '../components/stat-card';
 import { KaTeXPreview } from '../components/katex-preview';
 import { OMRPrintModal } from '../components/omr-print-modal';
 import { BulkImportModal } from '../components/bulk-import-modal';
+import { AccessBar } from '../components/access-bar';
+import { DataIngestionTab } from '../components/data-ingestion-tab';
+import { RolesPermissionsTab } from '../components/roles-permissions-tab';
 import { NotificationStudio } from '../components/notification-studio';
 import { UniversityAcademicsTab } from '../components/university-academics-tab';
 import { LearnersDirectoryTab } from '../components/learners-directory-tab';
 import { BillingVerificationTab } from '../components/billing-verification-tab';
+import { MentorInboxTab } from '../components/mentor-inbox-tab';
 import { InspectorSheet } from '../components/inspector-sheet';
 import { adminPathForTab, canAccessAdminTab, defaultWorkspaceTab, EXAM_SCHEDULER_ROLES, QUESTION_AUTHOR_ROLES, REVIEW_ROLES, type AdminTab } from '../lib/role-access';
 
@@ -30,32 +34,19 @@ interface NavGroup {
 }
 
 const NAV_GROUPS: NavGroup[] = [
-  {
-    id: 'academics',
-    label: 'Academics & Content',
-    items: ['authoring', 'pool', 'universities', 'coverage'],
-  },
-  {
-    id: 'exams',
-    label: 'Exam Operations',
-    items: ['exams', 'telemetry', 'notifications'],
-  },
-  {
-    id: 'learners',
-    label: 'Learners & Moderation',
-    items: ['learners', 'billing', 'review', 'support', 'reports', 'aiReports', 'battleReports'],
-  },
-  {
-    id: 'platform',
-    label: 'Platform & Governance',
-    items: ['health', 'incidents', 'analytics', 'audit', 'staff'],
-  },
+  { id: 'content', label: 'Content', items: ['authoring', 'pool', 'review', 'ingestion', 'universities', 'coverage'] },
+  { id: 'exams', label: 'Exams & schedule', items: ['exams', 'telemetry', 'incidents', 'notifications'] },
+  { id: 'money', label: 'Money', items: ['billing'] },
+  { id: 'people', label: 'People & roles', items: ['learners', 'mentoring', 'support', 'staff', 'roles'] },
+  { id: 'quality', label: 'Quality', items: ['reports', 'aiReports', 'battleReports', 'analytics', 'health', 'audit'] },
 ];
 
 const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: string }> = [
   { id: 'overview', label: 'Overview', caption: 'Platform snapshot', icon: 'grid' },
   { id: 'notifications', label: 'Push notifications', caption: 'Broadcasts & alerts', icon: 'bell' },
-  { id: 'authoring', label: 'Question studio', caption: 'Create and review', icon: 'edit' },
+  { id: 'authoring', label: 'Question setter', caption: 'Bangla + English stems, learner preview', icon: 'edit' },
+  { id: 'ingestion', label: 'Data ingestion', caption: 'Papers, scans and spreadsheets into the bank', icon: 'book' },
+  { id: 'roles', label: 'Roles & permissions', caption: '14 roles, 4 groups, scoped access', icon: 'grid' },
   { id: 'pool', label: 'Question bank', caption: 'Browse content', icon: 'book' },
   { id: 'exams', label: 'Exam operations', caption: 'Schedule and monitor', icon: 'exam' },
   { id: 'telemetry', label: 'Exam results', caption: 'Submissions and merit', icon: 'chart' },
@@ -67,12 +58,13 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: str
   { id: 'coverage', label: 'Content coverage', caption: 'Topic gaps and quality', icon: 'book' },
   { id: 'universities', label: 'Universities & Schools', caption: 'Target list, exam formats & institutions', icon: 'book' },
   { id: 'learners', label: 'Learners & History', caption: 'Candidate profiles & whole history', icon: 'grid' },
-  { id: 'billing', label: 'Manual billing', caption: 'Verify bKash / Nagad TrxIDs', icon: 'exam' },
+  { id: 'billing', label: 'Payments', caption: 'Verify bKash / Nagad TrxIDs', icon: 'exam' },
+  { id: 'mentoring', label: 'Mentor inbox', caption: 'Learners asking a human mentor', icon: 'edit' },
   { id: 'support', label: 'Learner support', caption: 'Cases and lookup', icon: 'grid' },
   { id: 'reports', label: 'Question reports', caption: 'Learner feedback', icon: 'edit' },
   { id: 'aiReports', label: 'Tutor response reports', caption: 'Safety and quality review', icon: 'edit' },
   { id: 'battleReports', label: 'Battle reports', caption: 'Player conduct review', icon: 'clock' },
-  { id: 'staff', label: 'Staff access', caption: 'Accounts and permissions', icon: 'grid' },
+  { id: 'staff', label: 'Staff directory', caption: 'Accounts, roles and subject scope', icon: 'grid' },
 ];
 
 function Icon({ name, className = 'h-5 w-5' }: { name: string; className?: string }) {
@@ -131,6 +123,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [lastImportNotice, setLastImportNotice] = useState<string | null>(null);
   const [curriculum, setCurriculum] = useState<CurriculumSubject[]>([]);
   const [questionTargets, setQuestionTargets] = useState<QuestionTargetOption[]>([]);
   const [activeExams, setActiveExams] = useState<DeployedExamMetadata[]>([]);
@@ -354,11 +347,22 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   }, [activeTab, activeExamSlug, telemetry, telemetryLoading, loadTelemetry]);
 
   useEffect(() => {
-    const restored = AdminApiClient.restoreAuth();
-    setStaffUser(restored);
-    setAuthReady(true);
-    if (restored?.role === 'support') navigateToTab('support');
-    else if (restored) void loadData();
+    let active = true;
+    void AdminApiClient.restoreSession().then((restored) => {
+      if (!active) return;
+      setStaffUser(restored);
+      setAuthReady(true);
+      if (restored?.role === 'support') navigateToTab('support');
+      else if (restored) void loadData();
+    });
+    const unsubscribe = AdminApiClient.subscribeAuthChanges((nextUser) => {
+      if (!active) return;
+      setStaffUser(nextUser);
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
     // Restore the staff session once when the dashboard mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -378,21 +382,21 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
 
   useEffect(() => {
     if (!staffUser || !['review', 'analytics', 'audit', 'health', 'incidents', 'coverage', 'reports', 'aiReports', 'battleReports', 'support'].includes(activeTab) || !canAccessAdminTab(staffUser.role, activeTab)) return;
-    const reviewParams = new URLSearchParams({ status: reviewStatus });
-    if (reviewSubject !== 'all') reviewParams.set('subjectId', reviewSubject);
-    if (reviewTopic !== 'all') reviewParams.set('topicId', reviewTopic);
-    if (reviewDifficulty !== 'all') reviewParams.set('difficulty', reviewDifficulty);
-    if (reviewInstitution !== 'all') reviewParams.set('institutionId', reviewInstitution);
-    if (reviewTrack !== 'all') reviewParams.set('track', reviewTrack);
-    if (reviewLanguage !== 'all') reviewParams.set('language', reviewLanguage);
-    if (reviewSearchCommitted) reviewParams.set('search', reviewSearchCommitted);
-    const supportParams = new URLSearchParams({ status: supportCaseStatus });
-    if (supportCaseSearchCommitted) supportParams.set('query', supportCaseSearchCommitted);
-    const path = activeTab === 'review' ? `questions/review-queue?${reviewParams}` : activeTab === 'analytics' ? `analytics/learning?days=${analyticsDays}` : activeTab === 'audit' ? 'audit-log' : activeTab === 'incidents' ? `exam-incidents?status=${incidentStatus}` : activeTab === 'support' ? `support/cases?${supportParams}` : activeTab === 'coverage' ? 'coverage' : activeTab === 'reports' ? `question-reports?status=${reportStatus}` : activeTab === 'aiReports' ? `ai-response-reports?status=${reportStatus}` : activeTab === 'battleReports' ? `battle-reports?status=${battleReportStatus}` : 'health';
+    let active = true;
     setOpsError(null); setOpsData(null);
-    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/${path}`, { headers: AdminApiClient.getHeaders() })
-      .then(async (res) => { const body = await res.json(); if (!res.ok && !(activeTab === 'health' && body.services)) throw new Error(body.error || 'Unable to load operations data'); return body; })
-      .then(setOpsData).catch((err) => setOpsError(err instanceof Error ? err.message : 'Unable to load operations data'));
+    AdminApiClient.fetchOpsTab(activeTab, {
+      analyticsDays,
+      reviewStatus,
+      reviewTopic,
+      incidentStatus,
+      supportCaseStatus,
+      supportCaseSearch: supportCaseSearchCommitted,
+      reportStatus,
+      battleReportStatus,
+    })
+      .then((data) => { if (active) setOpsData(data); })
+      .catch((err) => { if (active) setOpsError(err instanceof Error ? err.message : 'Unable to load operations data'); });
+    return () => { active = false; };
   }, [activeTab, staffUser, analyticsDays, reviewStatus, reviewSubject, reviewTopic, reviewDifficulty, reviewInstitution, reviewTrack, reviewLanguage, reviewSearchCommitted, incidentRefresh, incidentStatus, reportStatus, supportCaseStatus, supportCaseSearchCommitted, supportCaseRefresh, aiReportRefresh, battleReportStatus, battleReportRefresh]);
 
   const handleLogin = (user: StaffUser) => {
@@ -498,12 +502,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     setLearnerLookupError(null);
     setLearnerResult(null);
     try {
-      const url = new URL(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/support/learners/lookup`);
-      url.searchParams.set('query', learnerQuery.trim());
-      const response = await fetch(url, { headers: AdminApiClient.getHeaders() });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Learner lookup failed');
-      setLearnerResult(body.learner);
+      setLearnerResult(await AdminApiClient.lookupSupportLearner(learnerQuery));
     } catch (error) {
       setLearnerLookupError(error instanceof Error ? error.message : 'Learner lookup failed');
     } finally { setLearnerLookupLoading(false); }
@@ -515,13 +514,11 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     setSupportCaseSaving(true);
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/support/cases`, {
-        method: 'POST',
-        headers: AdminApiClient.getHeaders(),
-        body: JSON.stringify({ learnerId: learnerResult.id, category: supportCaseCategory, summary: supportCaseSummary.trim() }),
+      await AdminApiClient.createSupportCase({
+        learnerId: learnerResult.id,
+        category: supportCaseCategory,
+        summary: supportCaseSummary.trim(),
       });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to create support case');
       setSupportCaseSummary('');
       setSupportCaseStatus('open');
       setSupportCaseRefresh((value) => value + 1);
@@ -535,13 +532,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     if (!finalNote?.trim() || finalNote.trim().length < 3) return;
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/support/cases/${id}/status`, {
-        method: 'POST',
-        headers: AdminApiClient.getHeaders(),
-        body: JSON.stringify({ status, note: finalNote.trim() }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to update support case');
+      await AdminApiClient.updateSupportCaseStatus(id, status, finalNote.trim());
       setSupportCaseRefresh((value) => value + 1);
       setInspectorOpen(false);
       setInspectorItem(null);
@@ -555,13 +546,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     if (!finalNote?.trim() || finalNote.trim().length < 3) return;
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/support/requests/${id}/status`, {
-        method: 'POST',
-        headers: AdminApiClient.getHeaders(),
-        body: JSON.stringify({ status, note: finalNote.trim() }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to update learner request');
+      await AdminApiClient.updateSupportCaseStatus(id, status, finalNote.trim());
       setSupportCaseRefresh((value) => value + 1);
       setInspectorOpen(false);
       setInspectorItem(null);
@@ -575,9 +560,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     if (!finalNote?.trim() || finalNote.trim().length < 3) return;
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/question-reports/${id}/resolve`, { method: 'POST', headers: AdminApiClient.getHeaders(), body: JSON.stringify({ status, note: finalNote.trim() }) });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to update report');
+      await AdminApiClient.resolveQuestionReport(id, status, finalNote.trim());
       setOpsData((current: any) => ({ ...current, reports: (current.reports || []).filter((report: any) => report.id !== id) }));
       setInspectorOpen(false);
       setInspectorItem(null);
@@ -589,13 +572,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     if (status !== 'in_review' && (!finalNote?.trim() || finalNote.trim().length < 3)) return;
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/ai-response-reports/${id}/review`, {
-        method: 'POST',
-        headers: AdminApiClient.getHeaders(),
-        body: JSON.stringify({ status, note: finalNote?.trim() }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to update tutor response report');
+      await AdminApiClient.reviewAiResponseReport(id, status, finalNote?.trim());
       setAiReportRefresh((value) => value + 1);
       setInspectorOpen(false);
       setInspectorItem(null);
@@ -609,9 +586,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     if (!finalNote?.trim() || finalNote.trim().length < 3) return;
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/battle-reports/${id}/review`, { method: 'POST', headers: AdminApiClient.getHeaders(), body: JSON.stringify({ status, note: finalNote.trim() }) });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to review battle report');
+      await AdminApiClient.reviewBattleReport(id, status, finalNote.trim());
       setBattleReportRefresh((value) => value + 1);
       setInspectorOpen(false);
       setInspectorItem(null);
@@ -624,9 +599,11 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     setIncidentSaving(true);
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/exams/${incidentExamId}/incidents`, { method: 'POST', headers: AdminApiClient.getHeaders(), body: JSON.stringify({ severity: incidentSeverity, category: incidentCategory, summary: incidentSummary }) });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to record incident');
+      await AdminApiClient.reportExamIncident(incidentExamId, {
+        severity: incidentSeverity,
+        category: incidentCategory,
+        summary: incidentSummary,
+      });
       setIncidentSummary('');
       setIncidentRefresh((value) => value + 1);
     } catch (error) {
@@ -639,9 +616,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     if (!finalNote?.trim() || finalNote.trim().length < 3) return;
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/exam-incidents/${id}/status`, { method: 'POST', headers: AdminApiClient.getHeaders(), body: JSON.stringify({ status, note: finalNote.trim() }) });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to update incident');
+      await AdminApiClient.updateExamIncidentStatus(id, status, finalNote.trim());
       setIncidentRefresh((value) => value + 1);
       setInspectorOpen(false);
       setInspectorItem(null);
@@ -693,7 +668,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
       <a href="#admin-main" className="sr-only fixed left-4 top-4 z-50 rounded-lg bg-[#FF7A36] px-4 py-3 text-sm font-bold text-white focus:not-sr-only focus:outline-none focus:ring-2 focus:ring-white">Skip to main content</a>
       <div className={`mx-auto flex min-h-screen ${isSidebarCollapsed ? 'max-w-[1920px]' : 'max-w-[1600px]'} transition-all duration-300`}>
         {/* Grouped 4-Workspace Sidebar with Frosted Glassmorphism & Collapsible Rail */}
-        <aside className={`hidden ${isSidebarCollapsed ? 'w-[74px] px-2' : 'w-[270px] px-4'} shrink-0 border-r border-slate-200/80 glass-nav-sidebar py-6 dark:border-white/[0.08] lg:flex lg:flex-col transition-all duration-300 ease-in-out`}>
+        <aside className={`hidden ${isSidebarCollapsed ? 'w-[74px] px-2' : 'w-[270px] px-4'} shrink-0 studio-sidebar bg-[#2A1225] text-white/80 py-6 lg:sticky lg:top-0 lg:h-screen lg:flex lg:flex-col transition-all duration-300 ease-in-out`}>
           <div className={`flex items-center ${isSidebarCollapsed ? 'justify-center' : 'justify-between'} px-1`}>
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FFF2DF] overflow-hidden shadow-lg shadow-[#F28C28]/20 border border-[#F28C28]/20">
@@ -712,7 +687,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                 onClick={toggleSidebar}
                 title="Collapse sidebar"
                 aria-label="Collapse sidebar"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 dark:border-white/[0.08] text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.06] transition-colors"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 dark:border-white/[0.08] text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
               >
                 <Icon name="panel-left-close" className="h-4 w-4" />
               </button>
@@ -726,7 +701,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                 onClick={toggleSidebar}
                 title="Expand sidebar"
                 aria-label="Expand sidebar"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/80 dark:border-white/[0.08] text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.06] transition-colors"
+                className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200/80 dark:border-white/[0.08] text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
               >
                 <Icon name="panel-left-open" className="h-4 w-4" />
               </button>
@@ -743,18 +718,18 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                 aria-current={activeTab === 'overview' ? 'page' : undefined}
                 className={`group flex min-h-12 w-full items-center ${isSidebarCollapsed ? 'justify-center px-1' : 'gap-3 px-3'} rounded-xl text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
                   activeTab === 'overview'
-                    ? 'bg-[#FF7A36]/10 text-[#FF7A36] font-semibold'
-                    : 'text-slate-400 hover:bg-slate-200/60 hover:text-slate-900 dark:hover:bg-white/[0.04] dark:hover:text-slate-100'
+                    ? 'bg-[#FF7A36] text-white'
+                    : 'text-white/70 hover:bg-white/[0.07] hover:text-white'
                 }`}
               >
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${activeTab === 'overview' ? 'bg-[#FF7A36]/15 text-[#FF7A36]' : 'text-slate-400 group-hover:text-slate-200'}`}>
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${activeTab === 'overview' ? 'text-white' : 'text-white/55 group-hover:text-white'}`}>
                   <Icon name="grid" className="h-[18px] w-[18px]" />
                 </span>
                 {!isSidebarCollapsed && (
                   <>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] font-semibold">Overview</span>
-                      <span className="mt-0.5 block text-[11px] text-slate-400">Platform snapshot</span>
+                      <span className="mt-0.5 block text-[11px] opacity-70">Platform snapshot</span>
                     </span>
                     {activeTab === 'overview' && <span className="h-1.5 w-1.5 rounded-full bg-[#FF7A36]" />}
                   </>
@@ -771,7 +746,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
               return (
                 <div key={group.id} className="space-y-1">
                   {!isSidebarCollapsed ? (
-                    <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                    <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">
                       {group.label}
                     </div>
                   ) : (
@@ -797,11 +772,11 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                         aria-current={active ? 'page' : undefined}
                         className={`group relative flex min-h-11 w-full items-center ${isSidebarCollapsed ? 'justify-center px-1' : 'gap-2.5 px-2.5'} py-1.5 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
                           active
-                            ? 'bg-[#FF7A36]/10 text-[#FF7A36] font-semibold'
-                            : 'text-slate-400 hover:bg-slate-200/60 hover:text-slate-900 dark:hover:bg-white/[0.04] dark:hover:text-slate-100'
+                            ? 'rounded-xl bg-[#FF7A36] text-white font-semibold'
+                            : 'rounded-xl text-white/70 hover:bg-white/[0.07] hover:text-white'
                         }`}
                       >
-                        <span className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${active ? 'bg-[#FF7A36]/15 text-[#FF7A36]' : 'text-slate-400 group-hover:text-slate-200'}`}>
+                        <span className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${active ? 'text-white' : 'text-white/55 group-hover:text-white'}`}>
                           <Icon name={item.icon} className="h-4 w-4" />
                           {isSidebarCollapsed && countBadge != null && countBadge > 0 && (
                             <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[#FF7A36] ring-2 ring-[#0B1120]" />
@@ -813,11 +788,11 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                               <span className="block truncate text-[12.5px] font-medium leading-snug">{item.label}</span>
                             </span>
                             {countBadge != null && countBadge > 0 && (
-                              <span className="rounded-full bg-[#FF7A36]/20 px-2 py-0.5 font-mono text-[10px] font-bold text-[#FF7A36]">
+                              <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${active ? 'bg-white text-[#FF7A36]' : 'bg-[#FF7A36] text-white'}`}>
                                 {countBadge}
                               </span>
                             )}
-                            {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF7A36]" />}
+                            
                           </>
                         )}
                       </Link>
@@ -830,12 +805,12 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
 
           {/* User profile & staff role */}
           {!isSidebarCollapsed ? (
-            <div className="mt-auto rounded-2xl border border-slate-200/80 bg-white/60 p-3.5 backdrop-blur-md dark:border-white/[0.07] dark:bg-white/[0.025]">
+            <div className="mt-auto rounded-2xl bg-white/[0.06] p-3.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />Staff workspace
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-400">Access limited by role.</p>
-              <div className="mt-3 truncate text-xs font-medium text-slate-800 dark:text-slate-300">{staffUser.email || 'Signed-in staff'}</div>
+              <div className="mt-3 truncate text-xs font-medium text-white">{staffUser.email || 'Signed-in staff'}</div>
               <div className="mt-0.5 text-[10px] uppercase tracking-wider text-slate-400">{staffUser.role.replace('_', ' ')}</div>
             </div>
           ) : (
@@ -858,7 +833,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                   onClick={toggleSidebar}
                   title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                   aria-label={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                  className="hidden lg:flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 text-slate-400 hover:text-slate-900 dark:border-white/[0.09] dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/[0.04] transition-colors"
+                  className="hidden lg:flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 text-slate-400 hover:text-slate-900 dark:border-white/[0.09] dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/[0.04] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                 >
                   <Icon name={isSidebarCollapsed ? "panel-left-open" : "panel-left-close"} className="h-4 w-4" />
                 </button>
@@ -910,7 +885,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             </nav>
           </header>
 
-          <main id="admin-main" tabIndex={-1} className="mx-auto max-w-[1360px] space-y-7 px-4 py-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] sm:px-7 sm:py-8 xl:px-10">
+          <main id="admin-main" tabIndex={-1} className="studio-main mx-auto max-w-[1360px] space-y-7 px-4 py-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] sm:px-7 sm:py-8 xl:px-10">
             {authActionError && <div role="alert" className="flex items-start justify-between gap-4 rounded-xl border border-rose-300/20 bg-rose-300/[0.05] px-4 py-3 text-sm text-rose-100"><span>{authActionError}</span><button type="button" onClick={() => setAuthActionError(null)} className="min-h-11 rounded px-2 text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]" aria-label="Dismiss sign-out error">×</button></div>}
             {saveNotice && <div role="status" className="rounded-xl border border-emerald-300/20 bg-emerald-300/[0.06] px-4 py-3 text-sm text-emerald-100">{saveNotice}</div>}
             {loadError && <div role="alert" className="flex flex-col gap-3 rounded-xl border border-amber-400/20 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between"><span>{loadError}</span><button onClick={() => void loadData()} className="min-h-11 shrink-0 font-semibold text-amber-200 underline decoration-amber-300/40 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Retry</button></div>}
@@ -1150,6 +1125,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             {activeTab === 'learners' && <LearnersDirectoryTab />}
 
             {activeTab === 'billing' && <BillingVerificationTab staffRole={staffUser.role} />}
+            {activeTab === 'mentoring' && <MentorInboxTab />}
 
             {activeTab === 'support' && <section className="space-y-5">
               <SectionIntro title="Learner support" detail="Search an exact phone number or user ID, then open a privacy-conscious case. Lookups and case updates are audited." />
@@ -1267,7 +1243,6 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
               </div>}
               {activeTab === 'audit' && opsData && <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#1F2937]">{opsData.entries?.length ? opsData.entries.map((e: any) => <div key={e.id} className="flex flex-wrap justify-between gap-3 border-b border-white/[0.05] px-5 py-4 text-sm"><span className="text-slate-200">{e.action} · {e.entityType} {e.entityId}</span><span className="text-xs text-slate-400">{e.actorEmail} · {formatDate(e.createdAt)}</span>{e.metadata?.reason && <span className="text-xs text-amber-100">Reason: {String(e.metadata.reason).replaceAll('_' , ' ')}</span>}</div>) : <EmptyState title="No audit entries" detail="Staff changes will be recorded here after the migration is applied." />}</div>}
             {activeTab === 'staff' && isSuperAdmin && <StaffDirectory currentEmail={staffUser.email} />}
-            {activeTab === 'notifications' && <NotificationStudio />}
               {activeTab === 'health' && opsData && <div className="space-y-4">
                 <section className="rounded-2xl border border-white/[0.07] bg-[#1F2937] p-5 sm:p-6">
                   <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-white">Service readiness</h3><p className="mt-1 text-xs text-slate-400">Read-only dependency checks · {formatDate(opsData.checkedAt)}</p></div><span className={`rounded-full px-3 py-1.5 text-xs font-bold uppercase ${opsData.status === 'operational' ? 'bg-emerald-300/10 text-emerald-200' : 'bg-amber-300/10 text-amber-100'}`}>{opsData.status || 'unknown'}</span></div>
@@ -1292,6 +1267,11 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
               {activeTab === 'aiReports' && <><SectionIntro title="Tutor response reports" detail="Review learner-reported tutor output. Response text is stored with direct contact details redacted; learner identity and unrelated prompt context are not shown." /><SafetyTrendBanner data={opsData?.safetyTrend} />{opsData?.summary && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[['Open', opsData.summary.open, 'text-rose-200'], ['In review', opsData.summary.inReview, 'text-amber-100'], ['Unsafe reports', opsData.summary.unsafe, 'text-orange-200'], ['Incorrect reports', opsData.summary.incorrect, 'text-[#FF7A36]']].map(([label, value, tone]) => <div key={String(label)} className="rounded-xl border border-white/[0.07] bg-[#1F2937] p-4"><div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</div><div className={`mt-1 text-2xl font-semibold ${tone}`}>{Number(value).toLocaleString()}</div><div className="mt-1 text-[10px] text-slate-400">All recorded reports · {formatDate(opsData.generatedAt)}</div></div>)}</div>}<label className="block max-w-xs text-xs text-slate-400">Report status<select value={reportStatus} onChange={(event) => setReportStatus(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-white/[0.09] bg-[#1F2937] px-3 text-sm text-slate-200">{['open','in_review','resolved','dismissed'].map((status) => <option key={status} value={status}>{status.replace('_',' ')}</option>)}</select></label>{opsError && <div role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/[0.05] p-4 text-sm text-rose-100">{opsError}</div>}{opsData && (opsData.reports?.length ? <div className="space-y-3">{opsData.reports.map((report: any) => <article key={report.id} className="rounded-2xl border border-white/[0.07] bg-[#1F2937] p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex flex-wrap items-center gap-2"><span className="rounded-md bg-rose-300/10 px-2 py-1 text-[10px] font-bold uppercase text-rose-100">{report.category}</span><span className="rounded-md bg-white/[0.05] px-2 py-1 text-[10px] font-bold uppercase text-slate-300">{report.status.replace('_',' ')}</span><span className="font-mono text-[10px] text-slate-400">Report {report.id.slice(0,8)}</span></div><span className="text-[11px] text-slate-400">{formatDate(report.createdAt)}</span></div><p className="mt-4 whitespace-pre-wrap rounded-xl bg-black/20 p-4 text-sm leading-relaxed text-slate-200">{report.responseText}</p>{report.questionId && <details className="mt-3"><summary className="cursor-pointer text-xs text-slate-400">Question context · {report.questionId}</summary><p className="mt-2 rounded-lg bg-black/20 p-3 text-xs leading-relaxed text-slate-300">{report.questionText || 'The source question is no longer available.'}</p></details>}{report.resolutionNote && <p className="mt-3 text-xs text-slate-400">Moderator note: {report.resolutionNote}</p>}{['open','in_review'].includes(report.status) && <div className="mt-4 flex flex-wrap items-center gap-2"><button type="button" onClick={() => { setInspectorItem(report); setInspectorType('aiReport'); setInspectorNote(''); setInspectorOpen(true); }} className="min-h-11 rounded-xl bg-[#FF7A36] px-4 py-2 text-xs font-bold text-white hover:bg-[#e66c2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Inspect in Drawer →</button>{report.status === 'open' && <button onClick={() => void handleReviewAiResponse(report.id, 'in_review')} className="min-h-11 rounded-xl border border-[#FF7A36]/30 px-3 py-2 text-xs font-semibold text-[#FF7A36] hover:bg-[#FF7A36]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Start review</button>}<button onClick={() => void handleReviewAiResponse(report.id, 'resolved')} className="min-h-11 rounded-xl bg-emerald-400 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Resolve</button><button onClick={() => void handleReviewAiResponse(report.id, 'dismissed')} className="min-h-11 rounded-xl border border-white/[0.1] px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Dismiss</button></div>}</article>)}</div> : <div className="rounded-2xl border border-white/[0.07] bg-[#1F2937]"><EmptyState title={`No ${reportStatus.replace('_',' ')} tutor reports`} detail="Learner-reported response quality and safety issues will appear here." /></div>)}</>}
               {activeTab === 'battleReports' && <><SectionIntro title="Battle conduct reports" detail="Review reports from authenticated learners who participated in the duel. Participant identities are minimized to short references." /><label className="block max-w-xs text-xs text-slate-400">Report status<select value={battleReportStatus} onChange={(event) => setBattleReportStatus(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-white/[0.09] bg-[#1F2937] px-3 text-sm text-slate-200">{['open','in_review','resolved','dismissed','all'].map((status) => <option key={status} value={status}>{status.replace('_',' ')}</option>)}</select></label>{opsData?.available === false ? <p role="status" className="rounded-xl border border-amber-300/15 bg-amber-300/[0.04] p-4 text-sm text-amber-100">Battle report storage is not available. Apply the battle moderation migration.</p> : opsData && (opsData.reports?.length ? <div className="space-y-3">{opsData.reports.map((report: any) => <article key={report.id} className="rounded-2xl border border-white/[0.07] bg-[#1F2937] p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap items-center gap-2"><span className="rounded-md bg-amber-300/10 px-2 py-1 text-[10px] font-bold uppercase text-amber-100">{report.category.replaceAll('_',' ')}</span><span className="rounded-md bg-white/[0.05] px-2 py-1 text-[10px] font-bold uppercase text-slate-300">{report.status.replace('_',' ')}</span><span className="font-mono text-[10px] text-slate-400">Battle {String(report.battleId).slice(0,8)} · {report.track}</span></div><span className="text-[11px] text-slate-400">{formatDate(report.createdAt)}</span></div><p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-200">{report.details || 'No additional details provided.'}</p><p className="mt-2 font-mono text-[10px] text-slate-400">Reporter {report.reporterRef} · Reported player {report.reportedPlayerRef || 'deleted'}</p>{report.reviewNote && <p className="mt-3 text-xs text-slate-400">Staff note: {report.reviewNote} · {report.reviewedBy}</p>}{['open','in_review'].includes(report.status) && <div className="mt-4 flex flex-wrap items-center gap-2"><button type="button" onClick={() => { setInspectorItem(report); setInspectorType('battleReport'); setInspectorNote(''); setInspectorOpen(true); }} className="min-h-11 rounded-xl bg-[#FF7A36] px-4 py-2 text-xs font-bold text-white hover:bg-[#e66c2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Inspect in Drawer →</button>{report.status === 'open' && <button type="button" onClick={() => void handleReviewBattleReport(report.id,'in_review')} className="min-h-11 rounded-xl border border-[#FF7A36]/30 px-3 py-2 text-xs font-semibold text-[#FF7A36] hover:bg-[#FF7A36]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Start review</button>}<button type="button" onClick={() => void handleReviewBattleReport(report.id,'resolved')} className="min-h-11 rounded-xl bg-emerald-400 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Resolve</button><button type="button" onClick={() => void handleReviewBattleReport(report.id,'dismissed')} className="min-h-11 rounded-xl border border-white/[0.1] px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Dismiss</button></div>}</article>)}</div> : <div role="status" aria-live="polite" className="rounded-2xl border border-white/[0.07] bg-[#1F2937]"><EmptyState title={`No ${battleReportStatus.replace('_',' ')} battle reports`} detail="Reports from completed authenticated human duels will appear here." /></div>)}</>}
             </section>}
+            {activeTab === 'ingestion' && (
+              <DataIngestionTab onStartImport={() => setShowBulkImportModal(true)} lastImportNotice={lastImportNotice} />
+            )}
+            {activeTab === 'roles' && <RolesPermissionsTab currentRole={staffUser.role} />}
+            {activeTab === 'notifications' && <NotificationStudio />}
           </main>
         </div>
       </div>
@@ -1308,14 +1288,22 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
         />
       )}
 
+      <AccessBar theme={theme} onToggleTheme={toggleTheme} />
+
       {showBulkImportModal && (
         <BulkImportModal
           curriculum={curriculum}
           targets={questionTargets}
           onClose={() => setShowBulkImportModal(false)}
-          onSuccess={() => {
-            setShowBulkImportModal(false);
-            setSaveNotice('Bulk questions imported successfully and queued for review.');
+          onSuccess={({ successful, failed }) => {
+            if (failed === 0) {
+              setShowBulkImportModal(false);
+            }
+            const msg = failed === 0
+              ? `Imported ${successful} question${successful === 1 ? '' : 's'} and queued for review.`
+              : `Imported ${successful} question${successful === 1 ? '' : 's'}; ${failed} failed. Review the modal progress before closing.`;
+            setSaveNotice(msg);
+            setLastImportNotice(msg);
             void loadQuestionPage();
           }}
         />
@@ -1668,10 +1656,13 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   );
 
   async function decideQuestion(id: string, decision: 'approved' | 'rejected', notes?: string) {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/questions/${id}/review`, { method: 'POST', headers: AdminApiClient.getHeaders(), body: JSON.stringify({ decision, notes }) });
-    const body = await res.json();
-    if (!res.ok) { setOpsError(body.error || 'Unable to save review decision'); return; }
-    setOpsData((current: any) => ({ ...current, questions: current.questions.filter((q: any) => q.id !== id) }));
+    try {
+      const currentItem = opsData?.questions?.find((q: any) => q.id === id);
+      await AdminApiClient.reviewQuestion(id, decision, notes, currentItem?.version);
+      setOpsData((current: any) => ({ ...current, questions: (current?.questions || []).filter((q: any) => q.id !== id) }));
+    } catch (error) {
+      setOpsError(error instanceof Error ? error.message : 'Unable to save review decision');
+    }
   }
 }
 

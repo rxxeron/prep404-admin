@@ -197,6 +197,58 @@ export interface BillingTransactionItem {
   reviewedAt?: string | null;
   reviewNote?: string | null;
   createdAt: string;
+  /** Result of matching the learner's TrxID against forwarded wallet SMS. */
+  smsMatch?: 'matched' | 'found' | 'amount_short' | 'suspicious' | 'duplicate' | 'none';
+  smsId?: string | null;
+}
+
+export interface SmsCandidate {
+  id: string;
+  wallet: 'bKash' | 'Nagad';
+  trxId: string;
+  amountBdt: number;
+  senderNumber?: string | null;
+  balanceChainOk?: boolean | null;
+  receivedAt: string;
+  rawText: string;
+  trxDistance: number;
+  amountOk: boolean;
+  senderOk: boolean;
+  score: number;
+}
+
+export interface MentorRequestItem {
+  id: string;
+  subject: string;
+  status: 'open' | 'claimed' | 'answered' | 'closed';
+  questionId?: string | null;
+  questionText?: string | null;
+  questionSubject?: string | null;
+  language: 'bn' | 'en';
+  context: { myAttempt?: string | null; hintsSeen?: number };
+  learnerName: string;
+  mentorName?: string | null;
+  claimedByEmail?: string | null;
+  rating?: number | null;
+  messageCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MentorMessage {
+  id: string;
+  authorType: 'learner' | 'mentor';
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface MentorStats {
+  open: number;
+  claimed: number;
+  answered: number;
+  avgRating: number | null;
+  medianHoursToAnswer: number | null;
 }
 
 export interface BillingSummary {

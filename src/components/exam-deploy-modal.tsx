@@ -519,14 +519,14 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
         <div className="flex justify-end gap-3 border-t border-white/[0.08] pt-5">
           <button
             onClick={onClose}
-            className="min-h-11 rounded-xl border border-white/[0.12] bg-[#1F2937] px-5 text-sm font-semibold text-slate-200 hover:bg-white/[0.08] transition-colors"
+            className="min-h-11 rounded-xl border border-white/[0.12] bg-[#1F2937] px-5 text-sm font-semibold text-slate-200 hover:bg-white/[0.08] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
           >
             ← Back to Exam Operations
           </button>
           {deployedResult.shareableUrl && (
             <button
               onClick={() => void copyLink()}
-              className="min-h-11 rounded-xl bg-[#FF7A36] px-5 text-sm font-bold text-white shadow-lg shadow-[#FF7A36]/25 hover:bg-[#e66c2d] transition-colors"
+              className="min-h-11 rounded-xl bg-[#FF7A36] px-5 text-sm font-bold text-white shadow-lg shadow-[#FF7A36]/25 hover:bg-[#e66c2d] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
             >
               {copyState === 'copied' ? 'Link Copied!' : 'Copy Shareable Exam Link'}
             </button>
@@ -545,7 +545,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
           >
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
             Back to Exams
@@ -571,7 +571,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="min-h-11 rounded-xl border border-white/[0.1] px-4 text-xs font-semibold text-slate-300 hover:bg-white/[0.05]"
+            className="min-h-11 rounded-xl border border-white/[0.1] px-4 text-xs font-semibold text-slate-300 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
           >
             Cancel
           </button>
@@ -579,7 +579,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
             type="button"
             disabled={isSaving || selectedQuestionIds.length === 0}
             onClick={() => void handleSubmit('draft')}
-            className="min-h-11 rounded-xl border border-amber-300/30 bg-amber-300/10 px-4 text-xs font-bold text-amber-200 hover:bg-amber-300/20 disabled:opacity-40 transition-colors"
+            className="min-h-11 rounded-xl border border-amber-300/30 bg-amber-300/10 px-4 text-xs font-bold text-amber-200 hover:bg-amber-300/20 disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
           >
             {isSaving ? 'Saving…' : 'Save as Draft'}
           </button>
@@ -587,7 +587,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
             type="button"
             disabled={isSaving || selectedQuestionIds.length === 0}
             onClick={() => void handleSubmit('publish')}
-            className="min-h-11 rounded-xl bg-[#FF7A36] px-5 text-xs font-bold text-white shadow-lg shadow-[#FF7A36]/25 hover:bg-[#e66c2d] disabled:opacity-40 transition-colors"
+            className="min-h-11 rounded-xl bg-[#FF7A36] px-5 text-xs font-bold text-white shadow-lg shadow-[#FF7A36]/25 hover:bg-[#e66c2d] disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
           >
             {isSaving ? 'Processing…' : isEditing ? 'Update Exam' : 'Publish Live Now'}
           </button>
@@ -624,7 +624,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowSelectedOnly(!showSelectedOnly)}
-                className={`min-h-9 px-2 text-xs rounded-lg transition-colors ${showSelectedOnly ? 'bg-[#FF7A36] text-white font-bold' : 'text-slate-400 hover:text-white border border-white/[0.08]'}`}
+                className={`min-h-11 px-2 text-xs rounded-lg transition-colors ${showSelectedOnly ? 'bg-[#FF7A36] text-white font-bold' : 'text-slate-400 hover:text-white border border-white/[0.08]'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]`}
               >
                 {showSelectedOnly ? 'Show All DB' : 'Selected Only'}
               </button>
@@ -719,7 +719,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                   value={searchFilter}
                   onChange={(e) => setSearchFilter(e.target.value)}
                   placeholder="Formula, keywords, ID..."
-                  className="h-9 w-full rounded-lg border border-white/[0.09] bg-[#1F2937] px-2.5 text-xs text-slate-200 outline-none placeholder:text-slate-500 focus:border-[#FF7A36]"
+                  className="h-9 w-full rounded-lg border border-white/[0.09] bg-[#1F2937] px-2.5 text-xs text-slate-200 outline-none placeholder:text-slate-400 focus:border-[#FF7A36]"
                 />
               </div>
             </div>
@@ -730,7 +730,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                 <button
                   type="button"
                   onClick={handleSelectAllVisible}
-                  className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-slate-300 hover:bg-white/[0.06] transition-colors"
+                  className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-slate-300 hover:bg-white/[0.06] transition-colors min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                 >
                   Select All Visible ({displayedBankQuestions.length})
                 </button>
@@ -738,7 +738,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                   type="button"
                   onClick={handleClearSelection}
                   disabled={selectedQuestionIds.length === 0}
-                  className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-rose-300 hover:bg-rose-500/10 disabled:opacity-40 transition-colors"
+                  className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-rose-300 hover:bg-rose-500/10 disabled:opacity-40 transition-colors min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                 >
                   Clear Selection
                 </button>
@@ -752,7 +752,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                     type="button"
                     disabled={page === 0 || isBankLoading}
                     onClick={() => setPage((p) => Math.max(0, p - 1))}
-                    className="rounded-md border border-white/[0.1] px-2 py-0.5 hover:bg-white/[0.05] disabled:opacity-30"
+                    className="rounded-md border border-white/[0.1] px-2 py-0.5 hover:bg-white/[0.05] disabled:opacity-30 min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                   >
                     ‹ Prev
                   </button>
@@ -760,7 +760,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                     type="button"
                     disabled={(page + 1) >= totalPages || isBankLoading}
                     onClick={() => setPage((p) => p + 1)}
-                    className="rounded-md border border-white/[0.1] px-2 py-0.5 hover:bg-white/[0.05] disabled:opacity-30"
+                    className="rounded-md border border-white/[0.1] px-2 py-0.5 hover:bg-white/[0.05] disabled:opacity-30 min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                   >
                     Next ›
                   </button>
@@ -825,7 +825,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                       <span className="text-xs font-semibold text-white">
                         {q.subjectName || 'General'}
                       </span>
-                      <span className="text-slate-500">·</span>
+                      <span className="text-slate-400">·</span>
                       <span className="text-xs text-slate-300">
                         {q.topicName || 'Topic'}
                       </span>
@@ -840,7 +840,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                         type="button"
                         onClick={() => setInspectedQuestion(q)}
                         title="View exam appearances & details in sidebar"
-                        className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-slate-300 hover:bg-white/[0.08] hover:text-white transition-colors"
+                        className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-slate-300 hover:bg-white/[0.08] hover:text-white transition-colors min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                       >
                         Inspect ℹ️
                       </button>
@@ -851,7 +851,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                           isChecked
                             ? 'bg-[#FF7A36] text-white shadow-sm'
                             : 'border border-[#FF7A36]/40 bg-[#FF7A36]/10 text-[#FF7A36] hover:bg-[#FF7A36] hover:text-white'
-                        }`}
+                        } min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]`}
                       >
                         {isChecked ? '✓ Added' : '+ Add'}
                       </button>
@@ -960,7 +960,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                   type="button"
                   onClick={() => handleApplyPattern(activePattern)}
                   title="Auto-fill duration, total marks, negative penalty, and question target to match this official blueprint"
-                  className="rounded-lg border border-[#FF7A36] bg-[#FF7A36]/15 hover:bg-[#FF7A36] text-[#FF7A36] hover:text-white px-3 py-1.5 text-xs font-bold transition-all shadow-md flex items-center gap-1.5 shrink-0"
+                  className="rounded-lg border border-[#FF7A36] bg-[#FF7A36]/15 hover:bg-[#FF7A36] text-[#FF7A36] hover:text-white px-3 py-1.5 text-xs font-bold transition-all shadow-md flex items-center gap-1.5 shrink-0 min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                 >
                   <span>⚡ Apply Pattern Blueprint</span>
                 </button>
@@ -988,7 +988,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                           isSelected
                             ? 'bg-[#FF7A36] text-white shadow-sm'
                             : 'bg-white/[0.05] text-slate-300 hover:bg-white/[0.1]'
-                        }`}
+                        } min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]`}
                       >
                         {p.patternName}
                       </button>
@@ -1069,7 +1069,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                               type="button"
                               onClick={() => handleFilterBySection(sec.name)}
                               title={`Filter database by ${sec.name}`}
-                              className="rounded-lg bg-white/[0.06] hover:bg-[#FF7A36]/20 hover:text-[#FF7A36] px-2.5 py-1 text-[10px] font-semibold text-slate-300 transition-colors shrink-0 flex items-center gap-1"
+                              className="rounded-lg bg-white/[0.06] hover:bg-[#FF7A36]/20 hover:text-[#FF7A36] px-2.5 py-1 text-[10px] font-semibold text-slate-300 transition-colors shrink-0 flex items-center gap-1 min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                             >
                               <span>Find Qs</span>
                               <span>🔍</span>
@@ -1102,7 +1102,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                                 </span>
                               ))}
                               {sec.topics.length > 3 && (
-                                <span className="text-slate-500 self-center">+{sec.topics.length - 3} more</span>
+                                <span className="text-slate-400 self-center">+{sec.topics.length - 3} more</span>
                               )}
                             </div>
                           )}
@@ -1237,21 +1237,21 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleQuickSchedulePreset('immediate')}
-                    className="rounded bg-white/[0.05] px-2 py-0.5 text-slate-300 hover:bg-white/[0.1]"
+                    className="rounded bg-white/[0.05] px-2 py-0.5 text-slate-300 hover:bg-white/[0.1] min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                   >
                     Live Now (7d)
                   </button>
                   <button
                     type="button"
                     onClick={() => handleQuickSchedulePreset('24h')}
-                    className="rounded bg-white/[0.05] px-2 py-0.5 text-slate-300 hover:bg-white/[0.1]"
+                    className="rounded bg-white/[0.05] px-2 py-0.5 text-slate-300 hover:bg-white/[0.1] min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                   >
                     Tomorrow 24h
                   </button>
                   <button
                     type="button"
                     onClick={() => handleQuickSchedulePreset('clear')}
-                    className="rounded bg-white/[0.05] px-2 py-0.5 text-slate-400 hover:bg-white/[0.1]"
+                    className="rounded bg-white/[0.05] px-2 py-0.5 text-slate-400 hover:bg-white/[0.1] min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                   >
                     Draft Only
                   </button>
@@ -1351,7 +1351,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                           <span className="text-xs font-semibold text-slate-200">
                             {q.subjectName || 'General'}
                           </span>
-                          <span className="text-slate-500">·</span>
+                          <span className="text-slate-400">·</span>
                           <span className="text-xs text-slate-400">
                             {q.topicName || 'Topic'}
                           </span>
@@ -1367,7 +1367,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                             disabled={index === 0}
                             onClick={() => moveQuestion(index, 'up')}
                             title="Move Question Up"
-                            className="rounded p-1 text-slate-400 hover:text-white hover:bg-white/[0.05] disabled:opacity-20"
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded p-1 text-slate-400 hover:text-white hover:bg-white/[0.05] disabled:opacity-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                           >
                             ▲
                           </button>
@@ -1376,7 +1376,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                             disabled={index === selectedQuestionIds.length - 1}
                             onClick={() => moveQuestion(index, 'down')}
                             title="Move Question Down"
-                            className="rounded p-1 text-slate-400 hover:text-white hover:bg-white/[0.05] disabled:opacity-20"
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded p-1 text-slate-400 hover:text-white hover:bg-white/[0.05] disabled:opacity-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                           >
                             ▼
                           </button>
@@ -1384,7 +1384,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                             type="button"
                             onClick={() => setFullViewQuestion({ question: q, index })}
                             title="Pop up full setted question"
-                            className="rounded-lg border border-[#FF7A36]/30 bg-[#FF7A36]/10 px-2 py-0.5 text-[11px] font-semibold text-[#FF7A36] hover:bg-[#FF7A36] hover:text-white transition-colors"
+                            className="min-h-11 min-w-11 rounded-lg border border-[#FF7A36]/30 bg-[#FF7A36]/10 px-2 py-0.5 text-[11px] font-semibold text-[#FF7A36] hover:bg-[#FF7A36] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                           >
                             Full View 🔍
                           </button>
@@ -1392,7 +1392,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                             type="button"
                             onClick={() => removeQuestion(id)}
                             title="Remove from exam"
-                            className="rounded-lg p-1 text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition-colors"
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1 text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                           >
                             ✕
                           </button>
@@ -1455,7 +1455,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
               <button
                 type="button"
                 onClick={() => setInspectedQuestion(null)}
-                className="rounded-lg p-2 text-slate-400 hover:text-white hover:bg-white/[0.08]"
+                className="rounded-lg p-2 text-slate-400 hover:text-white hover:bg-white/[0.08] min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
               >
                 ✕
               </button>
@@ -1512,7 +1512,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                           ))}
                         </div>
                       ) : (
-                        <p className="text-xs text-slate-500 italic">No past exam appearances recorded.</p>
+                        <p className="text-xs text-slate-400 italic">No past exam appearances recorded.</p>
                       )}
                     </div>
                   </div>
@@ -1589,7 +1589,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                   inspectedQuestion.id && selectedQuestionIds.includes(inspectedQuestion.id)
                     ? 'bg-rose-500/20 text-rose-200 border border-rose-500/30 hover:bg-rose-500/30'
                     : 'bg-[#FF7A36] text-white shadow-lg shadow-[#FF7A36]/20 hover:bg-[#e66c2d]'
-                }`}
+                } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]`}
               >
                 {inspectedQuestion.id && selectedQuestionIds.includes(inspectedQuestion.id)
                   ? 'Remove from Exam'
@@ -1629,7 +1629,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
               <button
                 type="button"
                 onClick={() => setFullViewQuestion(null)}
-                className="rounded-lg p-2 text-slate-400 hover:text-white hover:bg-white/[0.08]"
+                className="rounded-lg p-2 text-slate-400 hover:text-white hover:bg-white/[0.08] min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
               >
                 ✕
               </button>
@@ -1716,7 +1716,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
               <button
                 type="button"
                 onClick={() => setFullViewQuestion(null)}
-                className="min-h-11 rounded-xl bg-white/[0.08] px-5 text-xs font-semibold text-white hover:bg-white/[0.12] transition-colors"
+                className="min-h-11 rounded-xl bg-white/[0.08] px-5 text-xs font-semibold text-white hover:bg-white/[0.12] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
               >
                 Close Preview
               </button>
