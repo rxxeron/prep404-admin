@@ -516,6 +516,7 @@ export class AdminApiClient {
     let scanOffset = 0;
     let totalRaw = Infinity;
     const maxPages = 20;
+    let exhaustedBatch = false;
     for (let page = 0; page < maxPages && scanOffset < totalRaw; page++) {
       const data = await fetchPage(100, scanOffset);
       const rawBatch = Array.isArray(data.questions) ? data.questions : [];
@@ -523,12 +524,17 @@ export class AdminApiClient {
       const mapped = rawBatch.map((q: any) => this.mapV2Question(q));
       filtered.push(...this.applyQuestionBankClientFilters(mapped, params));
       scanOffset += rawBatch.length;
-      if (rawBatch.length < 100) break;
+      if (rawBatch.length < 100) {
+        exhaustedBatch = true;
+        break;
+      }
     }
+    const truncated = !exhaustedBatch && scanOffset < totalRaw;
 
     return {
       questions: filtered.slice(pageOffset, pageOffset + pageLimit),
       total: filtered.length,
+      truncated,
     };
   }
 

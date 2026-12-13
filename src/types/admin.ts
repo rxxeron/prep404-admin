@@ -80,6 +80,7 @@ export interface QuestionTargetOption { id: string; name: string; code: string }
 export interface QuestionBankPage {
   questions: QuestionDraft[];
   total: number;
+  truncated?: boolean;
 }
 
 export interface DeployedExamMetadata {
