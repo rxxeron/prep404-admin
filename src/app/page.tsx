@@ -346,11 +346,22 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   }, [activeTab, activeExamSlug, telemetry, telemetryLoading, loadTelemetry]);
 
   useEffect(() => {
-    const restored = AdminApiClient.restoreAuth();
-    setStaffUser(restored);
-    setAuthReady(true);
-    if (restored?.role === 'support') navigateToTab('support');
-    else if (restored) void loadData();
+    let active = true;
+    void AdminApiClient.restoreSession().then((restored) => {
+      if (!active) return;
+      setStaffUser(restored);
+      setAuthReady(true);
+      if (restored?.role === 'support') navigateToTab('support');
+      else if (restored) void loadData();
+    });
+    const unsubscribe = AdminApiClient.subscribeAuthChanges((nextUser) => {
+      if (!active) return;
+      setStaffUser(nextUser);
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
     // Restore the staff session once when the dashboard mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -370,21 +381,21 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
 
   useEffect(() => {
     if (!staffUser || !['review', 'analytics', 'audit', 'health', 'incidents', 'coverage', 'reports', 'aiReports', 'battleReports', 'support'].includes(activeTab) || !canAccessAdminTab(staffUser.role, activeTab)) return;
-    const reviewParams = new URLSearchParams({ status: reviewStatus });
-    if (reviewSubject !== 'all') reviewParams.set('subjectId', reviewSubject);
-    if (reviewTopic !== 'all') reviewParams.set('topicId', reviewTopic);
-    if (reviewDifficulty !== 'all') reviewParams.set('difficulty', reviewDifficulty);
-    if (reviewInstitution !== 'all') reviewParams.set('institutionId', reviewInstitution);
-    if (reviewTrack !== 'all') reviewParams.set('track', reviewTrack);
-    if (reviewLanguage !== 'all') reviewParams.set('language', reviewLanguage);
-    if (reviewSearchCommitted) reviewParams.set('search', reviewSearchCommitted);
-    const supportParams = new URLSearchParams({ status: supportCaseStatus });
-    if (supportCaseSearchCommitted) supportParams.set('query', supportCaseSearchCommitted);
-    const path = activeTab === 'review' ? `questions/review-queue?${reviewParams}` : activeTab === 'analytics' ? `analytics/learning?days=${analyticsDays}` : activeTab === 'audit' ? 'audit-log' : activeTab === 'incidents' ? `exam-incidents?status=${incidentStatus}` : activeTab === 'support' ? `support/cases?${supportParams}` : activeTab === 'coverage' ? 'coverage' : activeTab === 'reports' ? `question-reports?status=${reportStatus}` : activeTab === 'aiReports' ? `ai-response-reports?status=${reportStatus}` : activeTab === 'battleReports' ? `battle-reports?status=${battleReportStatus}` : 'health';
+    let active = true;
     setOpsError(null); setOpsData(null);
-    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/${path}`, { headers: AdminApiClient.getHeaders() })
-      .then(async (res) => { const body = await res.json(); if (!res.ok && !(activeTab === 'health' && body.services)) throw new Error(body.error || 'Unable to load operations data'); return body; })
-      .then(setOpsData).catch((err) => setOpsError(err instanceof Error ? err.message : 'Unable to load operations data'));
+    AdminApiClient.fetchOpsTab(activeTab, {
+      analyticsDays,
+      reviewStatus,
+      reviewTopic,
+      incidentStatus,
+      supportCaseStatus,
+      supportCaseSearch: supportCaseSearchCommitted,
+      reportStatus,
+      battleReportStatus,
+    })
+      .then((data) => { if (active) setOpsData(data); })
+      .catch((err) => { if (active) setOpsError(err instanceof Error ? err.message : 'Unable to load operations data'); });
+    return () => { active = false; };
   }, [activeTab, staffUser, analyticsDays, reviewStatus, reviewSubject, reviewTopic, reviewDifficulty, reviewInstitution, reviewTrack, reviewLanguage, reviewSearchCommitted, incidentRefresh, incidentStatus, reportStatus, supportCaseStatus, supportCaseSearchCommitted, supportCaseRefresh, aiReportRefresh, battleReportStatus, battleReportRefresh]);
 
   const handleLogin = (user: StaffUser) => {
@@ -490,12 +501,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     setLearnerLookupError(null);
     setLearnerResult(null);
     try {
-      const url = new URL(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/support/learners/lookup`);
-      url.searchParams.set('query', learnerQuery.trim());
-      const response = await fetch(url, { headers: AdminApiClient.getHeaders() });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Learner lookup failed');
-      setLearnerResult(body.learner);
+      setLearnerResult(await AdminApiClient.lookupSupportLearner(learnerQuery));
     } catch (error) {
       setLearnerLookupError(error instanceof Error ? error.message : 'Learner lookup failed');
     } finally { setLearnerLookupLoading(false); }
@@ -507,13 +513,11 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     setSupportCaseSaving(true);
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/support/cases`, {
-        method: 'POST',
-        headers: AdminApiClient.getHeaders(),
-        body: JSON.stringify({ learnerId: learnerResult.id, category: supportCaseCategory, summary: supportCaseSummary.trim() }),
+      await AdminApiClient.createSupportCase({
+        learnerId: learnerResult.id,
+        category: supportCaseCategory,
+        summary: supportCaseSummary.trim(),
       });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to create support case');
       setSupportCaseSummary('');
       setSupportCaseStatus('open');
       setSupportCaseRefresh((value) => value + 1);
@@ -527,13 +531,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     if (!finalNote?.trim() || finalNote.trim().length < 3) return;
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/support/cases/${id}/status`, {
-        method: 'POST',
-        headers: AdminApiClient.getHeaders(),
-        body: JSON.stringify({ status, note: finalNote.trim() }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to update support case');
+      await AdminApiClient.updateSupportCaseStatus(id, status, finalNote.trim());
       setSupportCaseRefresh((value) => value + 1);
       setInspectorOpen(false);
       setInspectorItem(null);
@@ -547,13 +545,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     if (!finalNote?.trim() || finalNote.trim().length < 3) return;
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/support/requests/${id}/status`, {
-        method: 'POST',
-        headers: AdminApiClient.getHeaders(),
-        body: JSON.stringify({ status, note: finalNote.trim() }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to update learner request');
+      await AdminApiClient.updateSupportCaseStatus(id, status, finalNote.trim());
       setSupportCaseRefresh((value) => value + 1);
       setInspectorOpen(false);
       setInspectorItem(null);
@@ -567,9 +559,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     if (!finalNote?.trim() || finalNote.trim().length < 3) return;
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/question-reports/${id}/resolve`, { method: 'POST', headers: AdminApiClient.getHeaders(), body: JSON.stringify({ status, note: finalNote.trim() }) });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to update report');
+      await AdminApiClient.resolveQuestionReport(id, status, finalNote.trim());
       setOpsData((current: any) => ({ ...current, reports: (current.reports || []).filter((report: any) => report.id !== id) }));
       setInspectorOpen(false);
       setInspectorItem(null);
@@ -581,13 +571,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     if (status !== 'in_review' && (!finalNote?.trim() || finalNote.trim().length < 3)) return;
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/ai-response-reports/${id}/review`, {
-        method: 'POST',
-        headers: AdminApiClient.getHeaders(),
-        body: JSON.stringify({ status, note: finalNote?.trim() }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to update tutor response report');
+      await AdminApiClient.reviewAiResponseReport(id, status, finalNote?.trim());
       setAiReportRefresh((value) => value + 1);
       setInspectorOpen(false);
       setInspectorItem(null);
@@ -601,9 +585,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     if (!finalNote?.trim() || finalNote.trim().length < 3) return;
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/battle-reports/${id}/review`, { method: 'POST', headers: AdminApiClient.getHeaders(), body: JSON.stringify({ status, note: finalNote.trim() }) });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to review battle report');
+      await AdminApiClient.reviewBattleReport(id, status, finalNote.trim());
       setBattleReportRefresh((value) => value + 1);
       setInspectorOpen(false);
       setInspectorItem(null);
@@ -616,9 +598,11 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     setIncidentSaving(true);
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/exams/${incidentExamId}/incidents`, { method: 'POST', headers: AdminApiClient.getHeaders(), body: JSON.stringify({ severity: incidentSeverity, category: incidentCategory, summary: incidentSummary }) });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to record incident');
+      await AdminApiClient.reportExamIncident(incidentExamId, {
+        severity: incidentSeverity,
+        category: incidentCategory,
+        summary: incidentSummary,
+      });
       setIncidentSummary('');
       setIncidentRefresh((value) => value + 1);
     } catch (error) {
@@ -631,9 +615,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     if (!finalNote?.trim() || finalNote.trim().length < 3) return;
     setOpsError(null);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/exam-incidents/${id}/status`, { method: 'POST', headers: AdminApiClient.getHeaders(), body: JSON.stringify({ status, note: finalNote.trim() }) });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || 'Unable to update incident');
+      await AdminApiClient.updateExamIncidentStatus(id, status, finalNote.trim());
       setIncidentRefresh((value) => value + 1);
       setInspectorOpen(false);
       setInspectorItem(null);
@@ -1667,10 +1649,13 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   );
 
   async function decideQuestion(id: string, decision: 'approved' | 'rejected', notes?: string) {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040'}/api/v1/management/questions/${id}/review`, { method: 'POST', headers: AdminApiClient.getHeaders(), body: JSON.stringify({ decision, notes }) });
-    const body = await res.json();
-    if (!res.ok) { setOpsError(body.error || 'Unable to save review decision'); return; }
-    setOpsData((current: any) => ({ ...current, questions: current.questions.filter((q: any) => q.id !== id) }));
+    try {
+      const currentItem = opsData?.questions?.find((q: any) => q.id === id);
+      await AdminApiClient.reviewQuestion(id, decision, notes, currentItem?.version);
+      setOpsData((current: any) => ({ ...current, questions: (current?.questions || []).filter((q: any) => q.id !== id) }));
+    } catch (error) {
+      setOpsError(error instanceof Error ? error.message : 'Unable to save review decision');
+    }
   }
 }
 

@@ -23,13 +23,12 @@ function completeGoogleStaffSignIn(): Promise<void> {
     if (!data.session?.access_token) throw new Error('Supabase did not return a verified Google session.');
 
     try {
-      await AdminApiClient.loginWithGoogle(data.session.access_token);
+      AdminApiClient.setSessionFromSupabase(data.session);
     } catch (loginError) {
       await supabase.auth.signOut();
       throw loginError;
     }
 
-    await supabase.auth.signOut();
     window.location.replace('/');
   })();
 

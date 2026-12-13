@@ -30,23 +30,36 @@ export const OMRPrintModal: React.FC<OMRPrintModalProps> = ({ exam, onClose }) =
     setLoading(true);
     setError(null);
 
-    // Try fetching the live questions for this exam
-    const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040';
-    fetch(`${BASE_URL}/api/v1/public/exam/${exam.slug}`)
-      .then(async (res) => {
+    // Try fetching the live questions for this exam (v2 management detail first, then public endpoint)
+    const BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/+$/, '');
+    AdminApiClient.fetchExamQuestions(exam.id || exam.slug)
+      .then((loaded) => {
+        if (loaded.length) {
+          setQuestions(loaded.map((q: any) => ({
+            id: q.id || '',
+            questionText: q.questionText || '',
+            hasMath: q.hasMath,
+            options: (q.options || []).map((o: any) => ({ id: o.id, text: o.text || '' })),
+          })));
+          setTotalQuestions(loaded.length);
+          return;
+        }
+        throw new Error('No linked exam questions');
+      })
+      .catch(async () => {
+        const res = await fetch(`${BASE_URL}/api/v2/public/exams/${encodeURIComponent(exam.slug)}`);
         if (!res.ok) throw new Error('Could not load online exam questions');
         const data = await res.json();
         const loaded = (data.exam?.questions || []).map((q: any) => ({
           id: q.id,
-          questionText: q.questionText || '',
+          questionText: q.questionText || q.stem || '',
           hasMath: q.hasMath,
-          options: (q.options || []).map((o: any) => ({ id: o.id, text: o.text || '' })),
+          options: (q.options || []).map((o: any, idx: number) => ({ id: o.id || String.fromCharCode(65 + idx), text: o.text || o.body || '' })),
         }));
         if (loaded.length) {
           setQuestions(loaded);
           setTotalQuestions(loaded.length);
         } else {
-          // If the exam has no public questions, load sample bank questions
           throw new Error('No public questions linked');
         }
       })

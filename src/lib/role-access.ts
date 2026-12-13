@@ -52,9 +52,41 @@ export function adminTabForSection(section: string): AdminTab | null {
 }
 
 export const QUESTION_AUTHOR_ROLES: ReadonlySet<StaffRole> = new Set(['setter', 'moderator', 'super_admin']);
-export const EXAM_SCHEDULER_ROLES: ReadonlySet<StaffRole> = new Set(['scheduler', 'super_admin']);
+export const EXAM_SCHEDULER_ROLES: ReadonlySet<StaffRole> = new Set(['scheduler', 'moderator', 'super_admin']);
 export const LEARNER_SUPPORT_ROLES: ReadonlySet<StaffRole> = new Set(['support', 'super_admin']);
 export const REVIEW_ROLES: ReadonlySet<StaffRole> = new Set(['moderator', 'super_admin']);
+
+const V2_TO_UI_ROLE: Record<string, StaffRole> = {
+  super_admin: 'super_admin',
+  admin: 'super_admin',
+  content_lead: 'moderator',
+  reviewer: 'moderator',
+  question_setter: 'setter',
+  support: 'support',
+  finance: 'support',
+  analyst: 'scheduler',
+};
+
+const UI_TO_V2_ROLE: Record<StaffRole, string> = {
+  super_admin: 'super_admin',
+  moderator: 'content_lead',
+  setter: 'question_setter',
+  scheduler: 'analyst',
+  support: 'support',
+};
+
+export function mapV2StaffRole(value: unknown): StaffRole | null {
+  if (typeof value !== 'string') return null;
+  if (value in V2_TO_UI_ROLE) return V2_TO_UI_ROLE[value];
+  if (isStaffRole(value)) return value;
+  return null;
+}
+
+export function mapUiRoleToV2(role: StaffRole | string): string {
+  if (role in V2_TO_UI_ROLE) return role;
+  if (isStaffRole(role)) return UI_TO_V2_ROLE[role];
+  return 'support';
+}
 
 const ROLE_TABS: Record<StaffRole, ReadonlySet<AdminTab>> = {
   setter: new Set(['overview', 'authoring', 'pool', 'exams', 'analytics', 'coverage', 'universities', 'mentoring']),
