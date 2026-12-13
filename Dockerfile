@@ -15,7 +15,7 @@ RUN npm ci
 COPY . .
 
 # Bake public client config into the Next.js bundle at build time
-ARG NEXT_PUBLIC_API_URL=http://localhost:4040
+ARG NEXT_PUBLIC_API_URL=http://localhost:4140
 ARG NEXT_PUBLIC_SUPABASE_URL=
 ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL

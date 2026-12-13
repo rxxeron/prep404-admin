@@ -1851,7 +1851,7 @@ export class AdminApiClient {
 
     if (tab === 'aiReports') {
       const rawStatus = opts.reportStatus || 'open';
-      const v2Status = rawStatus === 'resolved' ? 'actioned' : rawStatus === 'in_review' ? 'open' : rawStatus;
+      const v2Status = rawStatus === 'resolved' ? 'actioned' : rawStatus === 'dismissed' ? 'dismissed' : 'open';
       const res = await fetch(`${BASE_URL}/api/v2/management/ai-response-reports?status=${encodeURIComponent(v2Status)}`, {
         headers: this.getHeaders(),
       });
@@ -1995,8 +1995,8 @@ export class AdminApiClient {
 
   static async reviewAiResponseReport(
     id: string,
-    status: 'in_review' | 'resolved' | 'dismissed',
-    note?: string,
+    status: 'resolved' | 'dismissed',
+    note: string,
   ): Promise<void> {
     const v2Status = status === 'dismissed' ? 'dismissed' : 'actioned';
     const res = await fetch(`${BASE_URL}/api/v2/management/ai-response-reports/${encodeURIComponent(id)}/review`, {
@@ -2004,7 +2004,7 @@ export class AdminApiClient {
       headers: this.getHeaders(true),
       body: JSON.stringify({
         status: v2Status,
-        note: (note || 'Reviewed by staff').trim(),
+        note: note.trim(),
       }),
     });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to update tutor response report'));
