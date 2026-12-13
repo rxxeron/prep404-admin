@@ -1,57 +1,234 @@
-import { QuestionDraft, DeployedExamMetadata, TelemetryData, StaffDirectoryEntry, StaffUser, AdminOverviewStats, CurriculumSubject, QuestionBankPage, QuestionTargetOption, BroadcastNotificationPayload, NotificationHistoryResponse, BillingTransactionItem, BillingSummary, BillingSettings, MentorRequestItem, MentorMessage, MentorStats } from '../types/admin';
-import { isStaffRole } from './role-access';
+import type { Session } from '@supabase/supabase-js';
+import {
+  QuestionDraft,
+  DeployedExamMetadata,
+  TelemetryData,
+  StaffDirectoryEntry,
+  StaffUser,
+  AdminOverviewStats,
+  CurriculumSubject,
+  QuestionBankPage,
+  QuestionTargetOption,
+  BroadcastNotificationPayload,
+  NotificationHistoryResponse,
+  BillingTransactionItem,
+  BillingSummary,
+  BillingSettings,
+  MentorRequestItem,
+  MentorMessage,
+  MentorStats,
+  StaffRole,
+} from '../types/admin';
+import { mapUiRoleToV2, mapV2StaffRole } from './role-access';
+import { getSupabaseBrowserClient } from './supabase-client';
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4040';
+const BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/+$/, '');
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function toV2Difficulty(value: unknown): 'easy' | 'medium' | 'hard' {
+  if (value === 'easy' || value === 'medium' || value === 'hard') return value;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 1) return 'easy';
+  if (n <= 2) return 'medium';
+  return 'hard';
+}
+
+function fromV2Difficulty(value: unknown): number {
+  if (typeof value === 'number') return value;
+  if (value === 'easy') return 1;
+  if (value === 'hard') return 2.5;
+  return 1.5;
+}
+
+function toV2QuestionStatus(status?: string): string | undefined {
+  if (!status || status === 'all') return undefined;
+  if (status === 'under_review') return 'in_review';
+  if (status === 'archived') return 'retired';
+  return status;
+}
+
+function fromV2QuestionStatus(status?: string): QuestionDraft['status'] {
+  if (status === 'in_review') return 'under_review';
+  if (status === 'draft' || status === 'approved' || status === 'rejected') return status;
+  if (status === 'retired') return 'rejected';
+  return 'under_review';
+}
+
+function slugify(text: string, maxLen = 48): string {
+  const cleaned = text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, maxLen);
+  return cleaned || 'item';
+}
+
+function extractRoleFromSession(session: Session | null): StaffRole | null {
+  if (!session?.access_token) return null;
+  const metaRole = session.user?.app_metadata?.prep404_staff_role;
+  const mappedMeta = mapV2StaffRole(metaRole);
+  if (mappedMeta) return mappedMeta;
+  try {
+    const payloadPart = session.access_token.split('.')[1];
+    if (!payloadPart) return null;
+    const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='))) as {
+      app_metadata?: { prep404_staff_role?: unknown };
+    };
+    return mapV2StaffRole(payload.app_metadata?.prep404_staff_role);
+  } catch {
+    return null;
+  }
+}
+
+function mapIncidentSeverity(severity: string): 'low' | 'medium' | 'high' {
+  if (severity === 'critical') return 'high';
+  if (severity === 'major') return 'medium';
+  return 'low';
+}
+
+function mapIncidentKind(category: string): 'leak' | 'wrong_key' | 'outage' | 'cheating' | 'other' {
+  if (category === 'leak' || category === 'wrong_key' || category === 'outage' || category === 'cheating' || category === 'other') {
+    return category;
+  }
+  if (category === 'content' || category === 'scoring') return 'wrong_key';
+  if (category === 'access' || category === 'submission') return 'outage';
+  return 'other';
+}
+
+function mapSupportCategory(category: string): 'payment' | 'exam' | 'account' | 'content' | 'bug' | 'other' {
+  if (['payment', 'exam', 'account', 'content', 'bug', 'other'].includes(category)) {
+    return category as 'payment' | 'exam' | 'account' | 'content' | 'bug' | 'other';
+  }
+  if (category === 'account_access' || category === 'profile_update') return 'account';
+  if (category === 'exam_access') return 'exam';
+  if (category === 'learning_progress') return 'content';
+  return 'other';
+}
+
+function mapInstitutionKind(system?: string): 'public_university' | 'engineering' | 'medical' | 'private_university' | 'college' | 'school' {
+  const s = (system || '').toLowerCase();
+  if (s.includes('engineer')) return 'engineering';
+  if (s.includes('medical')) return 'medical';
+  if (s.includes('private')) return 'private_university';
+  if (s.includes('college')) return 'college';
+  if (s.includes('school')) return 'school';
+  return 'public_university';
+}
+
+function mapProgramTrack(track?: string): 'engineering' | 'science' | 'business' | 'arts' | 'medical' | 'law' | 'other' {
+  const t = (track || '').toLowerCase();
+  if (t.includes('engineer') || t === 'architecture') return 'engineering';
+  if (t.includes('science') || t === 'pharmacy') return 'science';
+  if (t.includes('business')) return 'business';
+  if (t.includes('art') || t.includes('humanit')) return 'arts';
+  if (t.includes('med')) return 'medical';
+  if (t.includes('law')) return 'law';
+  return 'other';
+}
+
+function mapProgramDegree(degree?: string): 'bachelor' | 'diploma' | 'masters' {
+  const d = (degree || '').toLowerCase();
+  if (d.includes('diploma')) return 'diploma';
+  if (d.includes('master')) return 'masters';
+  return 'bachelor';
+}
+
+async function parseError(res: Response, fallback: string): Promise<string> {
+  const data = await res.json().catch(() => ({}));
+  return data.message || data.error || fallback;
+}
 
 export class AdminApiClient {
   private static token: string | null = null;
   private static currentRole: string = '';
+  private static examSlugToId = new Map<string, string>();
+  private static examMetaBySlug = new Map<string, DeployedExamMetadata>();
+  private static questionVersionCache = new Map<string, number>();
+  private static catalogCache: any[] | null = null;
 
   static setAuth(token: string, role: string) {
     this.token = token;
     this.currentRole = role;
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('prep404_staff_token', token);
-      localStorage.setItem('prep404_staff_role', role);
-    }
   }
 
-  static restoreAuth(): StaffUser | null {
+  static clearAuth() {
+    this.token = null;
+    this.currentRole = '';
+    this.examSlugToId.clear();
+    this.examMetaBySlug.clear();
+    this.questionVersionCache.clear();
+    this.catalogCache = null;
+  }
+
+  static setSessionFromSupabase(session: Session): StaffUser {
+    const role = extractRoleFromSession(session);
+    if (!role) {
+      throw new Error('This account does not have Prep404 staff access.');
+    }
+    this.setAuth(session.access_token, role);
+    const meta = (session.user.user_metadata || {}) as Record<string, unknown>;
+    return {
+      userId: session.user.id,
+      email: session.user.email || '',
+      name: String(meta.full_name || meta.name || session.user.email || 'Staff'),
+      role,
+      token: session.access_token,
+    };
+  }
+
+  static async restoreSession(): Promise<StaffUser | null> {
     if (typeof window === 'undefined') return null;
-    const token = localStorage.getItem('prep404_staff_token');
-    if (!token) return null;
     try {
-      const payloadPart = token.split('.')[1];
-      if (!payloadPart) throw new Error('Malformed staff token');
-      const base64Payload = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
-      const payload = JSON.parse(atob(base64Payload.padEnd(Math.ceil(base64Payload.length / 4) * 4, '='))) as { exp?: number; sessionId?: string; role?: unknown };
-      if (!payload.exp || payload.exp * 1000 <= Date.now() || !payload.sessionId || !isStaffRole(payload.role)) {
+      const supabase = getSupabaseBrowserClient();
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) {
         this.clearAuth();
         return null;
       }
-      const role = payload.role;
-      localStorage.setItem('prep404_staff_role', role);
-      this.token = token;
-      this.currentRole = role;
-      return { userId: '', email: '', name: '', role, token };
+      try {
+        return this.setSessionFromSupabase(data.session);
+      } catch {
+        await supabase.auth.signOut().catch(() => {});
+        this.clearAuth();
+        return null;
+      }
     } catch {
       this.clearAuth();
       return null;
     }
   }
 
-  static clearAuth() {
-    this.token = null;
-    this.currentRole = '';
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('prep404_staff_token');
-      localStorage.removeItem('prep404_staff_role');
+  static subscribeAuthChanges(onChange: (user: StaffUser | null) => void): () => void {
+    if (typeof window === 'undefined') return () => {};
+    try {
+      const supabase = getSupabaseBrowserClient();
+      const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (!session) {
+          this.clearAuth();
+          onChange(null);
+          return;
+        }
+        try {
+          onChange(this.setSessionFromSupabase(session));
+        } catch {
+          this.clearAuth();
+          onChange(null);
+        }
+      });
+      return () => data.subscription.unsubscribe();
+    } catch {
+      return () => {};
     }
+  }
+
+  static restoreAuth(): StaffUser | null {
+    return null;
   }
 
   static getHeaders(hasBody = false): Record<string, string> {
     const headers: Record<string, string> = {
-      'Accept': 'application/json',
+      Accept: 'application/json',
     };
     if (hasBody) {
       headers['Content-Type'] = 'application/json';
@@ -63,136 +240,290 @@ export class AdminApiClient {
   }
 
   static async login(identifier: string, password: string): Promise<StaffUser> {
-    const res = await fetch(`${BASE_URL}/api/v1/staff/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identifier, password }),
+    const supabase = getSupabaseBrowserClient();
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: identifier.trim(),
+      password,
     });
-    if (!res.ok) throw new Error('Invalid staff credentials');
-    const data = await res.json();
-    this.setAuth(data.token, data.staff.role);
-    return {
-      userId: data.staff.email,
-      email: data.staff.email,
-      name: data.staff.name,
-      role: data.staff.role,
-      token: data.token,
-    };
-  }
-
-  static async loginWithGoogle(supabaseAccessToken: string): Promise<StaffUser> {
-    const res = await fetch(`${BASE_URL}/api/v1/staff/auth/google`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${supabaseAccessToken}`,
-      },
-      body: '{}',
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Unable to verify Google staff access.');
-    this.setAuth(data.token, data.staff.role);
-    return {
-      userId: data.staff.email,
-      email: data.staff.email,
-      name: data.staff.name,
-      role: data.staff.role,
-      token: data.token,
-    };
+    if (error || !data.session) {
+      throw new Error(error?.message || 'Invalid staff credentials');
+    }
+    try {
+      return this.setSessionFromSupabase(data.session);
+    } catch (roleError) {
+      await supabase.auth.signOut().catch(() => {});
+      throw roleError;
+    }
   }
 
   static async logout(): Promise<void> {
-    if (!this.token) { this.clearAuth(); return; }
-    const res = await fetch(`${BASE_URL}/api/v1/staff/auth/logout`, {
-      method: 'POST',
-      headers: this.getHeaders(),
-    });
-    if (res.status === 401 || res.status === 403) { this.clearAuth(); return; }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Unable to revoke this staff session. Try again.');
-    this.clearAuth();
+    try {
+      const supabase = getSupabaseBrowserClient();
+      await supabase.auth.signOut();
+    } catch {
+      // Ignore if Supabase env is unavailable
+    } finally {
+      this.clearAuth();
+    }
   }
 
+  // ---------- Helpers ----------
+
+  private static mapV2Question(q: any): QuestionDraft & { version?: number } {
+    if (q.id && q.version) {
+      this.questionVersionCache.set(q.id, Number(q.version));
+    }
+    const rawOptions = Array.isArray(q.options) ? q.options : [];
+    const options = rawOptions.map((option: any, index: number) => ({
+      id: String.fromCharCode(65 + index),
+      text: option.body || option.text || '',
+      isCorrect: Boolean(option.isCorrect ?? option.is_correct),
+    }));
+    const correct = options.find((o: any) => o.isCorrect);
+    const stem = q.stem || q.questionText || q.question_text || '';
+    const appearances = Array.isArray(q.exams)
+      ? q.exams.map((e: any) => ({
+          examId: e.examId || e.id,
+          examTitle: e.title || '',
+          status: e.status === 'closed' ? 'ended' : e.status || 'draft',
+          isUpcoming: e.status === 'scheduled' || e.status === 'live',
+        }))
+      : [];
+
+    return {
+      id: q.id,
+      subjectId: String(q.subject_id ?? q.subjectId ?? ''),
+      subjectName: q.subject_name || q.subjectName || '',
+      topicId: String(q.topic_id ?? q.topicId ?? ''),
+      topicName: q.topic_name || q.topicName || '',
+      questionText: stem,
+      hasMath: /\$[^$]+\$/.test(stem),
+      options,
+      correctOption: correct?.id || 'A',
+      explanation: q.explanation || '',
+      hints: Array.isArray(q.hints) ? q.hints : [],
+      difficulty: fromV2Difficulty(q.difficulty),
+      targetUniversityId: null,
+      targetUniversityName: null,
+      targetTrack: null,
+      language: 'mixed',
+      optionCount: options.length,
+      correctOptionCount: options.filter((o: any) => o.isCorrect).length,
+      isExamReady: q.status === 'approved' && options.length >= 2 && options.filter((o: any) => o.isCorrect).length === 1,
+      examAppearances: appearances,
+      setterName: q.created_by ? String(q.created_by).slice(0, 8) : 'Faculty',
+      status: fromV2QuestionStatus(q.status),
+      createdAt: q.created_at || q.createdAt,
+      version: Number(q.version || 1),
+    };
+  }
+
+  private static toV2QuestionBody(draft: QuestionDraft) {
+    const options = (draft.options || []).map((o) => ({
+      body: o.text,
+      isCorrect: o.id === draft.correctOption || Boolean(o.isCorrect),
+    }));
+    const sources = draft.targetUniversityId
+      ? [{ institutionCode: String(draft.targetUniversityId).toUpperCase() }]
+      : [];
+    return {
+      stem: draft.questionText,
+      explanation: draft.explanation || undefined,
+      hints: Array.isArray(draft.hints) ? draft.hints.filter((h) => h.trim().length > 0) : [],
+      topicId: Number(draft.topicId),
+      difficulty: toV2Difficulty(draft.difficulty),
+      options,
+      sources,
+    };
+  }
+
+  private static async resolveExamId(slugOrId: string): Promise<string> {
+    if (UUID_RE.test(slugOrId)) return slugOrId;
+    const cached = this.examSlugToId.get(slugOrId);
+    if (cached) return cached;
+    await this.fetchActiveExams();
+    const after = this.examSlugToId.get(slugOrId);
+    if (!after) throw new Error(`Exam "${slugOrId}" not found.`);
+    return after;
+  }
+
+  // ---------- Questions ----------
+
   static async createQuestion(draft: QuestionDraft): Promise<{ success: boolean; question: QuestionDraft }> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/questions/create`, {
+    const res = await fetch(`${BASE_URL}/api/v2/management/questions`, {
       method: 'POST',
       headers: this.getHeaders(true),
-      body: JSON.stringify(draft),
+      body: JSON.stringify(this.toV2QuestionBody(draft)),
     });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Failed to create question');
-    }
-    return res.json();
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to create question'));
+    const data = await res.json();
+    if (data.id) this.questionVersionCache.set(data.id, 1);
+    return { success: true, question: { ...draft, id: data.id, status: 'under_review' } };
   }
 
   static async updateQuestion(id: string, draft: QuestionDraft): Promise<void> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/questions/${id}`, { method: 'PUT', headers: this.getHeaders(true), body: JSON.stringify(draft) });
-    if (!res.ok) {
-      const error = await res.json().catch(() => ({}));
-      throw new Error(error.error || 'Unable to submit correction');
-    }
+    const res = await fetch(`${BASE_URL}/api/v2/management/questions/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(this.toV2QuestionBody(draft)),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to submit correction'));
+    const data = await res.json().catch(() => ({}));
+    if (data.version) this.questionVersionCache.set(id, Number(data.version));
   }
 
   static async fetchQuestionHistory(id: string): Promise<any[]> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/questions/${id}/history`, { headers: this.getHeaders() });
-    if (!res.ok) {
-      const error = await res.json().catch(() => ({}));
-      throw new Error(error.error || 'Unable to load revision history');
-    }
+    const res = await fetch(`${BASE_URL}/api/v2/management/questions/${encodeURIComponent(id)}`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to load revision history'));
     const data = await res.json();
-    return data.history || [];
+    const revisions = (data.revisions || []).map((r: any) => ({
+      version: r.version,
+      editedBy: r.edited_by,
+      note: r.note,
+      createdAt: r.at,
+      type: 'revision',
+    }));
+    const reviews = (data.reviews || []).map((r: any) => ({
+      decision: r.decision,
+      reviewedBy: r.reviewer_id,
+      note: r.note,
+      createdAt: r.at,
+      type: 'review',
+    }));
+    return [...revisions, ...reviews].sort(
+      (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime(),
+    );
   }
 
-  static async fetchQuestionBank(params: { subjectId?: string; topicId?: string; search?: string; difficulty?: string; institutionId?: string; track?: string; language?: string; readiness?: string; limit?: number; offset?: number } = {}): Promise<QuestionBankPage> {
-    const url = new URL(`${BASE_URL}/api/v1/management/questions`);
+  static async fetchQuestionBank(
+    params: {
+      subjectId?: string;
+      topicId?: string;
+      search?: string;
+      difficulty?: string;
+      institutionId?: string;
+      track?: string;
+      language?: string;
+      readiness?: string;
+      limit?: number;
+      offset?: number;
+    } = {},
+  ): Promise<QuestionBankPage> {
+    const url = new URL(`${BASE_URL}/api/v2/management/questions`);
     if (params.subjectId && params.subjectId !== 'all') url.searchParams.set('subjectId', params.subjectId);
     if (params.topicId && params.topicId !== 'all') url.searchParams.set('topicId', params.topicId);
-    if (params.search?.trim()) url.searchParams.set('search', params.search.trim());
-    if (params.difficulty && params.difficulty !== 'all') url.searchParams.set('difficulty', params.difficulty);
-    if (params.institutionId && params.institutionId !== 'all') url.searchParams.set('institutionId', params.institutionId);
-    if (params.track && params.track !== 'all') url.searchParams.set('track', params.track);
-    if (params.language && params.language !== 'all') url.searchParams.set('language', params.language);
-    if (params.readiness && params.readiness !== 'all') url.searchParams.set('readiness', params.readiness);
-    url.searchParams.set('limit', String(params.limit || 50));
+    const trimmedSearch = params.search?.trim();
+    if (trimmedSearch && trimmedSearch.length >= 2) url.searchParams.set('search', trimmedSearch);
+    if (params.difficulty && params.difficulty !== 'all') {
+      url.searchParams.set('difficulty', toV2Difficulty(params.difficulty));
+    }
+    if (params.readiness === 'ready') url.searchParams.set('status', 'approved');
+    url.searchParams.set('limit', String(Math.min(100, params.limit || 50)));
     url.searchParams.set('offset', String(params.offset || 0));
 
     const res = await fetch(url.toString(), { headers: this.getHeaders() });
-    if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Your staff session cannot access the question bank. Sign in again or contact an administrator.' : 'Failed to fetch question bank');
+    if (!res.ok) {
+      throw new Error(
+        res.status === 401 || res.status === 403
+          ? 'Your staff session cannot access the question bank. Sign in again or contact an administrator.'
+          : await parseError(res, 'Failed to fetch question bank'),
+      );
+    }
     const data = await res.json();
-    return { questions: (data.questions || []).map((q: any) => {
-      const options = (q.options || []).map((option: any, index: number) => ({
-        id: option.key_original || option.id || String.fromCharCode(65 + index),
-        text: option.text || '',
-        isCorrect: Boolean(option.is_correct ?? option.isCorrect),
-      }));
-      const correct = options.find((option: any) => option.isCorrect);
-      return {
-        id: q.id,
-        subjectId: q.subjectId || q.subject_id || '',
-        subjectName: q.subjectName || '',
-        topicId: q.topicId || q.topic_id || '',
-        topicName: q.topicName || '',
-        questionText: q.questionText || q.question_text || '',
-        hasMath: q.hasMath ?? q.has_math ?? /\$[^$]+\$/.test(q.questionText || q.question_text || ''),
-        options,
-        correctOption: q.correctOption || q.correct_option || correct?.id || '',
-        explanation: q.explanation || '',
-        hints: q.hints || [],
-        difficulty: Number(q.difficulty ?? q.difficulty_rating ?? 1),
-        targetUniversityId: q.targetUniversityId || q.target_university_id || null,
-        targetUniversityName: q.targetUniversityName || null,
-        targetTrack: q.targetTrack || q.target_track || null,
-        language: q.language || 'mixed',
-        optionCount: Number(q.optionCount ?? q.option_count ?? options.length),
-        correctOptionCount: Number(q.correctOptionCount ?? q.correct_option_count ?? options.filter((option: any) => option.isCorrect).length),
-        isExamReady: Boolean(q.isExamReady ?? q.is_exam_ready),
-        examAppearances: Array.isArray(q.examAppearances) ? q.examAppearances : [],
-        setterName: q.setterName || 'Faculty',
-        status: q.status || q.reviewStatus || 'approved',
-        createdAt: q.createdAt || q.created_at,
-      };
-    }), total: Number(data.total) || 0 };
+    return {
+      questions: (data.questions || []).map((q: any) => this.mapV2Question(q)),
+      total: Number(data.total) || 0,
+    };
+  }
+
+  static async reviewQuestion(
+    id: string,
+    decision: 'approved' | 'rejected' | 'approve' | 'reject' | 'request_changes',
+    notes?: string,
+    version?: number,
+  ): Promise<void> {
+    let ver = version ?? this.questionVersionCache.get(id);
+    if (!ver) {
+      const detail = await fetch(`${BASE_URL}/api/v2/management/questions/${encodeURIComponent(id)}`, {
+        headers: this.getHeaders(),
+      });
+      if (detail.ok) {
+        const d = await detail.json();
+        ver = Number(d.version || 1);
+      } else {
+        ver = 1;
+      }
+    }
+    const v2Decision = decision === 'approved' ? 'approve' : decision === 'rejected' ? 'reject' : decision;
+    const res = await fetch(`${BASE_URL}/api/v2/management/questions/${encodeURIComponent(id)}/review`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({
+        decision: v2Decision,
+        version: ver,
+        note: notes?.trim() || undefined,
+      }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to save review decision'));
+  }
+
+  // ---------- Exams & Telemetry ----------
+
+  private static async createV2Exam(examPayload: {
+    title: string;
+    track: string;
+    durationMinutes: number;
+    totalMarks: number;
+    negativeMark: number;
+    questionCount: number;
+    targetUniversityId?: string | null;
+    questionIds?: string[];
+    startsAt?: string | null;
+    endsAt?: string | null;
+  }): Promise<{ id: string; slug: string; linkedQuestionCount: number }> {
+    const slug = `${slugify(examPayload.title, 40)}-${Date.now().toString(36).slice(-5)}`;
+    const opensAt = examPayload.startsAt ? new Date(examPayload.startsAt).toISOString() : new Date(Date.now() + 5 * 60_000).toISOString();
+    const durationMin = Math.max(1, Number(examPayload.durationMinutes) || 30);
+    const closesAt = examPayload.endsAt
+      ? new Date(examPayload.endsAt).toISOString()
+      : new Date(new Date(opensAt).getTime() + Math.max(durationMin, 60) * 60_000).toISOString();
+
+    let questionIds = Array.isArray(examPayload.questionIds) ? examPayload.questionIds.filter(Boolean) : [];
+    if (questionIds.length === 0) {
+      const bank = await this.fetchQuestionBank({ readiness: 'ready', limit: Math.min(100, examPayload.questionCount || 20) });
+      questionIds = bank.questions.map((q) => q.id!).filter(Boolean).slice(0, examPayload.questionCount || 20);
+    }
+    if (questionIds.length === 0) {
+      throw new Error('Select at least one approved question to create an exam.');
+    }
+
+    const marksPerCorrect =
+      examPayload.totalMarks > 0 && questionIds.length > 0
+        ? Math.max(0.25, Number((examPayload.totalMarks / questionIds.length).toFixed(2)))
+        : 1;
+
+    const res = await fetch(`${BASE_URL}/api/v2/management/exams`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({
+        slug,
+        title: examPayload.title.trim(),
+        categorySlug: 'daily_live',
+        institutionCode: examPayload.targetUniversityId ? String(examPayload.targetUniversityId).toUpperCase() : undefined,
+        opensAt,
+        closesAt,
+        durationSec: durationMin * 60,
+        marksPerCorrect,
+        negativeMark: Math.max(0, Number(examPayload.negativeMark) || 0),
+        questionIds,
+      }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to create exam'));
+    const data = await res.json();
+    this.examSlugToId.set(slug, data.id);
+    return { id: data.id, slug, linkedQuestionCount: questionIds.length };
   }
 
   static async deployDailyExam(examPayload: {
@@ -207,17 +538,19 @@ export class AdminApiClient {
     startsAt?: string | null;
     endsAt?: string | null;
   }): Promise<{ success: boolean; shareableUrl: string; slug: string; linkedQuestionCount?: number }> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/exams/deploy-daily`, {
+    const created = await this.createV2Exam(examPayload);
+    const pub = await fetch(`${BASE_URL}/api/v2/management/exams/${encodeURIComponent(created.id)}/publish`, {
       method: 'POST',
       headers: this.getHeaders(true),
-      body: JSON.stringify(examPayload),
+      body: '{}',
     });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Failed to deploy daily exam');
-    }
-    const data = await res.json();
-    return { ...data, slug: data.slug || data.examId, linkedQuestionCount: data.linkedQuestionCount };
+    if (!pub.ok) throw new Error(await parseError(pub, 'Exam draft created, but publish failed'));
+    return {
+      success: true,
+      slug: created.slug,
+      shareableUrl: `https://prep404.app/exam/${created.slug}`,
+      linkedQuestionCount: created.linkedQuestionCount,
+    };
   }
 
   static async createExamDraft(examPayload: {
@@ -232,510 +565,1454 @@ export class AdminApiClient {
     startsAt?: string | null;
     endsAt?: string | null;
   }): Promise<{ success: boolean; examId: string; linkedQuestionCount: number }> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/exams/drafts`, {
-      method: 'POST', headers: this.getHeaders(true), body: JSON.stringify(examPayload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to save exam draft');
-    return data;
+    const created = await this.createV2Exam(examPayload);
+    return {
+      success: true,
+      examId: created.slug,
+      linkedQuestionCount: created.linkedQuestionCount,
+    };
   }
 
   static async fetchExamQuestions(examId: string): Promise<any[]> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/exams/${examId}/questions`, {
+    const id = await this.resolveExamId(examId);
+    const res = await fetch(`${BASE_URL}/api/v2/management/exams/${encodeURIComponent(id)}`, {
       headers: this.getHeaders(),
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch exam questions');
-    return data.questions || [];
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to fetch exam questions'));
+    const data = await res.json();
+    return (data.questions || []).map((q: any) => this.mapV2Question(q));
   }
 
   static async updateExam(examId: string, payload: any): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/exams/${examId}`, {
+    const id = await this.resolveExamId(examId);
+    const body: Record<string, unknown> = {};
+    if (payload.title) body.title = payload.title;
+    if (payload.startsAt) body.opensAt = new Date(payload.startsAt).toISOString();
+    if (payload.endsAt) body.closesAt = new Date(payload.endsAt).toISOString();
+    if (payload.durationMinutes) body.durationSec = Math.max(60, Math.round(Number(payload.durationMinutes) * 60));
+    if (payload.negativeMark != null) body.negativeMark = Number(payload.negativeMark);
+    if (Array.isArray(payload.questionIds) && payload.questionIds.length > 0) body.questionIds = payload.questionIds;
+
+    const res = await fetch(`${BASE_URL}/api/v2/management/exams/${encodeURIComponent(id)}`, {
       method: 'PUT',
       headers: this.getHeaders(true),
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to update exam');
-    return data;
-  }
-
-  static async fetchUniversitiesFull(): Promise<any[]> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/universities`, {
-      headers: this.getHeaders(),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch universities');
-    return data.universities || [];
-  }
-
-  static async fetchUniversityDetails(id: string): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/universities/${id}`, {
-      headers: this.getHeaders(),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch university details');
-    return data;
-  }
-
-  static async createUniversity(payload: any): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/universities`, {
-      method: 'POST',
-      headers: this.getHeaders(true),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to create university');
-    return data;
-  }
-
-  static async updateUniversity(id: string, payload: any): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/universities/${id}`, {
-      method: 'PUT',
-      headers: this.getHeaders(true),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to update university');
-    return data;
-  }
-
-  static async createPattern(uniId: string, payload: any): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/universities/${uniId}/patterns`, {
-      method: 'POST',
-      headers: this.getHeaders(true),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to create exam pattern');
-    return data;
-  }
-
-  static async updatePattern(patternId: string, payload: any): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/patterns/${patternId}`, {
-      method: 'PUT',
-      headers: this.getHeaders(true),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to update exam pattern');
-    return data;
-  }
-
-  static async deletePattern(patternId: string): Promise<void> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/patterns/${patternId}`, {
-      method: 'DELETE',
-      headers: this.getHeaders(),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || 'Failed to delete pattern');
-    }
-  }
-
-  static async createProgram(uniId: string, payload: any): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/universities/${uniId}/programs`, {
-      method: 'POST',
-      headers: this.getHeaders(true),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to create program');
-    return data;
-  }
-
-  static async updateProgram(programId: string, payload: any): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/programs/${programId}`, {
-      method: 'PUT',
-      headers: this.getHeaders(true),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to update program');
-    return data;
-  }
-
-  static async deleteProgram(programId: string): Promise<void> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/programs/${programId}`, {
-      method: 'DELETE',
-      headers: this.getHeaders(),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || 'Failed to delete program');
-    }
-  }
-
-  // Academic Units (Faculties & Schools)
-  static async createAcademicUnit(uniId: string, payload: any): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/universities/${uniId}/units`, {
-      method: 'POST',
-      headers: this.getHeaders(true),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to create academic unit');
-    return data;
-  }
-
-  static async updateAcademicUnit(unitId: string, payload: any): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/units/${unitId}`, {
-      method: 'PUT',
-      headers: this.getHeaders(true),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to update academic unit');
-    return data;
-  }
-
-  static async deleteAcademicUnit(unitId: string): Promise<void> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/units/${unitId}`, {
-      method: 'DELETE',
-      headers: this.getHeaders(),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || 'Failed to delete academic unit');
-    }
-  }
-
-  // Admission Cycles & Test Slots
-  static async createAdmissionCycle(uniId: string, payload: any): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/universities/${uniId}/cycles`, {
-      method: 'POST',
-      headers: this.getHeaders(true),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to create admission cycle');
-    return data;
-  }
-
-  static async updateAdmissionCycle(cycleId: string, payload: any): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/cycles/${cycleId}`, {
-      method: 'PUT',
-      headers: this.getHeaders(true),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to update admission cycle');
-    return data;
-  }
-
-  static async deleteAdmissionCycle(cycleId: string): Promise<void> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/cycles/${cycleId}`, {
-      method: 'DELETE',
-      headers: this.getHeaders(),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || 'Failed to delete admission cycle');
-    }
-  }
-
-  // Program Fee Structure
-  static async updateProgramFees(programId: string, payload: any): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/programs/${programId}/fees`, {
-      method: 'PUT',
-      headers: this.getHeaders(true),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to update program fees');
-    return data;
-  }
-
-  static async fetchUniversityTargetsSummary(): Promise<any[]> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/targets/summary`, {
-      headers: this.getHeaders(),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch target summary');
-    return data.targets || [];
-  }
-
-  static async fetchInstitutions(params: { search?: string; type?: string; limit?: number; offset?: number } = {}): Promise<{ total: number; institutions: any[] }> {
-    const url = new URL(`${BASE_URL}/api/v1/management/academic/institutions`);
-    if (params.search) url.searchParams.set('search', params.search);
-    if (params.type) url.searchParams.set('type', params.type);
-    if (params.limit) url.searchParams.set('limit', String(params.limit));
-    if (params.offset) url.searchParams.set('offset', String(params.offset));
-    const res = await fetch(url.toString(), { headers: this.getHeaders() });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch institutions');
-    return data;
-  }
-
-  static async createInstitution(payload: any): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/institutions`, {
-      method: 'POST',
-      headers: this.getHeaders(true),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to create institution');
-    return data;
-  }
-
-  static async updateInstitution(id: string, payload: any): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/academic/institutions/${id}`, {
-      method: 'PUT',
-      headers: this.getHeaders(true),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to update institution');
-    return data;
-  }
-
-  static async fetchLearners(params: { search?: string; medium?: string; limit?: number; offset?: number } = {}): Promise<{ total: number; learners: any[] }> {
-    const url = new URL(`${BASE_URL}/api/v1/management/learners`);
-    if (params.search) url.searchParams.set('search', params.search);
-    if (params.medium) url.searchParams.set('medium', params.medium);
-    if (params.limit) url.searchParams.set('limit', String(params.limit));
-    if (params.offset) url.searchParams.set('offset', String(params.offset));
-    const res = await fetch(url.toString(), { headers: this.getHeaders() });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch learners');
-    return data;
-  }
-
-  static async fetchLearnerHistory(id: string): Promise<any> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/learners/${id}/history`, {
-      headers: this.getHeaders(),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch learner history');
-    return data;
-  }
-
-  static async fetchActiveExams(): Promise<DeployedExamMetadata[]> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/exams/active`, {
-      headers: this.getHeaders(),
-    });
-    if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Your staff session cannot access active exams. Sign in again or contact an administrator.' : 'Unable to load active exams');
-    const data = await res.json();
-    return data.exams || [];
-  }
-
-  static async cancelExam(slug: string): Promise<void> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/exams/${slug}/cancel`, {
-      method: 'POST',
-      headers: this.getHeaders(),
-    });
-    if (!res.ok) {
-      const error = await res.json().catch(() => ({}));
-      throw new Error(error.error || 'Unable to cancel exam');
-    }
-  }
-
-  static async rescheduleExam(slug: string, schedule: { startsAt: string; endsAt: string }): Promise<void> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/exams/${slug}/reschedule`, { method: 'POST', headers: this.getHeaders(true), body: JSON.stringify(schedule) });
-    if (!res.ok) {
-      const error = await res.json().catch(() => ({}));
-      throw new Error(error.error || 'Unable to reschedule exam');
-    }
-  }
-
-  static async publishExamDraft(slug: string, schedule: { startsAt: string; endsAt: string }): Promise<void> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/exams/${slug}/publish`, { method: 'POST', headers: this.getHeaders(true), body: JSON.stringify(schedule) });
-    if (!res.ok) {
-      const error = await res.json().catch(() => ({}));
-      throw new Error(error.error || 'Unable to publish exam draft');
-    }
-  }
-
-  static async fetchTelemetry(slug: string): Promise<TelemetryData> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/exams/${slug}/telemetry`, {
-      headers: this.getHeaders(),
-    });
-    if (!res.ok) {
-      const error = await res.json().catch(() => ({}));
-      throw new Error(error.error || 'Exam results are unavailable');
-    }
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to update exam'));
     return res.json();
   }
 
-  static async exportExamResults(slug: string): Promise<Blob> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/exams/${slug}/export.csv`, { headers: this.getHeaders() });
-    if (!res.ok) {
-      const error = await res.json().catch(() => ({}));
-      throw new Error(error.error || 'Unable to export exam results');
-    }
-    return res.blob();
-  }
-
-  static async fetchStaffDirectory(): Promise<StaffDirectoryEntry[]> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/staff`, { headers: this.getHeaders() });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Unable to load staff directory');
-    return Array.isArray(data.staff) ? data.staff : [];
-  }
-
-  static async createStaffMember(input: { email: string; username: string; fullName: string; role: StaffDirectoryEntry['role']; password: string }): Promise<void> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/staff`, { method: 'POST', headers: this.getHeaders(true), body: JSON.stringify(input) });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Unable to create staff account');
-  }
-
-  static async updateStaffMember(id: string, input: { username?: string; fullName?: string; role?: StaffDirectoryEntry['role']; isActive?: boolean }): Promise<{ requiresReauthentication: boolean }> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/staff/${id}/update`, { method: 'POST', headers: this.getHeaders(true), body: JSON.stringify(input) });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Unable to update staff account');
-    return { requiresReauthentication: Boolean(data.requiresReauthentication) };
-  }
-
-  static async resetStaffPassword(id: string, password: string): Promise<void> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/staff/${id}/reset-password`, { method: 'POST', headers: this.getHeaders(true), body: JSON.stringify({ password }) });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Unable to reset staff password');
-  }
-
-  static async fetchOverviewStats(): Promise<AdminOverviewStats> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/stats`, {
+  static async fetchActiveExams(): Promise<DeployedExamMetadata[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/exams?limit=100`, {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
-      const error = await res.json().catch(() => ({}));
-      throw new Error(error.error || 'Admin overview metrics unavailable');
+      throw new Error(
+        res.status === 401 || res.status === 403
+          ? 'Your staff session cannot access active exams. Sign in again or contact an administrator.'
+          : await parseError(res, 'Unable to load active exams'),
+      );
     }
     const data = await res.json();
-    if (!data.stats) throw new Error('Admin overview metrics unavailable');
-    return data.stats;
+    const exams: DeployedExamMetadata[] = (data.exams || []).map((e: any) => {
+      const qCount = Number(e.question_count || 0);
+      const mpc = Number(e.marks_per_correct || 1);
+      const mapped: DeployedExamMetadata = {
+        id: e.id,
+        slug: e.slug,
+        title: e.title,
+        track: e.category_slug || e.institution_code || 'daily_live',
+        durationMinutes: Math.max(1, Math.round(Number(e.duration_sec || 0) / 60)),
+        totalMarks: qCount > 0 ? Math.round(qCount * mpc * 100) / 100 : 100,
+        negativeMark: Number(e.negative_mark || 0),
+        questionCount: qCount,
+        totalSubmissions: Number(e.total_submissions || 0),
+        shareableUrl: `https://prep404.app/exam/${e.slug}`,
+        startsAt: e.opens_at || e.updated_at || new Date().toISOString(),
+        endsAt: e.closes_at || null,
+        status: e.status === 'closed' ? 'completed' : e.status,
+        isActive: e.status === 'scheduled' || e.status === 'live',
+        isDraft: e.status === 'draft',
+        targetUniversityId: e.institution_code || null,
+        deployedAt: e.updated_at || e.opens_at || new Date().toISOString(),
+      };
+      this.examSlugToId.set(mapped.slug, mapped.id);
+      this.examMetaBySlug.set(mapped.slug, mapped);
+      return mapped;
+    });
+    return exams;
+  }
+
+  static async cancelExam(slug: string): Promise<void> {
+    const id = await this.resolveExamId(slug);
+    const res = await fetch(`${BASE_URL}/api/v2/management/exams/${encodeURIComponent(id)}/cancel`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({ reason: 'Cancelled by staff from admin panel' }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to cancel exam'));
+  }
+
+  static async rescheduleExam(slug: string, schedule: { startsAt: string; endsAt: string }): Promise<void> {
+    const id = await this.resolveExamId(slug);
+    const res = await fetch(`${BASE_URL}/api/v2/management/exams/${encodeURIComponent(id)}/reschedule`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({
+        opensAt: schedule.startsAt,
+        closesAt: schedule.endsAt,
+        reason: 'Rescheduled by staff from admin panel',
+      }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to reschedule exam'));
+  }
+
+  static async publishExamDraft(slug: string, schedule: { startsAt: string; endsAt: string }): Promise<void> {
+    const id = await this.resolveExamId(slug);
+    if (schedule.startsAt && schedule.endsAt) {
+      const editRes = await fetch(`${BASE_URL}/api/v2/management/exams/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: this.getHeaders(true),
+        body: JSON.stringify({ opensAt: schedule.startsAt, closesAt: schedule.endsAt }),
+      });
+      if (!editRes.ok) throw new Error(await parseError(editRes, 'Unable to set exam schedule window'));
+    }
+    const res = await fetch(`${BASE_URL}/api/v2/management/exams/${encodeURIComponent(id)}/publish`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: '{}',
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to publish exam draft'));
+  }
+
+  static async fetchTelemetry(slug: string): Promise<TelemetryData> {
+    const id = await this.resolveExamId(slug);
+    const res = await fetch(`${BASE_URL}/api/v2/management/exams/${encodeURIComponent(id)}/telemetry`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Exam results are unavailable'));
+    const data = await res.json();
+    const t = data.telemetry || {};
+    const meta = this.examMetaBySlug.get(slug);
+    const started = Number(t.started || 0);
+    const completions = Number(t.submitted || 0) + Number(t.graded || 0);
+    return {
+      slug,
+      totalSubmissions: Number(t.graded || completions),
+      totalMarks: meta?.totalMarks || 100,
+      summary: {
+        totalSubmissions: Number(t.graded || completions),
+        averageScore: t.avg_score != null ? Number(t.avg_score) : null,
+        medianScore: t.median_score != null ? Number(t.median_score) : null,
+        lowestScore: t.low_score != null ? Number(t.low_score) : null,
+        highestScore: t.top_score != null ? Number(t.top_score) : null,
+        averageTimeSeconds: t.avg_time_sec != null ? Number(t.avg_time_sec) : null,
+        scoreDistribution: Array.isArray(data.distribution) ? data.distribution : [],
+      },
+      sessions: {
+        available: true,
+        starts: started,
+        completions,
+        failures: 0,
+        completionRate: started > 0 ? Math.round((completions / started) * 100) : null,
+      },
+      leaderboard: (data.leaderboard || []).map((entry: any) => ({
+        rank: Number(entry.rank),
+        candidateName: entry.name || 'Learner',
+        score: Number(entry.score),
+        timeTaken: entry.timeTakenSec != null ? Number(entry.timeTakenSec) : undefined,
+      })),
+      generatedAt: data.generatedAt || new Date().toISOString(),
+    };
+  }
+
+  static async exportExamResults(slug: string): Promise<Blob> {
+    const id = await this.resolveExamId(slug);
+    const res = await fetch(`${BASE_URL}/api/v2/management/exams/${encodeURIComponent(id)}/export.csv`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to export exam results'));
+    return res.blob();
+  }
+
+  // ---------- Catalog (Universities, Units, Programs, Cycles, Blueprints) ----------
+
+  private static async loadCatalogRaw(force = false): Promise<any[]> {
+    if (!force && this.catalogCache) return this.catalogCache;
+    const res = await fetch(`${BASE_URL}/api/v2/management/catalog/institutions`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to fetch catalog institutions'));
+    const data = await res.json();
+    const items = Array.isArray(data.institutions) ? data.institutions : [];
+    this.catalogCache = items;
+    return items;
+  }
+
+  private static mapCatalogUniversity(inst: any) {
+    return {
+      id: inst.code,
+      code: inst.code,
+      fullName: inst.name,
+      shortName: inst.code,
+      academicSystem: inst.kind,
+      campusLocation: inst.campus || null,
+      websiteUrl: inst.website || null,
+      admissionPortalUrl: inst.admission_url || null,
+      examFormatType: inst.kind,
+      examPatternSummary: null,
+      logoUrl: inst.logo_url || null,
+      isActive: inst.is_active !== false,
+      unitCount: Array.isArray(inst.units) ? inst.units.filter((u: any) => u.isActive !== false).length : 0,
+      programCount: Array.isArray(inst.programs) ? inst.programs.filter((p: any) => p.isActive !== false).length : 0,
+      cycleCount: Array.isArray(inst.cycles) ? inst.cycles.length : 0,
+    };
+  }
+
+  static async fetchUniversitiesFull(): Promise<any[]> {
+    const list = await this.loadCatalogRaw(true);
+    return list.map((inst) => this.mapCatalogUniversity(inst));
+  }
+
+  static async fetchUniversityDetails(id: string): Promise<any> {
+    const list = await this.loadCatalogRaw(true);
+    const code = id.toUpperCase();
+    const inst = list.find((x) => x.code?.toUpperCase() === code || x.id === id);
+    if (!inst) throw new Error('University not found in catalog');
+
+    let blueprints: any[] = [];
+    try {
+      const bpRes = await fetch(`${BASE_URL}/api/v2/management/blueprints`, { headers: this.getHeaders() });
+      if (bpRes.ok) {
+        const bpData = await bpRes.json();
+        blueprints = (bpData.items || []).filter(
+          (b: any) => !b.institution_code || b.institution_code.toUpperCase() === inst.code.toUpperCase(),
+        );
+      }
+    } catch {
+      // Non-fatal
+    }
+
+    const units = (inst.units || []).map((u: any) => ({
+      id: `${inst.code}|${u.code}`,
+      code: u.code,
+      shortCode: u.code,
+      name: u.name,
+      unitType: 'faculty',
+      examDate: u.examDate || null,
+      examDateSource: u.examDateSource || null,
+      isActive: u.isActive !== false,
+    }));
+
+    const programs = (inst.programs || []).map((p: any) => ({
+      id: `${inst.code}|${p.slug}`,
+      slug: p.slug,
+      name: p.name,
+      degreeType: p.degree,
+      trackCategory: p.track,
+      durationYears: p.durationYears ?? null,
+      totalCredits: p.totalCredits ?? null,
+      isActive: p.isActive !== false,
+    }));
+
+    const cycles = (inst.cycles || []).map((c: any) => {
+      const parts = String(c.label || '').split(/\s+/);
+      const season = parts[0] || 'Admission';
+      const academicYear = Number(parts[1]) || new Date().getFullYear();
+      return {
+        id: `${inst.code}|${c.label}`,
+        label: c.label,
+        season,
+        academicYear,
+        status: 'upcoming',
+        slotNumber: 1,
+        slotTitle: c.label,
+        examDate: c.examDate || '',
+        applicationDeadline: c.applicationsClose || null,
+        applicationFee: c.applicationFeePaisa != null ? `৳ ${Math.round(c.applicationFeePaisa / 100)}` : '—',
+        sourceUrl: c.sourceUrl || null,
+      };
+    });
+
+    const patterns = blueprints.map((b: any) => {
+      const sections = Array.isArray(b.sections) ? b.sections : [];
+      const total = sections.reduce((sum: number, s: any) => sum + Number(s.count || 0), 0);
+      return {
+        id: b.code,
+        patternName: b.name,
+        testArchetype: b.unit_code || 'standard',
+        totalMarks: total || 100,
+        durationMinutes: 60,
+        hasNegativeMarking: true,
+        negativeMarkingPenalty: 0.25,
+        hasViva: false,
+        sections,
+        isActive: b.is_active !== false,
+      };
+    });
+
+    return {
+      university: this.mapCatalogUniversity(inst),
+      units,
+      academicUnits: units,
+      programs,
+      cycles,
+      admissionCycles: cycles,
+      patterns,
+      examPatterns: patterns,
+    };
+  }
+
+  static async createUniversity(payload: any): Promise<any> {
+    const code = String(payload.code || payload.shortName || slugify(payload.fullName || 'UNI', 8))
+      .replace(/[^A-Za-z0-9]/g, '')
+      .toUpperCase()
+      .slice(0, 12);
+    return this.updateUniversity(code, payload);
+  }
+
+  static async updateUniversity(id: string, payload: any): Promise<any> {
+    const code = String(payload.code || id).toUpperCase();
+    const res = await fetch(`${BASE_URL}/api/v2/management/catalog/institutions/${encodeURIComponent(code)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({
+        name: payload.fullName || payload.name || code,
+        kind: mapInstitutionKind(payload.academicSystem || payload.kind),
+        website: payload.websiteUrl?.startsWith('https://') ? payload.websiteUrl : undefined,
+        admissionUrl: payload.admissionPortalUrl?.startsWith('https://') ? payload.admissionPortalUrl : undefined,
+        campus: payload.campusLocation || undefined,
+        isActive: payload.isActive !== false,
+      }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save university'));
+    this.catalogCache = null;
+    return res.json();
+  }
+
+  static async createPattern(uniId: string, payload: any): Promise<any> {
+    const code = `${slugify(uniId, 12)}_${slugify(payload.patternName || 'pattern', 36)}`.replace(/[^a-z0-9_-]/g, '');
+    return this.updatePattern(code, { ...payload, institutionCode: uniId });
+  }
+
+  static async updatePattern(patternId: string, payload: any): Promise<any> {
+    const rawSections = Array.isArray(payload.sections) ? payload.sections : [];
+    const sections = rawSections
+      .map((s: any) => ({
+        subjectCode: String(s.subjectCode || s.subject || s.code || '').toLowerCase(),
+        count: Math.max(1, Number(s.count || s.questions || 10)),
+      }))
+      .filter((s: any) => s.subjectCode);
+    if (sections.length === 0) {
+      throw new Error('Provide at least one section with { subjectCode, count }.');
+    }
+    const res = await fetch(`${BASE_URL}/api/v2/management/blueprints/${encodeURIComponent(patternId)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({
+        name: payload.patternName || payload.name || patternId,
+        institutionCode: payload.institutionCode ? String(payload.institutionCode).toUpperCase() : undefined,
+        unitCode: payload.unitCode ? String(payload.unitCode).toUpperCase() : undefined,
+        sections,
+        isActive: payload.isActive !== false,
+      }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save exam blueprint'));
+    return res.json();
+  }
+
+  static async deletePattern(patternId: string): Promise<void> {
+    const bpRes = await fetch(`${BASE_URL}/api/v2/management/blueprints`, { headers: this.getHeaders() });
+    if (!bpRes.ok) throw new Error('Unable to load blueprint to deactivate');
+    const bpData = await bpRes.json();
+    const existing = (bpData.items || []).find((b: any) => b.code === patternId);
+    if (!existing) throw new Error('Blueprint not found');
+    const res = await fetch(`${BASE_URL}/api/v2/management/blueprints/${encodeURIComponent(patternId)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({
+        name: existing.name,
+        institutionCode: existing.institution_code || undefined,
+        unitCode: existing.unit_code || undefined,
+        sections: existing.sections,
+        isActive: false,
+      }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to deactivate blueprint'));
+  }
+
+  static async createProgram(uniId: string, payload: any): Promise<any> {
+    const slug = slugify(payload.name || 'program', 50);
+    return this.updateProgram(`${uniId.toUpperCase()}|${slug}`, payload);
+  }
+
+  static async updateProgram(programId: string, payload: any): Promise<any> {
+    const [code, slug] = programId.split('|');
+    if (!code || !slug) throw new Error('Invalid program key');
+    const res = await fetch(
+      `${BASE_URL}/api/v2/management/catalog/institutions/${encodeURIComponent(code)}/programs/${encodeURIComponent(slug)}`,
+      {
+        method: 'PUT',
+        headers: this.getHeaders(true),
+        body: JSON.stringify({
+          name: payload.name || slug,
+          degree: mapProgramDegree(payload.degreeType || payload.degree),
+          track: mapProgramTrack(payload.trackCategory || payload.track),
+          durationYears: payload.durationYears ? Number(payload.durationYears) : undefined,
+          totalCredits: payload.totalCredits ? Number(payload.totalCredits) : undefined,
+          isActive: payload.isActive !== false,
+        }),
+      },
+    );
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save program'));
+    this.catalogCache = null;
+    return res.json();
+  }
+
+  static async deleteProgram(programId: string): Promise<void> {
+    const [code, slug] = programId.split('|');
+    if (!code || !slug) throw new Error('Invalid program key');
+    const list = await this.loadCatalogRaw();
+    const inst = list.find((i) => i.code?.toUpperCase() === code.toUpperCase());
+    const prog = inst?.programs?.find((p: any) => p.slug === slug);
+    await this.updateProgram(programId, {
+      name: prog?.name || slug,
+      degree: prog?.degree || 'bachelor',
+      track: prog?.track || 'other',
+      durationYears: prog?.durationYears,
+      totalCredits: prog?.totalCredits,
+      isActive: false,
+    });
+  }
+
+  static async createAcademicUnit(uniId: string, payload: any): Promise<any> {
+    const unitCode = String(payload.shortCode || payload.code || slugify(payload.name || 'UNIT', 10))
+      .replace(/[^A-Za-z0-9_-]/g, '')
+      .toUpperCase()
+      .slice(0, 12);
+    return this.updateAcademicUnit(`${uniId.toUpperCase()}|${unitCode}`, payload);
+  }
+
+  static async updateAcademicUnit(unitId: string, payload: any): Promise<any> {
+    const [code, unit] = unitId.split('|');
+    if (!code || !unit) throw new Error('Invalid academic unit key');
+    const res = await fetch(
+      `${BASE_URL}/api/v2/management/catalog/institutions/${encodeURIComponent(code)}/units/${encodeURIComponent(unit)}`,
+      {
+        method: 'PUT',
+        headers: this.getHeaders(true),
+        body: JSON.stringify({
+          name: payload.name || unit,
+          examFormat: payload.examFormat || {},
+          examDate: payload.examDate || undefined,
+          examDateSource: payload.examDateSource || undefined,
+          isActive: payload.isActive !== false,
+        }),
+      },
+    );
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save academic unit'));
+    this.catalogCache = null;
+    return res.json();
+  }
+
+  static async deleteAcademicUnit(unitId: string): Promise<void> {
+    const [code, unit] = unitId.split('|');
+    if (!code || !unit) throw new Error('Invalid academic unit key');
+    const list = await this.loadCatalogRaw();
+    const inst = list.find((i) => i.code?.toUpperCase() === code.toUpperCase());
+    const existing = inst?.units?.find((u: any) => u.code?.toUpperCase() === unit.toUpperCase());
+    await this.updateAcademicUnit(unitId, {
+      name: existing?.name || unit,
+      examFormat: existing?.examFormat || {},
+      examDate: existing?.examDate || undefined,
+      examDateSource: existing?.examDateSource || undefined,
+      isActive: false,
+    });
+  }
+
+  static async createAdmissionCycle(uniId: string, payload: any): Promise<any> {
+    const label = `${payload.season || 'Admission'} ${payload.academicYear || new Date().getFullYear()}`.trim().slice(0, 40);
+    return this.updateAdmissionCycle(`${uniId.toUpperCase()}|${label}`, { ...payload, label });
+  }
+
+  static async updateAdmissionCycle(cycleId: string, payload: any): Promise<any> {
+    const [code, existingLabel] = cycleId.split('|');
+    if (!code) throw new Error('Invalid admission cycle key');
+    const label = payload.label || existingLabel || `${payload.season || 'Admission'} ${payload.academicYear || new Date().getFullYear()}`;
+    const feeDigits = String(payload.applicationFee || '').replace(/[^\d]/g, '');
+    const feePaisa = feeDigits ? Number(feeDigits) * 100 : undefined;
+    const list = await this.loadCatalogRaw();
+    const inst = list.find((i) => i.code?.toUpperCase() === code.toUpperCase());
+    const sourceUrl = payload.sourceUrl || inst?.admission_url || inst?.website || 'https://admission.eis.du.ac.bd/';
+
+    const res = await fetch(`${BASE_URL}/api/v2/management/catalog/institutions/${encodeURIComponent(code)}/cycles`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({
+        label,
+        applicationsClose: payload.applicationDeadline || undefined,
+        examDate: payload.examDate || undefined,
+        applicationFeePaisa: feePaisa,
+        sourceUrl,
+      }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save admission cycle'));
+    this.catalogCache = null;
+    return res.json();
+  }
+
+  static async deleteAdmissionCycle(cycleId: string): Promise<void> {
+    const [code, label] = cycleId.split('|');
+    if (!code || !label) throw new Error('Invalid admission cycle key');
+    const res = await fetch(
+      `${BASE_URL}/api/v2/management/catalog/institutions/${encodeURIComponent(code)}/cycles/${encodeURIComponent(label)}`,
+      {
+        method: 'DELETE',
+        headers: this.getHeaders(),
+      },
+    );
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to delete admission cycle'));
+    this.catalogCache = null;
+  }
+
+  static async updateProgramFees(_programId: string, _payload: any): Promise<any> {
+    throw new Error('Program fee schedules are managed in admission cycles in v2.');
+  }
+
+  static async fetchUniversityTargetsSummary(): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/targets/summary`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to fetch target summary'));
+    const data = await res.json();
+    return (data.targets || []).map((t: any) => ({
+      universityId: t.institution_code,
+      code: t.institution_code,
+      universityName: t.institution_code,
+      fullName: t.institution_code,
+      kind: t.institution_kind,
+      learnerCount: Number(t.learners || 0),
+      targetCount: Number(t.learners || 0),
+      firstChoiceCount: Number(t.first_choice || 0),
+      units: Array.isArray(t.units) ? t.units : [],
+    }));
+  }
+
+  static async fetchInstitutions(
+    params: { search?: string; type?: string; limit?: number; offset?: number } = {},
+  ): Promise<{ total: number; institutions: any[] }> {
+    const all = await this.loadCatalogRaw(true);
+    let filtered = all.map((i) => ({
+      id: i.code,
+      eiin: i.code,
+      nameEn: i.name,
+      nameBn: null,
+      isSchool: i.kind === 'school',
+      isCollege: i.kind === 'college',
+      isMadrasa: false,
+      isTechnical: i.kind === 'engineering',
+      kind: i.kind,
+    }));
+    if (params.search?.trim()) {
+      const q = params.search.trim().toLowerCase();
+      filtered = filtered.filter((i) => i.nameEn.toLowerCase().includes(q) || i.eiin.toLowerCase().includes(q));
+    }
+    if (params.type && params.type !== 'all') {
+      filtered = filtered.filter((i) => i.kind === params.type);
+    }
+    const offset = params.offset || 0;
+    const limit = params.limit || 30;
+    return { total: filtered.length, institutions: filtered.slice(offset, offset + limit) };
+  }
+
+  static async createInstitution(payload: any): Promise<any> {
+    const code = String(payload.eiin || slugify(payload.nameEn || 'INST', 8))
+      .replace(/[^A-Za-z0-9]/g, '')
+      .toUpperCase()
+      .slice(0, 12);
+    return this.updateInstitution(code, payload);
+  }
+
+  static async updateInstitution(id: string, payload: any): Promise<any> {
+    const kind = payload.isSchool ? 'school' : payload.isCollege ? 'college' : 'public_university';
+    return this.updateUniversity(id, {
+      code: id,
+      fullName: payload.nameEn || id,
+      kind,
+    });
+  }
+
+  // ---------- Learners ----------
+
+  static async fetchLearners(
+    params: { search?: string; medium?: string; limit?: number; offset?: number } = {},
+  ): Promise<{ total: number; learners: any[] }> {
+    const url = new URL(`${BASE_URL}/api/v2/management/learners`);
+    url.searchParams.set('limit', String(Math.min(100, params.limit || 30)));
+    url.searchParams.set('offset', String(params.offset || 0));
+    const res = await fetch(url.toString(), { headers: this.getHeaders() });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to fetch learners'));
+    const data = await res.json();
+    const learners = (data.learners || []).map((l: any) => ({
+      id: l.id,
+      fullName: l.display_name || 'Learner',
+      email: null,
+      phone: l.phone_last_four ? `••••${l.phone_last_four}` : null,
+      phoneLastFour: l.phone_last_four || null,
+      institutionName: l.district || null,
+      medium: l.curriculum || null,
+      academicBatch: l.hsc_batch ? `HSC ${l.hsc_batch}` : null,
+      status: l.status,
+      createdAt: l.created_at,
+      targetUniversities: [],
+      submissionCount: 0,
+      topicsTracked: 0,
+      totalXp: 0,
+    }));
+    return { total: Number(data.total || 0), learners };
+  }
+
+  static async fetchLearnerHistory(id: string): Promise<any> {
+    const [attemptsRes, progressRes] = await Promise.all([
+      fetch(`${BASE_URL}/api/v2/management/learners/${encodeURIComponent(id)}/attempts`, { headers: this.getHeaders() }),
+      fetch(`${BASE_URL}/api/v2/management/learners/${encodeURIComponent(id)}/progress`, { headers: this.getHeaders() }),
+    ]);
+    if (!attemptsRes.ok) throw new Error(await parseError(attemptsRes, 'Failed to fetch learner attempts'));
+    const attemptsData = await attemptsRes.json();
+    const progressData = progressRes.ok ? await progressRes.json() : { stats: null, days: [] };
+    return {
+      learner: {
+        id,
+        fullName: 'Learner',
+        createdAt: null,
+        track: 'General',
+        totalXp: progressData.stats?.xp_total ?? 0,
+        currentStreak: progressData.stats?.current_streak ?? 0,
+      },
+      submissions: (attemptsData.attempts || []).map((a: any) => ({
+        id: a.id,
+        examId: a.exam_id,
+        examTitle: a.exam_title || 'Exam',
+        status: a.status,
+        score: a.score != null ? Number(a.score) : 0,
+        correctCount: a.correct_count ?? 0,
+        wrongCount: a.wrong_count ?? 0,
+        skippedCount: a.skipped_count ?? 0,
+        submittedAt: a.submitted_at || a.started_at,
+      })),
+      practiceProgress: (progressData.days || []).map((d: any) => ({
+        day: d.day,
+        topicName: d.day,
+        questionsAnswered: d.questions,
+        correct: d.correct,
+        accuracy: d.questions > 0 ? Math.round((d.correct / d.questions) * 100) : 0,
+        xp: d.xp,
+      })),
+      stats: progressData.stats,
+    };
+  }
+
+  // ---------- Staff ----------
+
+  static async fetchStaffDirectory(): Promise<StaffDirectoryEntry[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/staff`, { headers: this.getHeaders() });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to load staff directory'));
+    const data = await res.json();
+    const rows = Array.isArray(data.items) ? data.items : Array.isArray(data.staff) ? data.staff : [];
+    return rows.map((s: any) => ({
+      id: s.user_id || s.id,
+      email: s.email || '',
+      username: s.email ? String(s.email).split('@')[0] : String(s.user_id || '').slice(0, 8),
+      fullName: s.display_name || s.email || 'Staff member',
+      role: mapV2StaffRole(s.role) || 'support',
+      isActive: Boolean(s.is_active ?? s.isActive ?? true),
+      createdAt: s.created_at || s.createdAt || new Date().toISOString(),
+    }));
+  }
+
+  static async createStaffMember(input: {
+    email: string;
+    username: string;
+    fullName: string;
+    role: StaffDirectoryEntry['role'];
+    password: string;
+  }): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/staff`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({
+        email: input.email.trim().toLowerCase(),
+        role: mapUiRoleToV2(input.role),
+      }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to add staff account (they must sign in to Prep404 once first)'));
+  }
+
+  static async updateStaffMember(
+    id: string,
+    input: { username?: string; fullName?: string; role?: StaffDirectoryEntry['role']; isActive?: boolean },
+  ): Promise<{ requiresReauthentication: boolean }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/staff/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({
+        role: mapUiRoleToV2(input.role || 'support'),
+        active: input.isActive !== undefined ? input.isActive : true,
+      }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to update staff account'));
+    return { requiresReauthentication: true };
+  }
+
+  static async resetStaffPassword(id: string, _password: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/staff/${encodeURIComponent(id)}/reset-password`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: '{}',
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to send staff password reset email'));
+  }
+
+  // ---------- Overview, Curriculum, Targets ----------
+
+  static async fetchOverviewStats(): Promise<AdminOverviewStats> {
+    const [contentRes, assessmentRes] = await Promise.all([
+      fetch(`${BASE_URL}/api/v2/management/content-stats`, { headers: this.getHeaders() }),
+      fetch(`${BASE_URL}/api/v2/management/assessment-stats`, { headers: this.getHeaders() }),
+    ]);
+    if (!contentRes.ok) throw new Error(await parseError(contentRes, 'Admin overview metrics unavailable'));
+    const c = await contentRes.json();
+    const a = assessmentRes.ok ? await assessmentRes.json() : { submissions: 0 };
+
+    const subjectCounts: Record<string, number> = {};
+    for (const s of c.subjects || []) {
+      subjectCounts[s.name || s.code] = Number(s.total || 0);
+    }
+
+    return {
+      totalQuestions: Number(c.total_questions || 0),
+      deployableQuestionCount: Number(c.live_questions || 0),
+      activeExamsCount: Number(c.active_exams || 0),
+      totalSubmissions: Number(a.submissions || 0),
+      subjectCounts,
+      recentExams: (c.recentExams || []).map((e: any) => ({
+        slug: e.slug,
+        title: e.title,
+        deployedAt: e.opens_at || '',
+        shareableUrl: `https://prep404.app/exam/${e.slug}`,
+      })),
+    };
   }
 
   static async fetchCurriculum(): Promise<CurriculumSubject[]> {
-    const res = await fetch(`${BASE_URL}/api/v1/curriculum/subjects`, {
+    const res = await fetch(`${BASE_URL}/api/v2/curriculum/subjects`, {
       headers: this.getHeaders(),
     });
     if (!res.ok) throw new Error('Unable to load subjects and topics');
     const data = await res.json();
-    return Array.isArray(data.subjects) ? data.subjects : [];
+    const subjects = Array.isArray(data.subjects) ? data.subjects : [];
+    const hydrated = await Promise.all(
+      subjects.map(async (s: any): Promise<CurriculumSubject> => {
+        try {
+          const chRes = await fetch(`${BASE_URL}/api/v2/curriculum/subjects/${s.id}/chapters`, {
+            headers: this.getHeaders(),
+          });
+          if (!chRes.ok) return { id: String(s.id), slug: s.code, name: s.name, topics: [] };
+          const chData = await chRes.json();
+          const topics = (chData.chapters || []).flatMap((ch: any) =>
+            (ch.topics || []).map((t: any) => ({
+              id: String(t.id),
+              slug: t.code,
+              name: t.name,
+            })),
+          );
+          return { id: String(s.id), slug: s.code, name: s.name, topics };
+        } catch {
+          return { id: String(s.id), slug: s.code, name: s.name, topics: [] };
+        }
+      }),
+    );
+    return hydrated;
   }
 
   static async fetchQuestionTargets(): Promise<QuestionTargetOption[]> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/question-targets`, { headers: this.getHeaders() });
+    const res = await fetch(`${BASE_URL}/api/v2/catalog/institutions`, { headers: this.getHeaders() });
     if (!res.ok) throw new Error('Unable to load university targets');
     const data = await res.json();
-    return data.targets || [];
+    return (data.institutions || []).map((i: any) => ({
+      id: i.code,
+      code: i.code,
+      name: i.name,
+    }));
   }
 
-  static async broadcastNotification(
-    payload: BroadcastNotificationPayload
-  ): Promise<{ dispatchedCount: number }> {
-    const res = await fetch(
-      `${BASE_URL}/api/v1/management/notifications/broadcast`,
-      {
-        method: 'POST',
-        headers: this.getHeaders(true),
-        body: JSON.stringify(payload),
-      }
-    );
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to dispatch broadcast');
-    return data;
+  // ---------- Notifications ----------
+
+  static async broadcastNotification(payload: BroadcastNotificationPayload): Promise<{ dispatchedCount: number }> {
+    const body: Record<string, unknown> = {
+      title: payload.title.trim(),
+      body: payload.body.trim(),
+      audience: 'all',
+    };
+    if (payload.imageUrl?.trim()) body.imageUrl = payload.imageUrl.trim();
+    if (payload.actionType === 'deep_link' && payload.targetRoute?.trim()) {
+      body.targetRoute = payload.targetRoute.trim();
+    } else if (payload.actionType === 'web_link' && payload.externalUrl?.trim()) {
+      body.externalUrl = payload.externalUrl.trim();
+    } else if (payload.targetRoute?.trim()) {
+      body.targetRoute = payload.targetRoute.trim();
+    } else if (payload.externalUrl?.trim()) {
+      body.externalUrl = payload.externalUrl.trim();
+    }
+
+    if (payload.audience === 'university' && payload.universityCode?.trim()) {
+      const code = payload.universityCode.trim().toUpperCase();
+      const targetRes = await fetch(
+        `${BASE_URL}/api/v2/management/targets/learners?institutionCode=${encodeURIComponent(code)}`,
+        { headers: this.getHeaders() },
+      );
+      if (!targetRes.ok) throw new Error(await parseError(targetRes, 'Failed to resolve target university learners'));
+      const targetData = await targetRes.json();
+      const userIds: string[] = Array.isArray(targetData.userIds) ? targetData.userIds : [];
+      if (userIds.length === 0) return { dispatchedCount: 0 };
+      body.audience = 'users';
+      body.userIds = userIds;
+      body.audienceLabel = `Targeting ${code}`;
+    } else if (payload.audience === 'user' && payload.userId?.trim()) {
+      body.audience = 'users';
+      body.userIds = [payload.userId.trim()];
+      body.audienceLabel = 'Single learner';
+    }
+
+    const res = await fetch(`${BASE_URL}/api/v2/management/notifications/broadcast`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to dispatch broadcast'));
+    const data = await res.json();
+    return { dispatchedCount: Number(data.recipients || 0) };
   }
 
   static async fetchNotificationHistory(): Promise<NotificationHistoryResponse> {
-    const res = await fetch(
-      `${BASE_URL}/api/v1/management/notifications/history`,
-      {
-        headers: this.getHeaders(),
-      }
-    );
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok)
-      throw new Error(data.error || 'Failed to fetch notification history');
-    return data;
+    const res = await fetch(`${BASE_URL}/api/v2/management/notifications/history`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to fetch notification history'));
+    const data = await res.json();
+    const broadcasts = Array.isArray(data.broadcasts) ? data.broadcasts : [];
+    return {
+      success: true,
+      history: broadcasts.map((b: any) => ({
+        title: b.title,
+        body: b.body,
+        imageUrl: b.image_url || undefined,
+        eventType: b.audience_label || b.audience || 'broadcast',
+        actionType: b.external_url ? 'web_link' : b.target_route ? 'deep_link' : 'app_open',
+        targetRoute: b.target_route || b.external_url || undefined,
+        recipientCount: Number(b.recipients || 0),
+        readCount: Number(b.read_count || 0),
+        createdAt: b.created_at,
+      })),
+      telemetry: [],
+      activeDevices: [],
+    };
   }
+
+  // ---------- Billing & App Config ----------
 
   static async fetchBillingTransactions(params?: {
     status?: string;
     search?: string;
   }): Promise<{ transactions: BillingTransactionItem[]; summary: BillingSummary }> {
     const qs = new URLSearchParams();
-    if (params?.status && params.status !== 'all') qs.set('status', params.status);
-    if (params?.search?.trim()) qs.set('search', params.search.trim());
+    if (params?.status && params.status !== 'all') {
+      const mappedStatus =
+        params.status === 'verified'
+          ? 'succeeded'
+          : params.status === 'pending'
+          ? 'under_review'
+          : params.status;
+      qs.set('status', mappedStatus);
+    }
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    const res = await fetch(`${BASE_URL}/api/v1/management/billing/transactions${suffix}`, {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/payments${suffix}`, {
       headers: this.getHeaders(),
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to load billing transactions');
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load billing transactions'));
+    const data = await res.json();
+    const payments = Array.isArray(data.payments) ? data.payments : [];
+    let transactions: BillingTransactionItem[] = payments.map((p: any) => ({
+      id: p.id,
+      invoiceNumber: String(p.id).slice(0, 8).toUpperCase(),
+      userId: p.user_id,
+      userName: null,
+      userEmail: null,
+      userPhone: null,
+      planSlug: p.plan_code,
+      planName: p.plan_code,
+      amountBdt: Math.round(Number(p.amount_paisa || 0) / 100),
+      paymentMethod: p.wallet || p.provider,
+      payerAccount: null,
+      providerTrxId: p.provider_txn_id || null,
+      status:
+        p.status === 'succeeded'
+          ? 'verified'
+          : p.status === 'under_review' || p.status === 'pending'
+          ? 'pending'
+          : p.status === 'refunded'
+          ? 'refunded'
+          : 'failed',
+      reviewedByEmail: p.verified_by ? String(p.verified_by).slice(0, 8) : null,
+      reviewedAt: p.settled_at || null,
+      reviewNote: p.review_reason || null,
+      createdAt: p.created_at,
+    }));
+
+    if (params?.search?.trim()) {
+      const q = params.search.trim().toLowerCase();
+      transactions = transactions.filter(
+        (t) =>
+          t.id.toLowerCase().includes(q) ||
+          t.userId.toLowerCase().includes(q) ||
+          (t.providerTrxId || '').toLowerCase().includes(q) ||
+          t.planSlug.toLowerCase().includes(q),
+      );
+    }
+
+    const s = data.summary || {};
     return {
-      transactions: Array.isArray(data.transactions) ? data.transactions : [],
-      summary: data.summary || {
-        pendingCount: 0,
-        verifiedCount: 0,
-        rejectedCount: 0,
-        verifiedRevenueBdt: 0,
+      transactions,
+      summary: {
+        pendingCount: Number(s.under_review || 0) + Number(s.pending || 0),
+        verifiedCount: Number(s.succeeded_30d || 0),
+        rejectedCount: transactions.filter((t) => t.status === 'failed').length,
+        verifiedRevenueBdt: Math.round(Number(s.revenue_30d_paisa || 0) / 100),
       },
     };
   }
 
-  static async verifyBillingTransaction(id: string, note?: string): Promise<void> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/billing/transactions/${encodeURIComponent(id)}/verify`, {
+  static async verifyBillingTransaction(id: string, _note?: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/payments/${encodeURIComponent(id)}/verify`, {
       method: 'POST',
       headers: this.getHeaders(true),
-      body: JSON.stringify(note ? { note } : {}),
+      body: JSON.stringify({ approve: true }),
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to verify transaction');
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to verify transaction'));
   }
 
-  static async rejectBillingTransaction(id: string, reason?: string): Promise<void> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/billing/transactions/${encodeURIComponent(id)}/reject`, {
+  static async rejectBillingTransaction(id: string, _reason?: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/payments/${encodeURIComponent(id)}/verify`, {
       method: 'POST',
       headers: this.getHeaders(true),
-      body: JSON.stringify(reason ? { reason } : {}),
+      body: JSON.stringify({ approve: false }),
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to reject transaction');
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to reject transaction'));
   }
+
+  static async fetchBillingSettings(): Promise<BillingSettings> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/app-config`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load billing settings'));
+    const data = await res.json();
+    const row = (data.items || []).find((i: any) => i.key === 'billing.manual_accounts');
+    const val = (row?.value || {}) as Record<string, any>;
+    return {
+      checkoutMode: 'manual_trxid',
+      bkashNumber: val.bkashNumber || '',
+      bkashAccountType: val.bkashAccountType || 'personal',
+      nagadNumber: val.nagadNumber || '',
+      nagadAccountType: val.nagadAccountType || 'personal',
+      instructions: val.instructions || '',
+    };
+  }
+
+  static async saveBillingSettings(input: Partial<BillingSettings>): Promise<BillingSettings> {
+    const value = {
+      bkashNumber: (input.bkashNumber || '').trim(),
+      bkashAccountType: input.bkashAccountType || 'personal',
+      nagadNumber: (input.nagadNumber || '').trim(),
+      nagadAccountType: input.nagadAccountType || 'personal',
+      instructions: (input.instructions || '').trim(),
+    };
+    const res = await fetch(`${BASE_URL}/api/v2/management/app-config/billing.manual_accounts`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({ value, isPublic: true }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save billing settings'));
+    return {
+      checkoutMode: input.checkoutMode || 'manual_trxid',
+      ...value,
+    };
+  }
+
+  // ---------- Mentor Inbox ----------
 
   static async fetchMentorRequests(status?: string): Promise<{ requests: MentorRequestItem[]; stats: MentorStats }> {
     const qs = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : '';
-    const res = await fetch(`${BASE_URL}/api/v1/management/mentor/requests${qs}`, { headers: this.getHeaders() });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to load mentor requests');
-    return { requests: data.requests ?? [], stats: data.stats ?? { open: 0, claimed: 0, answered: 0, avgRating: null, medianHoursToAnswer: null } };
+    const res = await fetch(`${BASE_URL}/api/v2/management/mentor/requests${qs}`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load mentor requests'));
+    const data = await res.json();
+    const items = Array.isArray(data.items) ? data.items : [];
+    const s = data.stats || {};
+    return {
+      requests: items.map((r: any) => ({
+        id: r.id,
+        subject: r.subject,
+        status: r.status,
+        questionId: r.question_id || null,
+        questionText: null,
+        questionSubject: r.subject,
+        language: r.language || 'bn',
+        context: r.context || {},
+        learnerName: 'Learner',
+        mentorName: r.mentor_id ? String(r.mentor_id).slice(0, 8) : null,
+        claimedByEmail: null,
+        rating: null,
+        messageCount: Number(r.messages || 0),
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      })),
+      stats: {
+        open: Number(s.open || 0),
+        claimed: Number(s.claimed || 0),
+        answered: Number(s.answered || 0),
+        avgRating: s.avg_rating != null ? Number(s.avg_rating) : null,
+        medianHoursToAnswer: null,
+      },
+    };
   }
 
   static async fetchMentorMessages(id: string): Promise<MentorMessage[]> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/mentor/requests/${encodeURIComponent(id)}/messages`, { headers: this.getHeaders() });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to load conversation');
-    return data.messages ?? [];
+    const res = await fetch(`${BASE_URL}/api/v2/management/mentor/requests/${encodeURIComponent(id)}/messages`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load conversation'));
+    const data = await res.json();
+    return (data.messages || []).map((m: any) => ({
+      id: m.id,
+      authorType: m.author_type || m.authorType,
+      authorName: m.author_type === 'mentor' ? 'Mentor' : 'Learner',
+      body: m.body,
+      createdAt: m.created_at || m.createdAt,
+    }));
   }
 
   static async mentorAction(id: string, action: 'claim' | 'reply' | 'close', body?: string): Promise<void> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/mentor/requests/${encodeURIComponent(id)}/${action}`, {
+    const res = await fetch(`${BASE_URL}/api/v2/management/mentor/requests/${encodeURIComponent(id)}/${action}`, {
       method: 'POST',
       headers: this.getHeaders(true),
       body: JSON.stringify(body ? { body } : {}),
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `Failed to ${action}`);
+    if (!res.ok) throw new Error(await parseError(res, `Failed to ${action}`));
   }
 
-  static async fetchBillingSettings(): Promise<BillingSettings> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/billing/settings`, {
-      headers: this.getHeaders(),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to load billing settings');
-    return data.settings;
+  // ---------- Operations Tabs (used by src/app/page.tsx) ----------
+
+  static async fetchOpsTab(
+    tab: string,
+    opts: {
+      analyticsDays?: number;
+      reviewStatus?: string;
+      reviewTopic?: string;
+      incidentStatus?: string;
+      supportCaseStatus?: string;
+      supportCaseSearch?: string;
+      reportStatus?: string;
+      battleReportStatus?: string;
+    } = {},
+  ): Promise<any> {
+    if (tab === 'review') {
+      const qs = new URLSearchParams();
+      const mapped = toV2QuestionStatus(opts.reviewStatus || 'under_review');
+      if (mapped && ['draft', 'in_review', 'rejected'].includes(mapped)) qs.set('status', mapped);
+      if (opts.reviewTopic && opts.reviewTopic !== 'all') qs.set('topicId', opts.reviewTopic);
+      const res = await fetch(`${BASE_URL}/api/v2/management/questions/review-queue?${qs}`, {
+        headers: this.getHeaders(),
+      });
+      if (!res.ok) throw new Error(await parseError(res, 'Unable to load review queue'));
+      const data = await res.json();
+      return {
+        questions: (data.items || []).map((q: any) => this.mapV2Question(q)),
+        next: data.next || null,
+      };
+    }
+
+    if (tab === 'analytics') {
+      const days = opts.analyticsDays || 30;
+      const res = await fetch(`${BASE_URL}/api/v2/management/analytics/learning?days=${days}`, {
+        headers: this.getHeaders(),
+      });
+      if (!res.ok) throw new Error(await parseError(res, 'Unable to load learning analytics'));
+      const data = await res.json();
+      const daily = (data.daily || []).map((d: any) => ({
+        date: d.day,
+        signups: 0,
+        examSubmissions: 0,
+        recordedAccountIds: Number(d.learners || 0),
+        averageRecordedTopicAccuracy:
+          Number(d.questions || 0) > 0 ? Math.round((Number(d.correct || 0) / Number(d.questions)) * 1000) / 10 : null,
+      }));
+      const topicOutcomes = (data.weakestTopics || []).map((t: any) => ({
+        subjectId: '',
+        subjectName: 'Topic',
+        topicId: String(t.topic_id),
+        topicName: `Topic #${t.topic_id}`,
+        answeredAttempts: Number(t.seen || 0),
+        correctAttempts: Math.round(Number(t.seen || 0) * Number(t.accuracy || 0)),
+        skippedAttempts: 0,
+        accuracyPercent: Number(t.accuracy || 0) * 100,
+      }));
+      const totals = data.totals || {};
+      const answered = Number(totals.answered || 0);
+      const correct = Number(totals.correct || 0);
+      return {
+        days,
+        totals: {
+          current: { signups: Number(totals.learners || 0), examSubmissions: 0 },
+          previous: { signups: 0, examSubmissions: 0 },
+          changePercent: { signups: null, examSubmissions: null },
+        },
+        practiceTotals: {
+          current: {
+            attempts: answered,
+            learners: Number(totals.learners || 0),
+            accuracyPercent: answered > 0 ? Math.round((correct / answered) * 1000) / 10 : null,
+          },
+          previous: null,
+        },
+        consentedAnalytics: { available: false },
+        humanBattles: { available: false },
+        onboardingProfileSnapshot: { completionPercent: null, profilesComplete: 0, eligibleAccounts: 0 },
+        signupTracks: [],
+        examSubmissionTracks: [],
+        observedTopicProgress: { current: null, changePoints: null },
+        matchedTopicGains: [],
+        daily,
+        topicOutcomes,
+        practiceOutcomes: [],
+        learningOutcomes: [],
+        hardestQuestions: data.hardestQuestions || [],
+        suspectKeys: data.suspectKeys || [],
+        caveat: 'v2 learning analytics: aggregates from daily activity, topic mastery, and question stats (min 20 answers).',
+      };
+    }
+
+    if (tab === 'audit') {
+      const res = await fetch(`${BASE_URL}/api/v2/management/audit-log?limit=100`, { headers: this.getHeaders() });
+      if (!res.ok) throw new Error(await parseError(res, 'Unable to load audit log'));
+      const data = await res.json();
+      return {
+        entries: (data.items || []).map((e: any) => ({
+          id: e.id,
+          action: e.action,
+          entityType: e.target_type || '',
+          entityId: e.target_id || '',
+          actorEmail: e.actor_id ? String(e.actor_id).slice(0, 8) : 'system',
+          createdAt: e.at,
+          metadata: e.after || {},
+        })),
+      };
+    }
+
+    if (tab === 'health') {
+      const res = await fetch(`${BASE_URL}/api/v2/management/health`, { headers: this.getHeaders() });
+      const data = await res.json().catch(() => ({}));
+      const servicesMap: Record<string, string> = {};
+      for (const s of data.services || []) {
+        servicesMap[s.name] = s.ok ? 'healthy' : s.error || 'unhealthy';
+      }
+      return {
+        status: data.ok ? 'operational' : 'degraded',
+        checkedAt: data.checkedAt || new Date().toISOString(),
+        services: servicesMap,
+        submissionReadiness: {
+          status: data.ok ? 'ready' : 'degraded',
+          note: data.configured === false ? 'Service health targets are not configured on identity.' : 'Live service probes from v2 identity.',
+        },
+        aiTutor: { mode: 'v2_fleet' },
+        aiTutorUsage: { available: false },
+        databasePool: {},
+      };
+    }
+
+    if (tab === 'incidents') {
+      const status = opts.incidentStatus || 'open';
+      const res = await fetch(`${BASE_URL}/api/v2/management/exam-incidents?status=${encodeURIComponent(status)}`, {
+        headers: this.getHeaders(),
+      });
+      if (!res.ok) throw new Error(await parseError(res, 'Unable to load exam incidents'));
+      const data = await res.json();
+      return {
+        signalsAvailable: false,
+        detectedSignals: [],
+        incidents: (data.items || []).map((i: any) => ({
+          id: i.id,
+          examId: i.exam_slug || i.exam_id,
+          status: i.status,
+          reportedAt: i.created_at,
+          reportedBy: i.reported_by ? String(i.reported_by).slice(0, 8) : 'staff',
+          statusNote: i.status_note || null,
+          statusChangedBy: i.updated_by ? String(i.updated_by).slice(0, 8) : null,
+          metadata: {
+            severity: i.severity,
+            category: i.kind,
+            summary: i.description,
+          },
+        })),
+        generatedAt: new Date().toISOString(),
+      };
+    }
+
+    if (tab === 'coverage') {
+      const res = await fetch(`${BASE_URL}/api/v2/management/coverage`, { headers: this.getHeaders() });
+      if (!res.ok) throw new Error(await parseError(res, 'Unable to load content coverage'));
+      const data = await res.json();
+      const topics = (data.topics || []).map((t: any) => ({
+        topicId: String(t.topic_id),
+        topicName: t.topic_name,
+        subjectName: t.subject_code,
+        approvedQuestions: Number(t.approved || 0),
+        inReview: Number(t.in_review || 0),
+      }));
+      return {
+        totalTopics: topics.length,
+        zeroCoverage: Number(data.emptyTopics ?? topics.filter((t: any) => t.approvedQuestions === 0).length),
+        qualitySignals: {
+          shortStems: 0,
+          missingExplanations: 0,
+          invalidOptionSets: 0,
+          multipleCorrectOptionSets: 0,
+        },
+        topics: topics.sort((a: any, b: any) => a.approvedQuestions - b.approvedQuestions),
+        blueprints: data.blueprints || [],
+      };
+    }
+
+    if (tab === 'reports') {
+      const rawStatus = opts.reportStatus || 'open';
+      const v2Status = rawStatus === 'resolved' ? 'accepted' : rawStatus === 'dismissed' ? 'rejected' : rawStatus === 'in_review' ? 'open' : rawStatus;
+      const res = await fetch(`${BASE_URL}/api/v2/management/question-reports?status=${encodeURIComponent(v2Status)}`, {
+        headers: this.getHeaders(),
+      });
+      if (!res.ok) throw new Error(await parseError(res, 'Unable to load question reports'));
+      const data = await res.json();
+      return {
+        reports: (data.items || []).map((r: any) => ({
+          id: r.question_id,
+          questionId: r.question_id,
+          category: Array.isArray(r.reasons) ? r.reasons.join(', ') : 'report',
+          subjectName: `${r.reports || 1} report(s)`,
+          topicName: Array.isArray(r.versions) ? `v${r.versions.join(', v')}` : '',
+          description: (r.items || []).map((x: any) => x.note).filter(Boolean).join(' · ') || 'Learner flagged this question',
+          questionText: r.stem || '',
+          status: rawStatus === 'in_review' ? 'open' : rawStatus,
+          createdAt: r.last_at || r.first_at,
+        })),
+      };
+    }
+
+    if (tab === 'aiReports') {
+      const rawStatus = opts.reportStatus || 'open';
+      const v2Status = rawStatus === 'resolved' ? 'actioned' : rawStatus === 'in_review' ? 'open' : rawStatus;
+      const res = await fetch(`${BASE_URL}/api/v2/management/ai-response-reports?status=${encodeURIComponent(v2Status)}`, {
+        headers: this.getHeaders(),
+      });
+      if (!res.ok) throw new Error(await parseError(res, 'Unable to load AI response reports'));
+      const data = await res.json();
+      const items = data.items || [];
+      return {
+        reports: items.map((r: any) => ({
+          id: r.id,
+          category: r.reason || 'other',
+          status: r.status === 'actioned' ? 'resolved' : r.status,
+          responseText: r.reply || '',
+          questionId: r.question_id || null,
+          questionText: r.prompt || null,
+          resolutionNote: r.review_note || null,
+          createdAt: r.created_at,
+        })),
+        summary: {
+          open: items.filter((r: any) => r.status === 'open').length,
+          inReview: 0,
+          unsafe: items.filter((r: any) => r.reason === 'unsafe').length,
+          incorrect: items.filter((r: any) => r.reason === 'incorrect' || r.reason === 'wrong').length,
+        },
+        generatedAt: new Date().toISOString(),
+      };
+    }
+
+    if (tab === 'battleReports') {
+      const status = opts.battleReportStatus || 'open';
+      const res = await fetch(`${BASE_URL}/api/v2/management/battle-reports?status=${encodeURIComponent(status)}`, {
+        headers: this.getHeaders(),
+      });
+      if (!res.ok) throw new Error(await parseError(res, 'Unable to load battle reports'));
+      const data = await res.json();
+      return {
+        reports: (data.items || []).map((r: any) => ({
+          id: r.id,
+          matchId: r.match_id,
+          category: r.reason || 'conduct',
+          status: r.status,
+          details: r.note || '',
+          resolutionNote: r.review_note || null,
+          createdAt: r.created_at,
+        })),
+      };
+    }
+
+    if (tab === 'support') {
+      const qs = new URLSearchParams({ status: opts.supportCaseStatus || 'open' });
+      if (opts.supportCaseSearch && UUID_RE.test(opts.supportCaseSearch.trim())) {
+        qs.set('q', opts.supportCaseSearch.trim());
+      }
+      const res = await fetch(`${BASE_URL}/api/v2/management/support/cases?${qs}`, {
+        headers: this.getHeaders(),
+      });
+      if (!res.ok) throw new Error(await parseError(res, 'Unable to load support cases'));
+      const data = await res.json();
+      const items = data.items || [];
+      const mapped = items.map((c: any) => ({
+        id: c.id,
+        learnerId: c.user_id,
+        category: c.category,
+        status: c.status,
+        subject: c.subject,
+        summary: `${c.subject}: ${c.body}`,
+        message: c.body,
+        createdBy: c.display_name || 'Learner',
+        createdAt: c.created_at,
+        statusNote: null,
+        statusChangedBy: c.assigned_to ? String(c.assigned_to).slice(0, 8) : null,
+      }));
+      return {
+        count: mapped.length,
+        cases: mapped,
+        supportRequestsAvailable: true,
+        supportRequestsCount: mapped.length,
+        supportRequests: mapped,
+      };
+    }
+
+    throw new Error(`Unsupported operations tab: ${tab}`);
   }
 
-  static async saveBillingSettings(input: Partial<BillingSettings>): Promise<BillingSettings> {
-    const res = await fetch(`${BASE_URL}/api/v1/management/billing/settings`, {
-      method: 'PUT',
+  static async lookupSupportLearner(query: string): Promise<any> {
+    const url = new URL(`${BASE_URL}/api/v2/management/support/learners/lookup`);
+    url.searchParams.set('q', query.trim());
+    const res = await fetch(url.toString(), { headers: this.getHeaders() });
+    if (!res.ok) throw new Error(await parseError(res, 'Learner lookup failed'));
+    const l = await res.json();
+    return {
+      id: l.id,
+      fullName: l.display_name || 'Learner',
+      phoneLastFour: l.phone_last_four || null,
+      track: l.hsc_batch ? `HSC ${l.hsc_batch}` : null,
+      createdAt: l.created_at,
+      examSubmissions: 0,
+      topicsTracked: 0,
+      averageTopicAccuracy: null,
+      lastObservedActivityAt: l.onboarded_at || l.created_at,
+      totalXp: 0,
+    };
+  }
+
+  static async createSupportCase(input: { learnerId: string; category: string; summary: string }): Promise<void> {
+    const text = input.summary.trim();
+    const subject = text.slice(0, 120).padEnd(3, '.');
+    const body = text.length >= 10 ? text : `${text} (opened by support)`;
+    const res = await fetch(`${BASE_URL}/api/v2/management/support/cases`, {
+      method: 'POST',
       headers: this.getHeaders(true),
-      body: JSON.stringify(input),
+      body: JSON.stringify({
+        userId: input.learnerId,
+        category: mapSupportCategory(input.category),
+        subject,
+        body,
+      }),
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Failed to save billing settings');
-    return data.settings;
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to create support case'));
+  }
+
+  static async updateSupportCaseStatus(id: string, status: 'in_progress' | 'resolved' | 'closed', note: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/support/cases/${encodeURIComponent(id)}/status`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({ status, note: note.trim() }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to update support case'));
+  }
+
+  static async resolveQuestionReport(questionId: string, status: 'resolved' | 'dismissed', note: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/question-reports/${encodeURIComponent(questionId)}/resolve`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({
+        status: status === 'resolved' ? 'accepted' : 'rejected',
+        resolution: note.trim(),
+      }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to update report'));
+  }
+
+  static async reviewAiResponseReport(
+    id: string,
+    status: 'in_review' | 'resolved' | 'dismissed',
+    note?: string,
+  ): Promise<void> {
+    const v2Status = status === 'dismissed' ? 'dismissed' : 'actioned';
+    const res = await fetch(`${BASE_URL}/api/v2/management/ai-response-reports/${encodeURIComponent(id)}/review`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({
+        status: v2Status,
+        note: (note || 'Reviewed by staff').trim(),
+      }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to update tutor response report'));
+  }
+
+  static async reviewBattleReport(
+    id: string,
+    status: 'in_review' | 'resolved' | 'dismissed',
+    note: string,
+  ): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/battle-reports/${encodeURIComponent(id)}/review`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({ status, note: note.trim() }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to review battle report'));
+  }
+
+  static async reportExamIncident(
+    examSlugOrId: string,
+    input: { severity: string; category: string; summary: string },
+  ): Promise<void> {
+    const id = await this.resolveExamId(examSlugOrId);
+    const res = await fetch(`${BASE_URL}/api/v2/management/exams/${encodeURIComponent(id)}/incidents`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({
+        kind: mapIncidentKind(input.category),
+        severity: mapIncidentSeverity(input.severity),
+        description: input.summary.trim(),
+      }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to record incident'));
+  }
+
+  static async updateExamIncidentStatus(id: number, status: 'acknowledged' | 'resolved', note: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/exam-incidents/${id}/status`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({ status, note: note.trim() }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to update incident'));
   }
 }
