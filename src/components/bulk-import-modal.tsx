@@ -9,7 +9,7 @@ interface BulkImportModalProps {
   curriculum: CurriculumSubject[];
   targets: QuestionTargetOption[];
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (summary: { successful: number; failed: number }) => void;
 }
 
 /**
@@ -234,8 +234,8 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
     }
 
     setIsImporting(false);
-    if (successful > 0) {
-      onSuccess();
+    if (successful > 0 || failed > 0) {
+      onSuccess({ successful, failed });
     }
   };
 

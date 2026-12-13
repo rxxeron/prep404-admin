@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 import type { BillingSettings, BillingSummary, BillingTransactionItem, SmsCandidate, StaffRole } from '../types/admin';
 
@@ -40,29 +40,41 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
 
   const [smsFor, setSmsFor] = useState<string | null>(null);
   const [smsCandidates, setSmsCandidates] = useState<SmsCandidate[] | null>(null);
+  const smsReqRef = useRef(0);
+
+  const closeSmsCandidates = () => {
+    smsReqRef.current += 1;
+    setSmsFor(null);
+    setSmsCandidates(null);
+  };
 
   const openSmsCandidates = async (tx: BillingTransactionItem) => {
     if (smsFor === tx.id) {
-      setSmsFor(null);
+      closeSmsCandidates();
       return;
     }
+    const reqId = ++smsReqRef.current;
     setSmsFor(tx.id);
     setSmsCandidates(null);
     try {
-      setSmsCandidates(await AdminApiClient.fetchSmsCandidates(tx.id));
+      const candidates = await AdminApiClient.fetchSmsCandidates(tx.id);
+      if (smsReqRef.current !== reqId) return;
+      setSmsCandidates(candidates);
     } catch (err: any) {
+      if (smsReqRef.current !== reqId) return;
       setError(err?.message || 'Unable to load matching SMS');
       setSmsFor(null);
     }
   };
 
   const linkSms = async (tx: BillingTransactionItem, sms: SmsCandidate) => {
+    if (tx.status !== 'pending') return;
     setBusyId(tx.id);
     setError(null);
     try {
       await AdminApiClient.linkSmsToTransaction(tx.id, sms.id, `Learner typed ${tx.providerTrxId || '—'}, SMS says ${sms.trxId}`);
       setNotice(`Linked ${tx.invoiceNumber} to ${sms.wallet} SMS ${sms.trxId} and activated ${tx.planName || tx.planSlug}.`);
-      setSmsFor(null);
+      closeSmsCandidates();
       await loadTransactions();
     } catch (err: any) {
       setError(err?.message || 'Unable to link SMS');
@@ -128,6 +140,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
     setNotice(null);
     try {
       await AdminApiClient.verifyBillingTransaction(tx.id);
+      if (smsFor === tx.id) closeSmsCandidates();
       setNotice(`Verified ${tx.invoiceNumber} (${tx.providerTrxId || 'N/A'}) and activated ${tx.planName || tx.planSlug}.`);
       await loadTransactions();
     } catch (err: any) {
@@ -146,6 +159,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
         tx.id,
         rejectReason.trim() || 'Transaction ID could not be matched with bKash/Nagad statement.',
       );
+      if (smsFor === tx.id) closeSmsCandidates();
       setRejectingId(null);
       setRejectReason('');
       setNotice(`Rejected ${tx.invoiceNumber}.`);
@@ -452,7 +466,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
                     )}
                   </div>
 
-                  {smsFor === tx.id && (
+                  {isPending && smsFor === tx.id && (
                     <div className="space-y-2 rounded-xl border border-white/[0.08] bg-black/25 p-3">
                       <p className="text-[11px] text-slate-400">
                         Unmatched {tx.paymentMethod} SMS from 3 days around this payment that look close (TrxID typo, same sender, amount covers the plan).

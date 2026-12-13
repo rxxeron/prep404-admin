@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 
 type Lang = 'bn' | 'en';
 const TEXT_SCALES = [1, 1.125, 1.25] as const;
@@ -31,7 +31,7 @@ export function AccessBar({ theme, onToggleTheme }: { theme: 'light' | 'dark'; o
   const [lowData, setLowData] = useState(false);
 
   // Preferences are best-effort: a full or blocked store must never break the workspace.
-  const restored = useRef(false);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     const savedLang = readPref('prep404.admin.lang');
@@ -39,23 +39,24 @@ export function AccessBar({ theme, onToggleTheme }: { theme: 'light' | 'dark'; o
     const savedScale = Number(readPref('prep404.admin.textScale'));
     if (savedScale >= 0 && savedScale < TEXT_SCALES.length) setScaleIndex(savedScale);
     setLowData(readPref('prep404.admin.lowData') === '1');
-    restored.current = true;
+    setHydrated(true);
   }, []);
 
   useEffect(() => {
-    document.documentElement.lang = lang;
-    if (restored.current) writePref('prep404.admin.lang', lang);
-  }, [lang]);
+    // Keep document lang 'en' until dashboard chrome is translated so assistive tech reads English labels properly.
+    document.documentElement.lang = 'en';
+    if (hydrated) writePref('prep404.admin.lang', lang);
+  }, [lang, hydrated]);
 
   useEffect(() => {
     document.documentElement.style.fontSize = `${TEXT_SCALES[scaleIndex] * 100}%`;
-    if (restored.current) writePref('prep404.admin.textScale', String(scaleIndex));
-  }, [scaleIndex]);
+    if (hydrated) writePref('prep404.admin.textScale', String(scaleIndex));
+  }, [scaleIndex, hydrated]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('low-data', lowData);
-    if (restored.current) writePref('prep404.admin.lowData', lowData ? '1' : '0');
-  }, [lowData]);
+    if (hydrated) writePref('prep404.admin.lowData', lowData ? '1' : '0');
+  }, [lowData, hydrated]);
 
   const button = 'flex min-h-10 min-w-10 items-center justify-center rounded-full px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD166]';
 

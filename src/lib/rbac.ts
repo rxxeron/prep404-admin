@@ -132,13 +132,17 @@ export interface Actor {
   institutionId?: string;
 }
 
+function resolveDesignRole(role: string): DesignRole | null {
+  return designRoleFor(role) ?? (ROLES.some((r) => r.id === role) ? (role as DesignRole) : null);
+}
+
 /**
  * Can `actor` exercise `permission` on `target`? Scoped grants only match a target inside their scope;
  * a check without a target asks whether the actor holds the permission at all (used to show/hide nav).
  */
 export function can(actor: Actor | null | undefined, permission: Permission, target: ScopeTarget = {}): boolean {
   if (!actor) return false;
-  const role = designRoleFor(actor.role) ?? (ROLES.some((r) => r.id === actor.role) ? (actor.role as DesignRole) : null);
+  const role = resolveDesignRole(actor.role);
   if (!role) return false;
   const grant = PERMISSION_MAP[role][permission];
   if (!grant) return false;
@@ -162,7 +166,7 @@ export function grantFor(role: DesignRole, permission: Permission): Grant | unde
 
 /** True when this permission's grant demands a second, different approver (refunds). */
 export function needsSecondApprover(actor: Actor | null | undefined, permission: Permission): boolean {
-  const role = actor ? designRoleFor(actor.role) : null;
+  const role = actor ? resolveDesignRole(actor.role) : null;
   return role ? PERMISSION_MAP[role][permission]?.level === '2P' : false;
 }
 

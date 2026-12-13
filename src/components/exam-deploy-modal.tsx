@@ -1367,7 +1367,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                             disabled={index === 0}
                             onClick={() => moveQuestion(index, 'up')}
                             title="Move Question Up"
-                            className="rounded p-1 text-slate-400 hover:text-white hover:bg-white/[0.05] disabled:opacity-20 min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded p-1 text-slate-400 hover:text-white hover:bg-white/[0.05] disabled:opacity-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                           >
                             ▲
                           </button>
@@ -1376,7 +1376,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                             disabled={index === selectedQuestionIds.length - 1}
                             onClick={() => moveQuestion(index, 'down')}
                             title="Move Question Down"
-                            className="rounded p-1 text-slate-400 hover:text-white hover:bg-white/[0.05] disabled:opacity-20 min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded p-1 text-slate-400 hover:text-white hover:bg-white/[0.05] disabled:opacity-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                           >
                             ▼
                           </button>
@@ -1384,7 +1384,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                             type="button"
                             onClick={() => setFullViewQuestion({ question: q, index })}
                             title="Pop up full setted question"
-                            className="rounded-lg border border-[#FF7A36]/30 bg-[#FF7A36]/10 px-2 py-0.5 text-[11px] font-semibold text-[#FF7A36] hover:bg-[#FF7A36] hover:text-white transition-colors min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                            className="min-h-11 min-w-11 rounded-lg border border-[#FF7A36]/30 bg-[#FF7A36]/10 px-2 py-0.5 text-[11px] font-semibold text-[#FF7A36] hover:bg-[#FF7A36] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                           >
                             Full View 🔍
                           </button>
@@ -1392,7 +1392,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                             type="button"
                             onClick={() => removeQuestion(id)}
                             title="Remove from exam"
-                            className="rounded-lg p-1 text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition-colors min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1 text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                           >
                             ✕
                           </button>
