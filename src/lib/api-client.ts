@@ -434,6 +434,27 @@ export class AdminApiClient {
     );
   }
 
+  private static applyQuestionBankClientFilters(
+    questions: QuestionDraft[],
+    params: { institutionId?: string; language?: string; readiness?: string },
+  ): QuestionDraft[] {
+    let mapped = questions;
+    if (params.institutionId && params.institutionId !== 'all') {
+      const target = params.institutionId.toUpperCase();
+      mapped = mapped.filter((q) =>
+        (q.sources || []).some((s) => s.institutionCode?.toUpperCase() === target) || q.targetUniversityId?.toUpperCase() === target);
+    }
+    if (params.language && params.language !== 'all') {
+      mapped = mapped.filter((q) => q.language === params.language);
+    }
+    if (params.readiness === 'exam_ready' || params.readiness === 'ready') {
+      mapped = mapped.filter((q) => Boolean(q.isExamReady));
+    } else if (params.readiness === 'needs_review') {
+      mapped = mapped.filter((q) => !q.isExamReady);
+    }
+    return mapped;
+  }
+
   static async fetchQuestionBank(
     params: {
       subjectId?: string;
@@ -448,49 +469,66 @@ export class AdminApiClient {
       offset?: number;
     } = {},
   ): Promise<QuestionBankPage> {
-    const url = new URL(`${BASE_URL}/api/v2/management/questions`);
-    if (params.subjectId && params.subjectId !== 'all') url.searchParams.set('subjectId', params.subjectId);
-    if (params.topicId && params.topicId !== 'all') url.searchParams.set('topicId', params.topicId);
-    const trimmedSearch = params.search?.trim();
-    if (trimmedSearch && trimmedSearch.length >= 2) url.searchParams.set('search', trimmedSearch);
-    if (params.difficulty && params.difficulty !== 'all') {
-      url.searchParams.set('difficulty', toV2Difficulty(params.difficulty));
-    }
-    if (params.readiness === 'ready' || params.readiness === 'exam_ready') url.searchParams.set('status', 'approved');
-    url.searchParams.set('limit', String(Math.min(100, params.limit || 50)));
-    url.searchParams.set('offset', String(params.offset || 0));
+    const buildUrl = (limit: number, offset: number) => {
+      const url = new URL(`${BASE_URL}/api/v2/management/questions`);
+      if (params.subjectId && params.subjectId !== 'all') url.searchParams.set('subjectId', params.subjectId);
+      if (params.topicId && params.topicId !== 'all') url.searchParams.set('topicId', params.topicId);
+      const trimmedSearch = params.search?.trim();
+      if (trimmedSearch && trimmedSearch.length >= 2) url.searchParams.set('search', trimmedSearch);
+      if (params.difficulty && params.difficulty !== 'all') {
+        url.searchParams.set('difficulty', toV2Difficulty(params.difficulty));
+      }
+      if (params.readiness === 'ready' || params.readiness === 'exam_ready') url.searchParams.set('status', 'approved');
+      url.searchParams.set('limit', String(limit));
+      url.searchParams.set('offset', String(offset));
+      return url.toString();
+    };
 
-    const res = await fetch(url.toString(), { headers: this.getHeaders() });
-    if (!res.ok) {
-      throw new Error(
-        res.status === 401 || res.status === 403
-          ? 'Your staff session cannot access the question bank. Sign in again or contact an administrator.'
-          : await parseError(res, 'Failed to fetch question bank'),
-      );
-    }
-    const data = await res.json();
-    let mapped = (data.questions || []).map((q: any) => this.mapV2Question(q));
-    if (params.institutionId && params.institutionId !== 'all') {
-      const target = params.institutionId.toUpperCase();
-      mapped = mapped.filter((q: QuestionDraft) =>
-        (q.sources || []).some((s) => s.institutionCode?.toUpperCase() === target) || q.targetUniversityId?.toUpperCase() === target);
-    }
-    if (params.language && params.language !== 'all') {
-      mapped = mapped.filter((q: QuestionDraft) => q.language === params.language);
-    }
-    if (params.readiness === 'exam_ready' || params.readiness === 'ready') {
-      mapped = mapped.filter((q: QuestionDraft) => Boolean(q.isExamReady));
-    } else if (params.readiness === 'needs_review') {
-      mapped = mapped.filter((q: QuestionDraft) => !q.isExamReady);
-    }
+    const fetchPage = async (limit: number, offset: number) => {
+      const res = await fetch(buildUrl(limit, offset), { headers: this.getHeaders() });
+      if (!res.ok) {
+        throw new Error(
+          res.status === 401 || res.status === 403
+            ? 'Your staff session cannot access the question bank. Sign in again or contact an administrator.'
+            : await parseError(res, 'Failed to fetch question bank'),
+        );
+      }
+      return res.json();
+    };
+
+    const pageLimit = Math.max(1, params.limit || 50);
+    const pageOffset = Math.max(0, params.offset || 0);
     const clientFiltered = Boolean(
       (params.institutionId && params.institutionId !== 'all') ||
       (params.language && params.language !== 'all') ||
       (params.readiness && params.readiness !== 'all'),
     );
+
+    if (!clientFiltered) {
+      const data = await fetchPage(Math.min(100, pageLimit), pageOffset);
+      return {
+        questions: (data.questions || []).map((q: any) => this.mapV2Question(q)),
+        total: Number(data.total) || 0,
+      };
+    }
+
+    const filtered: QuestionDraft[] = [];
+    let scanOffset = 0;
+    let totalRaw = Infinity;
+    const maxPages = 20;
+    for (let page = 0; page < maxPages && scanOffset < totalRaw; page++) {
+      const data = await fetchPage(100, scanOffset);
+      const rawBatch = Array.isArray(data.questions) ? data.questions : [];
+      totalRaw = Number(data.total ?? rawBatch.length) || 0;
+      const mapped = rawBatch.map((q: any) => this.mapV2Question(q));
+      filtered.push(...this.applyQuestionBankClientFilters(mapped, params));
+      scanOffset += rawBatch.length;
+      if (rawBatch.length < 100) break;
+    }
+
     return {
-      questions: mapped,
-      total: clientFiltered ? mapped.length : Number(data.total) || 0,
+      questions: filtered.slice(pageOffset, pageOffset + pageLimit),
+      total: filtered.length,
     };
   }
 
@@ -548,7 +586,7 @@ export class AdminApiClient {
 
     let questionIds = Array.isArray(examPayload.questionIds) ? examPayload.questionIds.filter(Boolean) : [];
     if (questionIds.length === 0) {
-      const bank = await this.fetchQuestionBank({ readiness: 'ready', limit: Math.min(100, examPayload.questionCount || 20) });
+      const bank = await this.fetchQuestionBank({ readiness: 'ready', limit: Math.min(300, examPayload.questionCount || 20) });
       questionIds = bank.questions.map((q) => q.id!).filter(Boolean).slice(0, examPayload.questionCount || 20);
     }
     if (questionIds.length === 0) {
@@ -1720,16 +1758,34 @@ export class AdminApiClient {
     } = {},
   ): Promise<any> {
     if (tab === 'review') {
-      const qs = new URLSearchParams();
-      const mapped = toV2QuestionStatus(opts.reviewStatus || 'under_review');
-      if (mapped && ['draft', 'in_review', 'rejected'].includes(mapped)) qs.set('status', mapped);
-      if (opts.reviewTopic && opts.reviewTopic !== 'all') qs.set('topicId', opts.reviewTopic);
-      const res = await fetch(`${BASE_URL}/api/v2/management/questions/review-queue?${qs}`, {
-        headers: this.getHeaders(),
-      });
-      if (!res.ok) throw new Error(await parseError(res, 'Unable to load review queue'));
-      const data = await res.json();
-      let questions: QuestionDraft[] = (data.items || []).map((q: any) => this.mapV2Question(q));
+      const hasClientFilters = Boolean(
+        (opts.reviewSubject && opts.reviewSubject !== 'all') ||
+        (opts.reviewDifficulty && opts.reviewDifficulty !== 'all') ||
+        (opts.reviewInstitution && opts.reviewInstitution !== 'all') ||
+        (opts.reviewLanguage && opts.reviewLanguage !== 'all') ||
+        (opts.reviewSearch && opts.reviewSearch.trim()),
+      );
+      const maxPages = hasClientFilters ? 10 : 1;
+      const allItems: QuestionDraft[] = [];
+      let cursor: string | null = null;
+      for (let page = 0; page < maxPages; page++) {
+        const qs = new URLSearchParams();
+        const mapped = toV2QuestionStatus(opts.reviewStatus || 'under_review');
+        if (mapped && ['draft', 'in_review', 'rejected'].includes(mapped)) qs.set('status', mapped);
+        if (opts.reviewTopic && opts.reviewTopic !== 'all') qs.set('topicId', opts.reviewTopic);
+        qs.set('limit', hasClientFilters ? '100' : '50');
+        if (cursor) qs.set('after', cursor);
+        const res = await fetch(`${BASE_URL}/api/v2/management/questions/review-queue?${qs}`, {
+          headers: this.getHeaders(),
+        });
+        if (!res.ok) throw new Error(await parseError(res, 'Unable to load review queue'));
+        const data = await res.json();
+        allItems.push(...(data.items || []).map((q: any) => this.mapV2Question(q)));
+        cursor = data.next || null;
+        if (!cursor) break;
+      }
+
+      let questions = allItems;
       if (opts.reviewSubject && opts.reviewSubject !== 'all') {
         questions = questions.filter((q) => !q.subjectId || q.subjectId === opts.reviewSubject);
       }
@@ -1752,7 +1808,8 @@ export class AdminApiClient {
       }
       return {
         questions,
-        next: data.next || null,
+        next: cursor,
+        hasMore: Boolean(cursor),
       };
     }
 
