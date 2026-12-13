@@ -899,7 +899,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
               <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-5" aria-label="Platform metrics">
                 <StatCard title="Active questions" value={overview?.totalQuestions.toLocaleString() ?? '—'} subtitle="Published in question bank" icon="book" />
                 <StatCard title="Exam-ready questions" value={overview?.deployableQuestionCount?.toLocaleString() ?? '—'} subtitle="Approved and complete under exam rules" icon="exam" />
-                <StatCard title="Exam submissions" value={overview?.totalSubmissions.toLocaleString() ?? '—'} subtitle="All-time submitted attempts" icon="exam" />
+                <StatCard title="Exam submissions" value={overview?.totalSubmissions?.toLocaleString() ?? '—'} subtitle={overview?.totalSubmissions != null ? 'All-time submitted attempts' : 'Submission metrics unavailable'} icon="exam" />
                 <StatCard title="Active exams" value={overview?.activeExamsCount.toLocaleString() ?? '—'} subtitle="Currently active in database" icon="chart" />
                 <StatCard title="Selected exam attempts" value={selectedExam?.totalSubmissions?.toLocaleString() ?? '—'} subtitle={selectedExam?.title || 'No active exam selected'} icon="clock" />
               </section>

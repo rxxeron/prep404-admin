@@ -127,7 +127,7 @@ export interface AdminOverviewStats {
   totalQuestions: number;
   deployableQuestionCount?: number;
   activeExamsCount: number;
-  totalSubmissions: number;
+  totalSubmissions: number | null;
   subjectCounts: Record<string, number>;
   recentExams: Array<{
     slug: string;

@@ -18,7 +18,7 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
   const [subjectId, setSubjectId] = useState(initialDraft?.subjectId || '');
   const [topicId, setTopicId] = useState(initialDraft?.topicId || '');
   // Bilingual stems: with language "mixed" the Bangla and English stems are stored together in
-  // questionText, separated by a blank line (Bangla first), so existing drafts and the API are unchanged.
+  // questionText, separated by a blank line (Bangla first), so existing drafts and the API stay free of markup markers.
   const initialStems = splitStems(initialDraft?.questionText || '', initialDraft?.language || 'mixed');
   const [stemBn, setStemBn] = useState(initialStems.bn);
   const [stemEn, setStemEn] = useState(initialStems.en);
@@ -44,7 +44,7 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
       : language === 'english'
       ? stemEn
       : hasSplit
-      ? `${stemBn.trim()}\n<!-- p404-en -->\n${stemEn.trim()}`
+      ? `${stemBn.trim()}\n\n${stemEn.trim()}`
       : stemBn.trim() || stemEn.trim();
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -372,13 +372,23 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
   );
 };
 
-const STEM_MARKER = '\n<!-- p404-en -->\n';
+const LEGACY_STEM_MARKER = '\n<!-- p404-en -->\n';
 
 function splitStems(text: string, language: QuestionDraft['language']): { bn: string; en: string } {
   if (language === 'bangla') return { bn: text, en: '' };
   if (language === 'english') return { bn: '', en: text };
-  const markerCut = text.indexOf(STEM_MARKER);
-  if (markerCut !== -1) return { bn: text.slice(0, markerCut), en: text.slice(markerCut + STEM_MARKER.length) };
-  // Legacy mixed drafts without an explicit boundary stay intact in one field rather than splitting on paragraph breaks.
+  const legacyCut = text.indexOf(LEGACY_STEM_MARKER);
+  if (legacyCut !== -1) {
+    return { bn: text.slice(0, legacyCut), en: text.slice(legacyCut + LEGACY_STEM_MARKER.length) };
+  }
+  const blankBreak = text.indexOf('\n\n');
+  if (blankBreak !== -1) {
+    const first = text.slice(0, blankBreak);
+    const rest = text.slice(blankBreak + 2);
+    if (/[\u0980-\u09FF]/.test(first) && !/[\u0980-\u09FF]/.test(rest) && /[A-Za-z]/.test(rest)) {
+      return { bn: first, en: rest };
+    }
+  }
+  // Single-language or multi-paragraph stems without a BN->EN boundary stay intact in one field.
   return /[\u0980-\u09FF]/.test(text) ? { bn: text, en: '' } : { bn: '', en: text };
 }

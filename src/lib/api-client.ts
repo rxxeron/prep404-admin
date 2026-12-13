@@ -1283,7 +1283,7 @@ export class AdminApiClient {
     ]);
     if (!contentRes.ok) throw new Error(await parseError(contentRes, 'Admin overview metrics unavailable'));
     const c = await contentRes.json();
-    const a = assessmentRes.ok ? await assessmentRes.json() : { submissions: 0 };
+    const a = assessmentRes.ok ? await assessmentRes.json() : null;
 
     const subjectCounts: Record<string, number> = {};
     for (const s of c.subjects || []) {
@@ -1294,7 +1294,7 @@ export class AdminApiClient {
       totalQuestions: Number(c.total_questions || 0),
       deployableQuestionCount: Number(c.live_questions || 0),
       activeExamsCount: Number(c.active_exams || 0),
-      totalSubmissions: Number(a.submissions || 0),
+      totalSubmissions: a?.submissions != null ? Number(a.submissions) : null,
       subjectCounts,
       recentExams: (c.recentExams || []).map((e: any) => ({
         slug: e.slug,
