@@ -381,17 +381,6 @@ function splitStems(text: string, language: QuestionDraft['language']): { bn: st
   if (legacyCut !== -1) {
     return { bn: text.slice(0, legacyCut), en: text.slice(legacyCut + LEGACY_STEM_MARKER.length) };
   }
-  let searchFrom = 0;
-  while (true) {
-    const blankBreak = text.indexOf('\n\n', searchFrom);
-    if (blankBreak === -1) break;
-    const first = text.slice(0, blankBreak);
-    const rest = text.slice(blankBreak + 2);
-    if (/[\u0980-\u09FF]/.test(first) && !/[\u0980-\u09FF]/.test(rest) && /[A-Za-z]/.test(rest)) {
-      return { bn: first, en: rest };
-    }
-    searchFrom = blankBreak + 2;
-  }
-  // Single-language or multi-paragraph stems without a BN->EN boundary stay intact in one field.
+  // Unmarked drafts stay intact in one field rather than guessing a split across paragraph breaks.
   return /[\u0980-\u09FF]/.test(text) ? { bn: text, en: '' } : { bn: '', en: text };
 }
