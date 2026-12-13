@@ -50,6 +50,8 @@ export interface QuestionDraft {
   explanation: string;
   hints: string[];
   difficulty: number;
+  passageId?: string | null;
+  sources?: Array<{ institutionCode: string; unitCode?: string | null; examYear?: number | null; bookRef?: string | null }>;
   targetUniversityId?: string | null;
   targetUniversityName?: string | null;
   targetTrack?: 'engineering' | 'humanities' | 'business' | 'sciences' | 'pharmacy' | 'architecture' | 'law' | null;
@@ -78,6 +80,7 @@ export interface QuestionTargetOption { id: string; name: string; code: string }
 export interface QuestionBankPage {
   questions: QuestionDraft[];
   total: number;
+  truncated?: boolean;
 }
 
 export interface DeployedExamMetadata {
