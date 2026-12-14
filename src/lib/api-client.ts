@@ -1735,6 +1735,135 @@ export class AdminApiClient {
     };
   }
 
+  // ---------- Batches, Plans, Cohorts & Benefit Grants ----------
+
+  static async fetchBatches(): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/batches`, { headers: this.getHeaders() });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load batches'));
+    const data = await res.json();
+    return Array.isArray(data.batches) ? data.batches : [];
+  }
+
+  static async upsertBatch(
+    code: string,
+    payload: { name: string; targetYear?: number | null; kind: string; description?: string | null; isActive?: boolean },
+  ): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/batches/${encodeURIComponent(code)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save batch'));
+  }
+
+  static async fetchPlans(): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/plans`, { headers: this.getHeaders() });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load plans'));
+    const data = await res.json();
+    return Array.isArray(data.plans) ? data.plans : [];
+  }
+
+  static async upsertPlan(
+    code: string,
+    payload: {
+      name: string;
+      description?: string | null;
+      batchCode?: string | null;
+      pricePaisa: number;
+      periodDays: number;
+      features: string[];
+      registrationOpensAt?: string | null;
+      registrationClosesAt?: string | null;
+      benefitNotes?: string | null;
+      isActive?: boolean;
+    },
+  ): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/plans/${encodeURIComponent(code)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save plan'));
+  }
+
+  static async fetchCohorts(): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/cohorts`, { headers: this.getHeaders() });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load cohorts'));
+    const data = await res.json();
+    return Array.isArray(data.cohorts) ? data.cohorts : [];
+  }
+
+  static async upsertCohort(
+    code: string,
+    payload: {
+      name: string;
+      description?: string | null;
+      batchCode?: string | null;
+      planCode?: string | null;
+      features: string[];
+      registrationOpensAt: string;
+      registrationClosesAt: string;
+      startsAt: string;
+      endsAt: string;
+      maxSeats?: number | null;
+      allowFreeSelfEnroll?: boolean;
+      autoGrantOnPlan?: boolean;
+      isActive?: boolean;
+    },
+  ): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/cohorts/${encodeURIComponent(code)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save cohort'));
+  }
+
+  static async fetchCohortMembers(code: string): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/cohorts/${encodeURIComponent(code)}/members`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load cohort members'));
+    const data = await res.json();
+    return Array.isArray(data.members) ? data.members : [];
+  }
+
+  static async resolveLearners(payload: {
+    emails?: string[];
+    userIds?: string[];
+    hscBatch?: number;
+    institutionCode?: string;
+  }): Promise<{ userIds: string[]; unmatchedEmails: string[] }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/learners/resolve`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to resolve learners'));
+    return res.json();
+  }
+
+  static async assignCohortMembers(
+    cohortCode: string,
+    payload: { userIds: string[]; customFeatures?: string[] | null; notes?: string },
+  ): Promise<{ assigned: number }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/cohorts/${encodeURIComponent(cohortCode)}/members`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to assign users to cohort'));
+    return res.json();
+  }
+
+  static async revokeCohortMember(cohortCode: string, userId: string): Promise<void> {
+    const res = await fetch(
+      `${BASE_URL}/api/v2/management/billing/cohorts/${encodeURIComponent(cohortCode)}/members/${encodeURIComponent(userId)}/revoke`,
+      { method: 'POST', headers: this.getHeaders(true), body: '{}' },
+    );
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to revoke cohort membership'));
+  }
+
   // ---------- Mentor Inbox ----------
 
   static async fetchMentorRequests(status?: string): Promise<{ requests: MentorRequestItem[]; stats: MentorStats }> {
