@@ -347,12 +347,27 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
 
   useEffect(() => {
     let active = true;
-    void AdminApiClient.restoreSession().then((restored) => {
+    void AdminApiClient.restoreSession().then(async (restored) => {
       if (!active) return;
-      setStaffUser(restored);
+      let userWithPerms = restored;
+      if (restored) {
+        const access = await AdminApiClient.fetchMyStaffAccess();
+        if (access && active) {
+          userWithPerms = {
+            ...restored,
+            permissions: access.customPermissions ?? null,
+            effectivePermissions: access.permissions,
+          };
+        }
+      }
+      if (!active) return;
+      setStaffUser(userWithPerms);
       setAuthReady(true);
-      if (restored?.role === 'support') navigateToTab('support');
-      else if (restored) void loadData();
+      if (userWithPerms) {
+        const def = defaultWorkspaceTab(userWithPerms.role, userWithPerms.permissions);
+        if (def !== 'overview') navigateToTab(def);
+        else void loadData();
+      }
     });
     const unsubscribe = AdminApiClient.subscribeAuthChanges((nextUser) => {
       if (!active) return;
@@ -367,20 +382,20 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   }, []);
 
   useEffect(() => {
-    if (!staffUser || !canAccessAdminTab(staffUser.role, 'pool')) return;
+    if (!staffUser || !canAccessAdminTab(staffUser.role, 'pool', staffUser.permissions)) return;
     let mounted = true;
     AdminApiClient.fetchQuestionTargets().then((items) => { if (mounted) setQuestionTargets(items); }).catch(() => undefined);
     return () => { mounted = false; };
   }, [staffUser]);
 
   useEffect(() => {
-    if (!staffUser || activeTab !== 'pool' || !canAccessAdminTab(staffUser.role, activeTab)) return;
+    if (!staffUser || activeTab !== 'pool' || !canAccessAdminTab(staffUser.role, activeTab, staffUser.permissions)) return;
     const timer = window.setTimeout(() => void loadQuestionPage(), 250);
     return () => window.clearTimeout(timer);
   }, [activeTab, staffUser, loadQuestionPage]);
 
   useEffect(() => {
-    if (!staffUser || !['review', 'analytics', 'audit', 'health', 'incidents', 'coverage', 'reports', 'aiReports', 'battleReports', 'support'].includes(activeTab) || !canAccessAdminTab(staffUser.role, activeTab)) return;
+    if (!staffUser || !['review', 'analytics', 'audit', 'health', 'incidents', 'coverage', 'reports', 'aiReports', 'battleReports', 'support'].includes(activeTab) || !canAccessAdminTab(staffUser.role, activeTab, staffUser.permissions)) return;
     let active = true;
     setOpsError(null); setOpsData(null);
     AdminApiClient.fetchOpsTab(activeTab, {
@@ -406,7 +421,8 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   const handleLogin = (user: StaffUser) => {
     setAuthActionError(null);
     setStaffUser(user);
-    if (user.role === 'support') navigateToTab('support');
+    const defaultTab = defaultWorkspaceTab(user.role, user.permissions);
+    if (defaultTab !== 'overview') navigateToTab(defaultTab);
     else void loadData();
   };
 
@@ -645,14 +661,14 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   const canViewExamResults = EXAM_SCHEDULER_ROLES.has(staffUser.role);
   const canReview = REVIEW_ROLES.has(staffUser.role);
   const isSuperAdmin = staffUser.role === 'super_admin';
-  const visibleNavItems = NAV_ITEMS.filter((item) => canAccessAdminTab(staffUser.role, item.id));
+  const visibleNavItems = NAV_ITEMS.filter((item) => canAccessAdminTab(staffUser.role, item.id, staffUser.permissions));
   const selectedExam = activeExams.find((exam) => exam.slug === activeExamSlug);
   const subjectRows = Object.entries(overview?.subjectCounts || {}).sort((a, b) => b[1] - a[1]);
   const maxSubjectCount = Math.max(1, ...subjectRows.map(([, count]) => count));
   const overviewIsStale = lastDataRefresh != null && clockNow - lastDataRefresh.getTime() > 5 * 60_000;
 
-  if (!canAccessAdminTab(staffUser.role, activeTab)) {
-    const destination = defaultWorkspaceTab(staffUser.role);
+  if (!canAccessAdminTab(staffUser.role, activeTab, staffUser.permissions)) {
+    const destination = defaultWorkspaceTab(staffUser.role, staffUser.permissions);
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0B1120] px-4 text-slate-100">
         <section aria-labelledby="restricted-heading" className="w-full max-w-lg overflow-hidden rounded-3xl border border-white/[0.08] bg-[#1F2937] shadow-2xl shadow-black/30">

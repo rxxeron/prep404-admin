@@ -18,6 +18,7 @@ import {
   MentorRequestItem,
   MentorMessage,
   MentorStats,
+  StaffModulePermission,
   StaffRole,
 } from '../types/admin';
 import { mapUiRoleToV2, mapV2StaffRole } from './role-access';
@@ -250,7 +251,17 @@ export class AdminApiClient {
       throw new Error(error?.message || 'Invalid staff credentials');
     }
     try {
-      return this.setSessionFromSupabase(data.session);
+      const user = this.setSessionFromSupabase(data.session);
+      const access = await this.fetchMyStaffAccess().catch(() => null);
+      if (access) {
+        return {
+          ...user,
+          role: mapV2StaffRole(access.role) || user.role,
+          permissions: access.customPermissions ?? null,
+          effectivePermissions: access.permissions,
+        };
+      }
+      return user;
     } catch (roleError) {
       await supabase.auth.signOut().catch(() => {});
       throw roleError;
@@ -1314,6 +1325,31 @@ export class AdminApiClient {
 
   // ---------- Staff ----------
 
+  static async fetchMyStaffAccess(): Promise<{
+    userId: string;
+    role: string;
+    isActive: boolean;
+    permissions: StaffModulePermission[];
+    customPermissions: StaffModulePermission[] | null;
+    hasCustomPermissions: boolean;
+  } | null> {
+    if (!this.token) return null;
+    const res = await fetch(`${BASE_URL}/api/v2/staff/me`, { headers: this.getHeaders() });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.isStaff) return null;
+    return {
+      userId: String(data.userId || ''),
+      role: String(data.role || ''),
+      isActive: Boolean(data.isActive ?? true),
+      permissions: Array.isArray(data.permissions) ? (data.permissions as StaffModulePermission[]) : [],
+      customPermissions: Array.isArray(data.customPermissions)
+        ? (data.customPermissions as StaffModulePermission[])
+        : null,
+      hasCustomPermissions: Boolean(data.hasCustomPermissions),
+    };
+  }
+
   static async fetchStaffDirectory(): Promise<StaffDirectoryEntry[]> {
     const res = await fetch(`${BASE_URL}/api/v2/management/staff`, { headers: this.getHeaders() });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to load staff directory'));
@@ -1326,6 +1362,10 @@ export class AdminApiClient {
       fullName: s.display_name || s.email || 'Staff member',
       role: mapV2StaffRole(s.role) || 'support',
       isActive: Boolean(s.is_active ?? s.isActive ?? true),
+      permissions: Array.isArray(s.permissions) ? (s.permissions as StaffModulePermission[]) : null,
+      effectivePermissions: Array.isArray(s.effective_permissions)
+        ? (s.effective_permissions as StaffModulePermission[])
+        : undefined,
       createdAt: s.created_at || s.createdAt || new Date().toISOString(),
     }));
   }
@@ -1336,29 +1376,44 @@ export class AdminApiClient {
     fullName: string;
     role: StaffDirectoryEntry['role'];
     password: string;
+    permissions?: StaffModulePermission[] | null;
   }): Promise<void> {
+    const payload: Record<string, unknown> = {
+      email: input.email.trim().toLowerCase(),
+      role: mapUiRoleToV2(input.role),
+    };
+    if (input.permissions !== undefined) {
+      payload.permissions = input.permissions;
+    }
     const res = await fetch(`${BASE_URL}/api/v2/management/staff`, {
       method: 'POST',
       headers: this.getHeaders(true),
-      body: JSON.stringify({
-        email: input.email.trim().toLowerCase(),
-        role: mapUiRoleToV2(input.role),
-      }),
+      body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to add staff account (they must sign in to Prep404 once first)'));
   }
 
   static async updateStaffMember(
     id: string,
-    input: { username?: string; fullName?: string; role?: StaffDirectoryEntry['role']; isActive?: boolean },
+    input: {
+      username?: string;
+      fullName?: string;
+      role?: StaffDirectoryEntry['role'];
+      isActive?: boolean;
+      permissions?: StaffModulePermission[] | null;
+    },
   ): Promise<{ requiresReauthentication: boolean }> {
+    const payload: Record<string, unknown> = {
+      role: mapUiRoleToV2(input.role || 'support'),
+      active: input.isActive !== undefined ? input.isActive : true,
+    };
+    if (input.permissions !== undefined) {
+      payload.permissions = input.permissions;
+    }
     const res = await fetch(`${BASE_URL}/api/v2/management/staff/${encodeURIComponent(id)}`, {
       method: 'PUT',
       headers: this.getHeaders(true),
-      body: JSON.stringify({
-        role: mapUiRoleToV2(input.role || 'support'),
-        active: input.isActive !== undefined ? input.isActive : true,
-      }),
+      body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to update staff account'));
     return { requiresReauthentication: true };
