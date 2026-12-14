@@ -21,10 +21,10 @@ export const STAFF_MODULE_PERMISSIONS: Array<{
 ];
 
 export const DEFAULT_ROLE_MODULES: Record<StaffRole, readonly StaffModulePermission[]> = {
-  setter: ['questions'],
-  moderator: ['questions', 'blueprints', 'exams', 'stats', 'learners'],
-  scheduler: ['stats', 'blueprints', 'exams', 'learners'],
-  support: ['support', 'learners', 'billing', 'stats'],
+  setter: ['questions', 'blueprints', 'exams', 'stats'],
+  moderator: ['questions', 'blueprints', 'exams', 'stats', 'learners', 'support'],
+  scheduler: ['stats', 'blueprints', 'exams', 'learners', 'audit'],
+  support: ['support', 'learners', 'billing'],
   super_admin: STAFF_MODULE_PERMISSIONS.map((m) => m.id),
 };
 

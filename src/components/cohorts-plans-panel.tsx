@@ -11,11 +11,16 @@ const BENEFIT_FEATURES = [
   { id: 'mentor_access', label: 'Mentor Support' },
 ] as const;
 
-function toLocalDateTime(iso?: string | null, offsetDays = 0): string {
-  const d = iso ? new Date(iso) : new Date(Date.now() + offsetDays * 86_400_000);
+function toLocalDateTime(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function defaultOffsetDateTime(offsetDays = 0): string {
+  return toLocalDateTime(new Date(Date.now() + offsetDays * 86_400_000).toISOString());
 }
 
 export const CohortsPlansPanel: React.FC = () => {
@@ -42,15 +47,16 @@ export const CohortsPlansPanel: React.FC = () => {
   const [planOpens, setPlanOpens] = useState('');
   const [planCloses, setPlanCloses] = useState('');
   const [planFeatures, setPlanFeatures] = useState<string[]>(['ai_tutor', 'unlimited_mocks']);
+  const [planIsActive, setPlanIsActive] = useState(true);
 
   const [cohortCode, setCohortCode] = useState('');
   const [cohortName, setCohortName] = useState('');
   const [cohortBatch, setCohortBatch] = useState('');
   const [cohortPlan, setCohortPlan] = useState('');
-  const [cohortRegOpens, setCohortRegOpens] = useState(toLocalDateTime(null, 0));
-  const [cohortRegCloses, setCohortRegCloses] = useState(toLocalDateTime(null, 14));
-  const [cohortStarts, setCohortStarts] = useState(toLocalDateTime(null, 0));
-  const [cohortEnds, setCohortEnds] = useState(toLocalDateTime(null, 90));
+  const [cohortRegOpens, setCohortRegOpens] = useState(() => defaultOffsetDateTime(0));
+  const [cohortRegCloses, setCohortRegCloses] = useState(() => defaultOffsetDateTime(14));
+  const [cohortStarts, setCohortStarts] = useState(() => defaultOffsetDateTime(0));
+  const [cohortEnds, setCohortEnds] = useState(() => defaultOffsetDateTime(90));
   const [cohortMaxSeats, setCohortMaxSeats] = useState('');
   const [cohortFeatures, setCohortFeatures] = useState<string[]>(['ai_tutor', 'unlimited_mocks']);
   const [allowFreeSelfEnroll, setAllowFreeSelfEnroll] = useState(false);
@@ -63,15 +69,20 @@ export const CohortsPlansPanel: React.FC = () => {
   const [assignUseCustom, setAssignUseCustom] = useState(false);
   const [assignCustomFeatures, setAssignCustomFeatures] = useState<string[]>(['ai_tutor']);
 
+  const membersReqSeq = React.useRef(0);
+
   const loadMembers = useCallback(async (code: string) => {
-    if (!code) {
-      setMembers([]);
-      return;
-    }
+    const reqId = ++membersReqSeq.current;
+    setMembers([]);
+    if (!code) return;
     try {
-      setMembers(await AdminApiClient.fetchCohortMembers(code));
-    } catch {
+      const list = await AdminApiClient.fetchCohortMembers(code);
+      if (membersReqSeq.current !== reqId) return;
+      setMembers(list);
+    } catch (err) {
+      if (membersReqSeq.current !== reqId) return;
       setMembers([]);
+      setError(err instanceof Error ? err.message : `Unable to load members for ${code}.`);
     }
   }, []);
 
@@ -83,18 +94,22 @@ export const CohortsPlansPanel: React.FC = () => {
       AdminApiClient.fetchPlans(),
       AdminApiClient.fetchCohorts(),
     ]);
+    const failures: string[] = [];
     if (bRes.status === 'fulfilled') setBatches(bRes.value);
+    else failures.push('batches');
     if (pRes.status === 'fulfilled') setPlans(pRes.value);
+    else failures.push('plans');
     if (cRes.status === 'fulfilled') {
       setCohorts(cRes.value);
       setSelectedCohort((prev) => {
         const target = prev && cRes.value.some((c: any) => c.code === prev) ? prev : cRes.value[0]?.code ?? '';
         if (target) void loadMembers(target);
+        else setMembers([]);
         return target;
       });
-    }
-    if (bRes.status === 'rejected' && pRes.status === 'rejected' && cRes.status === 'rejected') {
-      setError('Unable to load batches, plans, and cohorts.');
+    } else failures.push('cohorts');
+    if (failures.length) {
+      setError(`Unable to load ${failures.join(', ')}.`);
     }
     setLoading(false);
   }, [loadMembers]);
@@ -146,7 +161,7 @@ export const CohortsPlansPanel: React.FC = () => {
         features: planFeatures,
         registrationOpensAt: planOpens ? new Date(planOpens).toISOString() : null,
         registrationClosesAt: planCloses ? new Date(planCloses).toISOString() : null,
-        isActive: true,
+        isActive: planIsActive,
       });
       setNotice(`Saved plan ${code}.`);
       await loadAll();
@@ -243,14 +258,14 @@ export const CohortsPlansPanel: React.FC = () => {
     }
   };
 
-  const handleRevoke = async (userId: string) => {
-    if (!selectedCohort) return;
+  const handleRevoke = async (cohortCode: string, userId: string) => {
+    if (!cohortCode) return;
     setBusy(true);
     setError(null);
     try {
-      await AdminApiClient.revokeCohortMember(selectedCohort, userId);
+      await AdminApiClient.revokeCohortMember(cohortCode, userId);
       setNotice(`Revoked benefits for ${userId.slice(0, 8)}…`);
-      await loadMembers(selectedCohort);
+      await loadMembers(cohortCode);
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to revoke member.');
@@ -367,11 +382,12 @@ export const CohortsPlansPanel: React.FC = () => {
                     setPlanCode(p.code);
                     setPlanName(p.name);
                     setPlanBatch(p.batch_code || '');
-                    setPlanPriceBdt(String(Math.round(Number(p.price_paisa) / 100)));
+                    setPlanPriceBdt(String(Number(p.price_paisa) / 100));
                     setPlanPeriodDays(String(p.period_days));
                     setPlanFeatures(p.features || []);
                     setPlanOpens(toLocalDateTime(p.registration_opens_at));
                     setPlanCloses(toLocalDateTime(p.registration_closes_at));
+                    setPlanIsActive(p.is_active !== false);
                   }}
                   className="min-h-11 shrink-0 rounded-xl border border-white/[0.12] px-3 text-xs font-semibold text-slate-200 hover:border-[#FF7A36]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                 >
@@ -400,6 +416,7 @@ export const CohortsPlansPanel: React.FC = () => {
             <div className="grid grid-cols-3 gap-2">
               <input
                 type="number"
+                step="0.01"
                 min={0}
                 value={planPriceBdt}
                 onChange={(e) => setPlanPriceBdt(e.target.value)}
@@ -464,6 +481,14 @@ export const CohortsPlansPanel: React.FC = () => {
                 );
               })}
             </div>
+            <label className="flex items-center gap-2 text-xs text-slate-200">
+              <input
+                type="checkbox"
+                checked={planIsActive}
+                onChange={(e) => setPlanIsActive(e.target.checked)}
+              />
+              Plan active for learners
+            </label>
             <button
               type="submit"
               disabled={busy}
@@ -723,7 +748,7 @@ export const CohortsPlansPanel: React.FC = () => {
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void handleRevoke(m.user_id)}
+                    onClick={() => void handleRevoke(m.cohort_code || selectedCohort, m.user_id)}
                     className="min-h-11 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
                   >
                     Revoke

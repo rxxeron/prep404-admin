@@ -51,5 +51,5 @@ test('custom staff module permissions override role defaults for tab access and 
   assert.equal(canAccessAdminTab('setter', 'universities', ['exams']), false);
   assert.equal(defaultWorkspaceTab('setter', ['exams']), 'exams');
   assert.equal(defaultWorkspaceTab('support', ['blueprints', 'stats']), 'overview');
-  assert.deepEqual(defaultModulesForRole('setter'), ['questions']);
+  assert.deepEqual(defaultModulesForRole('setter'), ['questions', 'blueprints', 'exams', 'stats']);
 });
