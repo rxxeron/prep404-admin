@@ -70,6 +70,7 @@ export const CohortsPlansPanel: React.FC = () => {
   const [assignCustomFeatures, setAssignCustomFeatures] = useState<string[]>(['ai_tutor']);
 
   const membersReqSeq = React.useRef(0);
+  const loadAllSeq = React.useRef(0);
 
   const loadMembers = useCallback(async (code: string) => {
     const reqId = ++membersReqSeq.current;
@@ -87,6 +88,7 @@ export const CohortsPlansPanel: React.FC = () => {
   }, []);
 
   const loadAll = useCallback(async () => {
+    const reqId = ++loadAllSeq.current;
     setLoading(true);
     setError(null);
     const [bRes, pRes, cRes] = await Promise.allSettled([
@@ -94,6 +96,7 @@ export const CohortsPlansPanel: React.FC = () => {
       AdminApiClient.fetchPlans(),
       AdminApiClient.fetchCohorts(),
     ]);
+    if (loadAllSeq.current !== reqId) return;
     const failures: string[] = [];
     if (bRes.status === 'fulfilled') setBatches(bRes.value);
     else failures.push('batches');
