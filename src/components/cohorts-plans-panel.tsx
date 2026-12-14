@@ -68,6 +68,7 @@ export const CohortsPlansPanel: React.FC = () => {
   const [assignNotes, setAssignNotes] = useState('');
   const [assignUseCustom, setAssignUseCustom] = useState(false);
   const [assignCustomFeatures, setAssignCustomFeatures] = useState<string[]>(['ai_tutor']);
+  const [membersError, setMembersError] = useState<string | null>(null);
 
   const membersReqSeq = React.useRef(0);
   const loadAllSeq = React.useRef(0);
@@ -75,6 +76,7 @@ export const CohortsPlansPanel: React.FC = () => {
   const loadMembers = useCallback(async (code: string) => {
     const reqId = ++membersReqSeq.current;
     setMembers([]);
+    setMembersError(null);
     if (!code) return;
     try {
       const list = await AdminApiClient.fetchCohortMembers(code);
@@ -83,7 +85,7 @@ export const CohortsPlansPanel: React.FC = () => {
     } catch (err) {
       if (membersReqSeq.current !== reqId) return;
       setMembers([]);
-      setError(err instanceof Error ? err.message : `Unable to load members for ${code}.`);
+      setMembersError(err instanceof Error ? err.message : `Unable to load members for ${code}.`);
     }
   }, []);
 
@@ -372,7 +374,7 @@ export const CohortsPlansPanel: React.FC = () => {
               <div key={p.code} className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#111827] px-3 py-2 text-xs">
                 <div className="min-w-0">
                   <div className="truncate font-semibold text-white">
-                    {p.name} · ৳{Math.round(Number(p.price_paisa) / 100)} / {p.period_days}d
+                    {p.name} · ৳{(Number(p.price_paisa) / 100).toFixed(Number(p.price_paisa) % 100 === 0 ? 0 : 2)} / {p.period_days}d
                   </div>
                   <div className="truncate text-[11px] text-slate-400">
                     {(p.features || []).join(', ')}{' '}
@@ -736,7 +738,10 @@ export const CohortsPlansPanel: React.FC = () => {
           </form>
 
           <div className="max-h-52 divide-y divide-white/[0.06] overflow-y-auto border-t border-white/[0.06] pt-2">
-            {members.length === 0 && (
+            {membersError && (
+              <p role="alert" className="py-3 text-center text-xs text-rose-200">{membersError}</p>
+            )}
+            {!membersError && members.length === 0 && (
               <p className="py-4 text-center text-xs text-slate-400">No members in this cohort yet.</p>
             )}
             {members.map((m) => (

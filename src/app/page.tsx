@@ -387,7 +387,14 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   }, []);
 
   useEffect(() => {
-    if (!staffUser || !canAccessAdminTab(staffUser.role, 'pool', staffUser.permissions)) return;
+    if (
+      !staffUser ||
+      (!canAccessAdminTab(staffUser.role, 'pool', staffUser.permissions) &&
+        !canAccessAdminTab(staffUser.role, 'exams', staffUser.permissions) &&
+        !canAccessAdminTab(staffUser.role, 'authoring', staffUser.permissions))
+    ) {
+      return;
+    }
     let mounted = true;
     AdminApiClient.fetchQuestionTargets().then((items) => { if (mounted) setQuestionTargets(items); }).catch(() => undefined);
     return () => { mounted = false; };
