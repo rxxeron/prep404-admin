@@ -654,14 +654,25 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   if (!canAccessAdminTab(staffUser.role, activeTab)) {
     const destination = defaultWorkspaceTab(staffUser.role);
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#111827] px-4 text-slate-100">
-        <section aria-labelledby="restricted-heading" className="w-full max-w-lg rounded-2xl border border-white/[0.08] bg-[#1F2937] p-7 shadow-2xl shadow-black/20 sm:p-9">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-amber-300/15 bg-amber-300/[0.07] text-xl font-bold text-amber-100" aria-hidden="true">!</div>
-          <h1 id="restricted-heading" className="mt-5 text-xl font-semibold tracking-tight text-white">This section isn’t available to your role</h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-400">Your {staffUser.role.replace('_', ' ')} account doesn’t have access to {pageHeading?.label.toLowerCase() || 'this section'}. Choose a section available in your workspace to continue.</p>
-          <button type="button" onClick={() => navigateToTab(destination)} className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#FF7A36] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#e66c2d] shadow-md shadow-[#FF7A36]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1F2937]">
-            Return to {destination === 'support' ? 'learner support' : 'overview'}
-          </button>
+      <main className="flex min-h-screen items-center justify-center bg-[#0B1120] px-4 text-slate-100">
+        <section aria-labelledby="restricted-heading" className="w-full max-w-lg overflow-hidden rounded-3xl border border-white/[0.08] bg-[#1F2937] shadow-2xl shadow-black/30">
+          <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#2A1225] px-6 py-4">
+            <img src="/prep404_horizontal_light_text.png" alt="Prep404" className="h-8 w-auto object-contain" />
+            <span className="rounded-full bg-rose-500/20 px-3 py-1 text-[11px] font-bold text-rose-200">403 Restricted</span>
+          </div>
+          <div className="p-7 sm:p-9">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-300/20 bg-amber-300/10 text-amber-200" aria-hidden="true">
+              <svg viewBox="0 0 24 24" className="h-6 w-6 fill-none stroke-current" strokeWidth="2">
+                <rect x="4" y="11" width="16" height="10" rx="2" />
+                <path d="M8 11V7a4 4 0 1 1 8 0v4" />
+              </svg>
+            </div>
+            <h1 id="restricted-heading" className="mt-5 text-xl font-semibold tracking-tight text-white">This section isn’t available to your role</h1>
+            <p className="mt-2 text-sm leading-relaxed text-slate-400">Your {staffUser.role.replace('_', ' ')} account doesn’t have access to {pageHeading?.label.toLowerCase() || 'this section'}. Choose a section available in your workspace to continue.</p>
+            <button type="button" onClick={() => navigateToTab(destination)} className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#FF7A36] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#e66c2d] shadow-md shadow-[#FF7A36]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1F2937]">
+              Return to {destination === 'support' ? 'learner support' : 'overview'}
+            </button>
+          </div>
         </section>
       </main>
     );
