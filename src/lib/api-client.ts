@@ -19,6 +19,9 @@ import {
   MentorMessage,
   MentorStats,
   StaffRole,
+  QuestionSetSummary,
+  QuestionSetInput,
+  PassageKind,
 } from '../types/admin';
 import { mapUiRoleToV2, mapV2StaffRole } from './role-access';
 import { getSupabaseBrowserClient } from './supabase-client';
@@ -1681,6 +1684,48 @@ export class AdminApiClient {
   }
 
   // ---------- Mentor Inbox ----------
+
+  // ---------- question sets (model tests / past papers as printed) and passages ----------
+  static async fetchQuestionSets(filter: { institutionCode?: string; sourceKind?: string } = {}): Promise<QuestionSetSummary[]> {
+    const qs = new URLSearchParams();
+    if (filter.institutionCode) qs.set('institutionCode', filter.institutionCode);
+    if (filter.sourceKind) qs.set('sourceKind', filter.sourceKind);
+    const res = await fetch(`${BASE_URL}/api/v2/management/question-sets${qs.size ? `?${qs}` : ''}`, { headers: this.getHeaders() });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load question sets'));
+    const data = await res.json();
+    return (Array.isArray(data.items) ? data.items : []).map((r: any) => ({
+      code: r.code, title: r.title, institutionCode: r.institution_code, sourceKind: r.source_kind,
+      examYear: r.exam_year ?? null, session: r.session ?? null, edition: r.edition ?? null,
+      blueprintCode: r.blueprint_code ?? null, status: r.status,
+      questionCount: r.question_count ?? 0, approvedCount: r.approved_count ?? 0,
+    }));
+  }
+
+  static async saveQuestionSet(code: string, body: QuestionSetInput): Promise<{ code: string; questionCount: number }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/question-sets/${encodeURIComponent(code)}`, {
+      method: 'PUT', headers: this.getHeaders(true), body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save question set'));
+    return res.json();
+  }
+
+  static async createExamFromSet(code: string, body: { slug: string; categorySlug: string; durationSec: number; title?: string }): Promise<{ id: string }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/question-sets/${encodeURIComponent(code)}/exams`, {
+      method: 'POST', headers: this.getHeaders(true), body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to create exam from set'));
+    const data = await res.json();
+    this.examSlugToId.set(body.slug, data.id);
+    return data;
+  }
+
+  static async createPassage(body: { kind: PassageKind; title?: string; instructions?: string; body: string; wordBox?: string[]; subjectCode?: string }): Promise<{ id: string }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/passages`, {
+      method: 'POST', headers: this.getHeaders(true), body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save passage'));
+    return res.json();
+  }
 
   static async fetchMentorRequests(status?: string): Promise<{ requests: MentorRequestItem[]; stats: MentorStats }> {
     const qs = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : '';

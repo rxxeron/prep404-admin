@@ -22,6 +22,7 @@ import { UniversityAcademicsTab } from '../components/university-academics-tab';
 import { LearnersDirectoryTab } from '../components/learners-directory-tab';
 import { BillingVerificationTab } from '../components/billing-verification-tab';
 import { MentorInboxTab } from '../components/mentor-inbox-tab';
+import { QuestionSetsTab } from '../components/question-sets-tab';
 import { InspectorSheet } from '../components/inspector-sheet';
 import { adminPathForTab, canAccessAdminTab, defaultWorkspaceTab, EXAM_SCHEDULER_ROLES, QUESTION_AUTHOR_ROLES, REVIEW_ROLES, type AdminTab } from '../lib/role-access';
 
@@ -48,6 +49,7 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: str
   { id: 'ingestion', label: 'Data ingestion', caption: 'Papers, scans and spreadsheets into the bank', icon: 'book' },
   { id: 'roles', label: 'Roles & permissions', caption: '14 roles, 4 groups, scoped access', icon: 'grid' },
   { id: 'pool', label: 'Question bank', caption: 'Browse content', icon: 'book' },
+  { id: 'questionSets', label: 'Model tests & papers', caption: 'Private-university sets into exams', icon: 'exam' },
   { id: 'exams', label: 'Exam operations', caption: 'Schedule and monitor', icon: 'exam' },
   { id: 'telemetry', label: 'Exam results', caption: 'Submissions and merit', icon: 'chart' },
   { id: 'review', label: 'Review queue', caption: 'Quality decisions', icon: 'edit' },
@@ -1140,6 +1142,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
 
             {activeTab === 'billing' && <BillingVerificationTab staffRole={staffUser.role} />}
             {activeTab === 'mentoring' && <MentorInboxTab />}
+            {activeTab === 'questionSets' && <QuestionSetsTab />}
 
             {activeTab === 'support' && <section className="space-y-5">
               <SectionIntro title="Learner support" detail="Search an exact phone number or user ID, then open a privacy-conscious case. Lookups and case updates are audited." />

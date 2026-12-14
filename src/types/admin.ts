@@ -269,3 +269,33 @@ export interface BillingSettings {
   nagadAccountType: string;
   instructions: string;
 }
+
+// ---------- private-university question sets ----------
+export type QuestionSourceKind = 'past_paper' | 'model_test' | 'book' | 'original';
+export type PassageKind = 'cloze' | 'reading' | 'word_box' | 'data_table' | 'figure';
+
+export interface QuestionSetSummary {
+  code: string;
+  title: string;
+  institutionCode: string;
+  sourceKind: QuestionSourceKind;
+  examYear: number | null;
+  session: 'spring' | 'summer' | 'fall' | null;
+  edition: string | null;
+  blueprintCode: string | null;
+  status: 'draft' | 'ready' | 'retired';
+  questionCount: number;
+  approvedCount: number;
+}
+
+export interface QuestionSetInput {
+  title: string;
+  institutionCode: string;
+  sourceKind: QuestionSourceKind;
+  examYear?: number | null;
+  session?: 'spring' | 'summer' | 'fall' | null;
+  edition?: string | null;
+  blueprintCode?: string | null;
+  status: 'draft' | 'ready' | 'retired';
+  sections: Array<{ code: string; title: string; subjectCode?: string | null; questionIds: string[] }>;
+}
