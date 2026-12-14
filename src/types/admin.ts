@@ -1,10 +1,24 @@
 export type StaffRole = 'setter' | 'moderator' | 'scheduler' | 'support' | 'super_admin';
 
+export type StaffModulePermission =
+  | 'questions'
+  | 'blueprints'
+  | 'exams'
+  | 'stats'
+  | 'classrooms'
+  | 'learners'
+  | 'support'
+  | 'billing'
+  | 'audit'
+  | 'staff_admin';
+
 export interface StaffUser {
   userId: string;
   email: string;
   name: string;
   role: StaffRole;
+  permissions?: StaffModulePermission[] | null;
+  effectivePermissions?: StaffModulePermission[];
   token?: string;
 }
 
@@ -15,6 +29,8 @@ export interface StaffDirectoryEntry {
   fullName: string;
   role: StaffRole;
   isActive: boolean;
+  permissions?: StaffModulePermission[] | null;
+  effectivePermissions?: StaffModulePermission[];
   createdAt: string;
 }
 

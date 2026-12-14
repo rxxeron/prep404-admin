@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ADMIN_TAB_IDS, adminPathForTab, adminTabForSection, canAccessAdminTab, defaultWorkspaceTab, isStaffRole } from '../src/lib/role-access.ts';
+import {
+  ADMIN_TAB_IDS,
+  adminPathForTab,
+  adminTabForSection,
+  canAccessAdminTab,
+  defaultModulesForRole,
+  defaultWorkspaceTab,
+  isStaffRole,
+} from '../src/lib/role-access.ts';
 
 const tabsFor = (role) => ADMIN_TAB_IDS.filter((tab) => canAccessAdminTab(role, tab));
 
@@ -34,4 +42,14 @@ test('every admin tab has a matching direct route and the special report paths r
   assert.equal(adminPathForTab('aiReports'), '/ai-reports');
   assert.equal(adminPathForTab('battleReports'), '/battle-reports');
   assert.equal(adminTabForSection('unknown'), null);
+});
+
+test('custom staff module permissions override role defaults for tab access and landing tab', () => {
+  assert.equal(canAccessAdminTab('setter', 'universities', null), true);
+  assert.equal(canAccessAdminTab('setter', 'universities', ['stats', 'blueprints']), true);
+  assert.equal(canAccessAdminTab('setter', 'authoring', ['stats', 'blueprints']), false);
+  assert.equal(canAccessAdminTab('setter', 'universities', ['exams']), false);
+  assert.equal(defaultWorkspaceTab('setter', ['exams']), 'exams');
+  assert.equal(defaultWorkspaceTab('support', ['blueprints', 'stats']), 'overview');
+  assert.deepEqual(defaultModulesForRole('setter'), ['questions', 'blueprints', 'exams', 'stats']);
 });

@@ -347,12 +347,32 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
 
   useEffect(() => {
     let active = true;
-    void AdminApiClient.restoreSession().then((restored) => {
+    void AdminApiClient.restoreSession().then(async (restored) => {
       if (!active) return;
-      setStaffUser(restored);
+      let userWithPerms = restored;
+      if (restored) {
+        const access = await AdminApiClient.fetchMyStaffAccess().catch(() => null);
+        if (access && active) {
+          userWithPerms = {
+            ...restored,
+            permissions: access.customPermissions ?? null,
+            effectivePermissions: access.permissions,
+          };
+        }
+      }
+      if (!active) return;
+      setStaffUser(userWithPerms);
       setAuthReady(true);
-      if (restored?.role === 'support') navigateToTab('support');
-      else if (restored) void loadData();
+      if (userWithPerms) {
+        const keepRequestedTab = canAccessAdminTab(userWithPerms.role, activeTab, userWithPerms.permissions);
+        if (!keepRequestedTab) {
+          const def = defaultWorkspaceTab(userWithPerms.role, userWithPerms.permissions);
+          if (def !== activeTab) navigateToTab(def);
+        }
+        if (userWithPerms.role !== 'support' || canAccessAdminTab(userWithPerms.role, 'overview', userWithPerms.permissions)) {
+          void loadData();
+        }
+      }
     });
     const unsubscribe = AdminApiClient.subscribeAuthChanges((nextUser) => {
       if (!active) return;
@@ -367,20 +387,27 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   }, []);
 
   useEffect(() => {
-    if (!staffUser || !canAccessAdminTab(staffUser.role, 'pool')) return;
+    if (
+      !staffUser ||
+      (!canAccessAdminTab(staffUser.role, 'pool', staffUser.permissions) &&
+        !canAccessAdminTab(staffUser.role, 'exams', staffUser.permissions) &&
+        !canAccessAdminTab(staffUser.role, 'authoring', staffUser.permissions))
+    ) {
+      return;
+    }
     let mounted = true;
     AdminApiClient.fetchQuestionTargets().then((items) => { if (mounted) setQuestionTargets(items); }).catch(() => undefined);
     return () => { mounted = false; };
   }, [staffUser]);
 
   useEffect(() => {
-    if (!staffUser || activeTab !== 'pool' || !canAccessAdminTab(staffUser.role, activeTab)) return;
+    if (!staffUser || activeTab !== 'pool' || !canAccessAdminTab(staffUser.role, activeTab, staffUser.permissions)) return;
     const timer = window.setTimeout(() => void loadQuestionPage(), 250);
     return () => window.clearTimeout(timer);
   }, [activeTab, staffUser, loadQuestionPage]);
 
   useEffect(() => {
-    if (!staffUser || !['review', 'analytics', 'audit', 'health', 'incidents', 'coverage', 'reports', 'aiReports', 'battleReports', 'support'].includes(activeTab) || !canAccessAdminTab(staffUser.role, activeTab)) return;
+    if (!staffUser || !['review', 'analytics', 'audit', 'health', 'incidents', 'coverage', 'reports', 'aiReports', 'battleReports', 'support'].includes(activeTab) || !canAccessAdminTab(staffUser.role, activeTab, staffUser.permissions)) return;
     let active = true;
     setOpsError(null); setOpsData(null);
     AdminApiClient.fetchOpsTab(activeTab, {
@@ -406,8 +433,14 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   const handleLogin = (user: StaffUser) => {
     setAuthActionError(null);
     setStaffUser(user);
-    if (user.role === 'support') navigateToTab('support');
-    else void loadData();
+    const keepRequestedTab = canAccessAdminTab(user.role, activeTab, user.permissions);
+    if (!keepRequestedTab) {
+      const defaultTab = defaultWorkspaceTab(user.role, user.permissions);
+      if (defaultTab !== activeTab) navigateToTab(defaultTab);
+    }
+    if (user.role !== 'support' || canAccessAdminTab(user.role, 'overview', user.permissions)) {
+      void loadData();
+    }
   };
 
   const handleStaffLogout = async () => {
@@ -645,14 +678,15 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   const canViewExamResults = EXAM_SCHEDULER_ROLES.has(staffUser.role);
   const canReview = REVIEW_ROLES.has(staffUser.role);
   const isSuperAdmin = staffUser.role === 'super_admin';
-  const visibleNavItems = NAV_ITEMS.filter((item) => canAccessAdminTab(staffUser.role, item.id));
+  const visibleNavItems = NAV_ITEMS.filter((item) => canAccessAdminTab(staffUser.role, item.id, staffUser.permissions));
   const selectedExam = activeExams.find((exam) => exam.slug === activeExamSlug);
   const subjectRows = Object.entries(overview?.subjectCounts || {}).sort((a, b) => b[1] - a[1]);
   const maxSubjectCount = Math.max(1, ...subjectRows.map(([, count]) => count));
   const overviewIsStale = lastDataRefresh != null && clockNow - lastDataRefresh.getTime() > 5 * 60_000;
 
-  if (!canAccessAdminTab(staffUser.role, activeTab)) {
-    const destination = defaultWorkspaceTab(staffUser.role);
+  if (!canAccessAdminTab(staffUser.role, activeTab, staffUser.permissions)) {
+    const hasAnyTab = visibleNavItems.length > 0;
+    const destination = defaultWorkspaceTab(staffUser.role, staffUser.permissions);
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0B1120] px-4 text-slate-100">
         <section aria-labelledby="restricted-heading" className="w-full max-w-lg overflow-hidden rounded-3xl border border-white/[0.08] bg-[#1F2937] shadow-2xl shadow-black/30">
@@ -667,11 +701,29 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                 <path d="M8 11V7a4 4 0 1 1 8 0v4" />
               </svg>
             </div>
-            <h1 id="restricted-heading" className="mt-5 text-xl font-semibold tracking-tight text-white">This section isn’t available to your role</h1>
-            <p className="mt-2 text-sm leading-relaxed text-slate-400">Your {staffUser.role.replace('_', ' ')} account doesn’t have access to {pageHeading?.label.toLowerCase() || 'this section'}. Choose a section available in your workspace to continue.</p>
-            <button type="button" onClick={() => navigateToTab(destination)} className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#FF7A36] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#e66c2d] shadow-md shadow-[#FF7A36]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1F2937]">
-              Return to {destination === 'support' ? 'learner support' : 'overview'}
-            </button>
+            <h1 id="restricted-heading" className="mt-5 text-xl font-semibold tracking-tight text-white">
+              {hasAnyTab ? 'This section isn’t available to your role' : 'No Admin sections granted'}
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-slate-400">
+              {hasAnyTab
+                ? `Your ${staffUser.role.replace('_', ' ')} account doesn’t have access to ${pageHeading?.label.toLowerCase() || 'this section'}. Choose a section available in your workspace to continue.`
+                : 'No admin modules are currently assigned to this account. Ask a Super Admin to grant portal access, or open staff.prep404.app.'}
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              {hasAnyTab && (
+                <button type="button" onClick={() => navigateToTab(destination)} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#FF7A36] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#e66c2d] shadow-md shadow-[#FF7A36]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1F2937]">
+                  Return to {destination === 'support' ? 'learner support' : destination}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={isLoggingOut}
+                onClick={() => void handleStaffLogout()}
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/[0.15] bg-[#111827] px-5 py-2.5 text-sm font-semibold text-slate-200 hover:border-white/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+              >
+                {isLoggingOut ? 'Signing out…' : 'Sign out'}
+              </button>
+            </div>
           </div>
         </section>
       </main>

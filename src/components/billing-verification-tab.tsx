@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 import type { BillingSettings, BillingSummary, BillingTransactionItem, SmsCandidate, StaffRole } from '../types/admin';
+import { CohortsPlansPanel } from './cohorts-plans-panel';
 
 const STATUS_BADGE: Record<string, string> = {
   pending: 'border-amber-400/30 bg-amber-400/10 text-amber-200',
@@ -23,6 +24,7 @@ const SMS_MATCH: Record<string, { label: string; cls: string }> = {
 
 export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ staffRole }) => {
   const isSuperAdmin = staffRole === 'super_admin';
+  const [subView, setSubView] = useState<'payments' | 'cohorts'>('payments');
 
   const [transactions, setTransactions] = useState<BillingTransactionItem[]>([]);
   const [summary, setSummary] = useState<BillingSummary>({
@@ -208,21 +210,48 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setShowSettings((prev) => !prev)}
-            className="min-h-11 rounded-xl border border-white/[0.12] bg-[#1F2937] px-4 text-xs font-semibold text-slate-200 hover:border-[#FF7A36]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            onClick={() => setSubView('payments')}
+            className={`min-h-11 rounded-xl px-4 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
+              subView === 'payments' ? 'bg-[#FF7A36] text-white' : 'border border-white/[0.12] bg-[#1F2937] text-slate-200'
+            }`}
           >
-            {showSettings ? 'Hide Payment Accounts' : 'Configure bKash / Nagad'}
+            Payments &amp; Wallets
           </button>
           <button
             type="button"
-            onClick={() => void loadTransactions()}
-            disabled={loading}
-            className="min-h-11 rounded-xl bg-[#FF7A36] px-4 text-xs font-bold text-white hover:bg-[#e66c2d] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            onClick={() => setSubView('cohorts')}
+            className={`min-h-11 rounded-xl px-4 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
+              subView === 'cohorts' ? 'bg-[#FF7A36] text-white' : 'border border-white/[0.12] bg-[#1F2937] text-slate-200'
+            }`}
           >
-            {loading ? 'Refreshing…' : 'Refresh Queue'}
+            Batches, Plans &amp; Cohorts
           </button>
+          {subView === 'payments' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowSettings((prev) => !prev)}
+                className="min-h-11 rounded-xl border border-white/[0.12] bg-[#1F2937] px-4 text-xs font-semibold text-slate-200 hover:border-[#FF7A36]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+              >
+                {showSettings ? 'Hide Payment Accounts' : 'Configure bKash / Nagad'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void loadTransactions()}
+                disabled={loading}
+                className="min-h-11 rounded-xl bg-[#FF7A36] px-4 text-xs font-bold text-white hover:bg-[#e66c2d] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+              >
+                {loading ? 'Refreshing…' : 'Refresh Queue'}
+              </button>
+            </>
+          )}
         </div>
       </div>
+
+      {subView === 'cohorts' ? (
+        <CohortsPlansPanel />
+      ) : (
+        <>
 
       {error && (
         <div role="alert" className="rounded-xl border border-rose-400/25 bg-rose-400/10 p-3.5 text-xs text-rose-200">
@@ -537,6 +566,8 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
           </div>
         )}
       </div>
+        </>
+      )}
     </section>
   );
 };
