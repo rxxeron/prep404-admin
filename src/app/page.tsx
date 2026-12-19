@@ -832,7 +832,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                 <button
                   type="button"
                   onClick={() => navigateToTab('health')}
-                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white transition-colors hover:bg-emerald-500"
+                  className="inline-flex h-11 min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white transition-colors hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                 >
                   Open Grafana &amp; Prometheus <Icon name="arrow" className="h-3.5 w-3.5" />
                 </button>

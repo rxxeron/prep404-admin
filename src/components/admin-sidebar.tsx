@@ -117,7 +117,7 @@ export function AdminSidebar({
             onClick={toggleSidebar}
             title="Collapse sidebar"
             aria-label="Collapse sidebar"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] text-white/60 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] text-white/60 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
           >
             {renderIcon('panel-left-close', 'h-4 w-4')}
           </button>
@@ -131,7 +131,7 @@ export function AdminSidebar({
             onClick={toggleSidebar}
             title="Expand sidebar"
             aria-label="Expand sidebar"
-            className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.1] text-white/60 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/[0.1] text-white/60 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
           >
             {renderIcon('panel-left-open', 'h-4 w-4')}
           </button>
@@ -218,7 +218,7 @@ export function AdminSidebar({
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.id)}
-                  className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/45 transition-colors hover:bg-white/[0.04] hover:text-white/80"
+                  className="flex min-h-11 w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/45 transition-colors hover:bg-white/[0.04] hover:text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                 >
                   <span>{group.label}</span>
                   <span className="text-[11px] font-normal">{isOpen ? '▾' : '▸'}</span>

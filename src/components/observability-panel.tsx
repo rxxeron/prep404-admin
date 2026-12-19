@@ -134,7 +134,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
             <button
               type="button"
               onClick={() => setAutoRefresh((v) => !v)}
-              className={`min-h-10 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
                 autoRefresh
                   ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200'
                   : 'border-white/[0.12] bg-white/[0.03] text-slate-300'
@@ -149,7 +149,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                 setIframeKey((k) => k + 1);
               }}
               disabled={promLoading}
-              className="min-h-10 rounded-lg bg-[#FF7A36] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#e66c2d] disabled:opacity-60"
+              className="min-h-11 rounded-lg bg-[#FF7A36] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#e66c2d] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
             >
               {promLoading ? 'Scraping…' : 'Refresh Now'}
             </button>
@@ -157,7 +157,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
               href={grafanaFullUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-10 items-center rounded-lg border border-white/[0.14] bg-white/[0.04] px-3.5 py-1.5 text-xs font-semibold text-slate-100 hover:bg-white/[0.08]"
+              className="inline-flex min-h-11 items-center rounded-lg border border-white/[0.14] bg-white/[0.04] px-3.5 py-1.5 text-xs font-semibold text-slate-100 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
             >
               Open Grafana ↗
             </a>
@@ -225,7 +225,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
             <button
               type="button"
               onClick={() => setTallGrafana((v) => !v)}
-              className="rounded-lg border border-white/[0.12] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.06]"
+              className="min-h-11 rounded-lg border border-white/[0.12] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
             >
               {tallGrafana ? 'Compact Height' : 'Expand Height'}
             </button>
@@ -259,12 +259,12 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                 if (!showRawProm) setShowRawProm(true);
               }}
               placeholder="Filter metrics (e.g. latency, handover)…"
-              className="h-9 rounded-lg border border-white/[0.1] bg-[#111827] px-3 text-xs text-slate-200 placeholder:text-slate-500 focus:border-[#FF7A36] focus:outline-none"
+              className="h-11 rounded-lg border border-white/[0.1] bg-[#111827] px-3 text-xs text-slate-200 placeholder:text-slate-400 focus:border-[#FF7A36] focus:outline-none"
             />
             <button
               type="button"
               onClick={() => setShowRawProm((v) => !v)}
-              className="h-9 rounded-lg border border-white/[0.12] px-3 text-xs font-semibold text-slate-200 hover:bg-white/[0.06]"
+              className="h-11 min-h-11 rounded-lg border border-white/[0.12] px-3 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
             >
               {showRawProm ? 'Hide Raw Feed' : 'Inspect Raw Prometheus'}
             </button>
