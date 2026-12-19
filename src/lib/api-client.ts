@@ -191,7 +191,7 @@ export class AdminApiClient {
       try {
         return this.setSessionFromSupabase(data.session);
       } catch {
-        await supabase.auth.signOut().catch(() => {});
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
         this.clearAuth();
         return null;
       }
@@ -263,7 +263,7 @@ export class AdminApiClient {
       }
       return user;
     } catch (roleError) {
-      await supabase.auth.signOut().catch(() => {});
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
       throw roleError;
     }
   }
