@@ -20,21 +20,30 @@ export function AiStudioPanel({ defaultMode = 'blueprint' }: { defaultMode?: Mod
   const [totalQuestions, setTotalQuestions] = useState(5);
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
   const [language, setLanguage] = useState<'bn' | 'en' | 'mixed'>('mixed');
-  const [genResult, setGenResult] = useState<Awaited<ReturnType<typeof ApiClient.generateBlueprintQuestions>> | null>(null);
+  const [genResult, setGenResult] = useState<{ inputKey: string; data: Awaited<ReturnType<typeof ApiClient.generateBlueprintQuestions>> } | null>(null);
 
   const [ccStem, setCcStem] = useState('');
   const [ccOpts, setCcOpts] = useState(['', '', '', '']);
   const [ccClaimed, setCcClaimed] = useState(0);
   const [ccSubject, setCcSubject] = useState('Physics');
-  const [ccResult, setCcResult] = useState<Awaited<ReturnType<typeof ApiClient.crosscheckQuestion>> | null>(null);
+  const [ccResult, setCcResult] = useState<{ inputKey: string; data: Awaited<ReturnType<typeof ApiClient.crosscheckQuestion>> } | null>(null);
 
   const [mentorMode, setMentorMode] = useState<'draft' | 'verify'>('draft');
   const [learnerQ, setLearnerQ] = useState('');
   const [mentorDraft, setMentorDraft] = useState('');
-  const [mentorResult, setMentorResult] = useState<Awaited<ReturnType<typeof ApiClient.mentorAssist>> | null>(null);
+  const [mentorResult, setMentorResult] = useState<{ inputKey: string; data: Awaited<ReturnType<typeof ApiClient.mentorAssist>> } | null>(null);
 
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<Mode, string | null>>({ blueprint: null, crosscheck: null, mentor: null });
+
+  const bpInputKey = `${universityCode}|${totalQuestions}|${difficulty}|${language}`;
+  const ccInputKey = `${ccSubject}|${ccClaimed}|${ccStem}|${ccOpts.join('||')}`;
+  const mentorInputKey = `${mentorMode}|${learnerQ}|${mentorMode === 'verify' ? mentorDraft : ''}`;
+
+  const activeGenResult = genResult?.inputKey === bpInputKey ? genResult.data : null;
+  const activeCcResult = ccResult?.inputKey === ccInputKey ? ccResult.data : null;
+  const activeMentorResult = mentorResult?.inputKey === mentorInputKey ? mentorResult.data : null;
+  const activeError = errors[mode];
 
   useEffect(() => {
     ApiClient.fetchAiBlueprints()
@@ -51,8 +60,10 @@ export function AiStudioPanel({ defaultMode = 'blueprint' }: { defaultMode?: Mod
 
   async function runBlueprintGen(e: React.FormEvent) {
     e.preventDefault();
+    const submittedKey = bpInputKey;
     setBusy(true);
-    setError(null);
+    setErrors((prev) => ({ ...prev, blueprint: null }));
+    setGenResult(null);
     try {
       const res = await ApiClient.generateBlueprintQuestions({
         universityCode,
@@ -60,9 +71,9 @@ export function AiStudioPanel({ defaultMode = 'blueprint' }: { defaultMode?: Mod
         difficulty,
         language,
       });
-      setGenResult(res);
+      setGenResult({ inputKey: submittedKey, data: res });
     } catch (err: any) {
-      setError(err?.message || 'Failed to generate blueprint questions');
+      setErrors((prev) => ({ ...prev, blueprint: err?.message || 'Failed to generate blueprint questions' }));
     } finally {
       setBusy(false);
     }
@@ -70,8 +81,10 @@ export function AiStudioPanel({ defaultMode = 'blueprint' }: { defaultMode?: Mod
 
   async function runCrosscheck(e: React.FormEvent) {
     e.preventDefault();
+    const submittedKey = ccInputKey;
     setBusy(true);
-    setError(null);
+    setErrors((prev) => ({ ...prev, crosscheck: null }));
+    setCcResult(null);
     try {
       const res = await ApiClient.crosscheckQuestion({
         stem: ccStem,
@@ -79,9 +92,9 @@ export function AiStudioPanel({ defaultMode = 'blueprint' }: { defaultMode?: Mod
         claimedCorrectIndex: ccClaimed,
         subjectName: ccSubject,
       });
-      setCcResult(res);
+      setCcResult({ inputKey: submittedKey, data: res });
     } catch (err: any) {
-      setError(err?.message || 'Failed to cross-check question');
+      setErrors((prev) => ({ ...prev, crosscheck: err?.message || 'Failed to cross-check question' }));
     } finally {
       setBusy(false);
     }
@@ -89,17 +102,19 @@ export function AiStudioPanel({ defaultMode = 'blueprint' }: { defaultMode?: Mod
 
   async function runMentorAssist(e: React.FormEvent) {
     e.preventDefault();
+    const submittedKey = mentorInputKey;
     setBusy(true);
-    setError(null);
+    setErrors((prev) => ({ ...prev, mentor: null }));
+    setMentorResult(null);
     try {
       const res = await ApiClient.mentorAssist({
         mode: mentorMode,
         learnerQuestion: learnerQ,
         mentorDraftReply: mentorMode === 'verify' ? mentorDraft : undefined,
       });
-      setMentorResult(res);
+      setMentorResult({ inputKey: submittedKey, data: res });
     } catch (err: any) {
-      setError(err?.message || 'Failed to run mentor AI assistant');
+      setErrors((prev) => ({ ...prev, mentor: err?.message || 'Failed to run mentor AI assistant' }));
     } finally {
       setBusy(false);
     }
@@ -123,7 +138,7 @@ export function AiStudioPanel({ defaultMode = 'blueprint' }: { defaultMode?: Mod
             <button
               key={key}
               type="button"
-              onClick={() => { setMode(key); setError(null); }}
+              onClick={() => setMode(key)}
               className={`min-h-11 rounded-lg px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
                 mode === key
                   ? 'bg-[#FF7A36] text-white'
@@ -136,9 +151,9 @@ export function AiStudioPanel({ defaultMode = 'blueprint' }: { defaultMode?: Mod
         </div>
       </div>
 
-      {error && (
+      {activeError && (
         <div role="alert" className="rounded-xl border border-rose-300/25 bg-rose-300/10 px-4 py-3 text-xs text-rose-100">
-          {error}
+          {activeError}
         </div>
       )}
 
@@ -217,22 +232,22 @@ export function AiStudioPanel({ defaultMode = 'blueprint' }: { defaultMode?: Mod
             {busy ? 'Generating with Modal AI…' : 'Generate Blueprint Drafts'}
           </button>
 
-          {genResult && (
+          {activeGenResult && (
             <div className="space-y-3 rounded-xl border border-white/[0.08] bg-[#111827] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-emerald-300">
-                  Generated {genResult.questions.length} drafts for {genResult.universityName}
+                  Generated {activeGenResult.questions.length} drafts for {activeGenResult.universityName}
                 </span>
                 <span className="text-slate-400">
-                  7-day repeats blocked: {genResult.skippedRepeats}
+                  7-day repeats blocked: {activeGenResult.skippedRepeats}
                 </span>
               </div>
               <div className="space-y-2">
-                {genResult.questions.map((q, idx) => (
+                {activeGenResult.questions.map((q, idx) => (
                   <article key={q.id || idx} className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
                       <span className="font-semibold text-[#FF9B66]">{q.subject}{q.topic ? ` · ${q.topic}` : ''}</span>
-                      <span>+{q.marksPerQuestion} / -{genResult.negativeMark}</span>
+                      <span>+{q.marksPerQuestion} / -{activeGenResult.negativeMark}</span>
                     </div>
                     <p className="mt-1.5 text-slate-100">{q.stem}</p>
                     <ul className="mt-2 grid gap-1 sm:grid-cols-2">
@@ -310,28 +325,28 @@ export function AiStudioPanel({ defaultMode = 'blueprint' }: { defaultMode?: Mod
             {busy ? 'Running Blind Cross-Check…' : 'Cross-Check with AI'}
           </button>
 
-          {ccResult && (
+          {activeCcResult && (
             <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-4 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`rounded-md px-2.5 py-1 font-bold uppercase ${
-                  ccResult.status === 'pass'
+                  activeCcResult.status === 'pass'
                     ? 'bg-emerald-400/15 text-emerald-300'
-                    : ccResult.status === 'conflict'
+                    : activeCcResult.status === 'conflict'
                       ? 'bg-rose-400/15 text-rose-200'
                       : 'bg-amber-400/15 text-amber-200'
                 }`}>
-                  {ccResult.status}
+                  {activeCcResult.status}
                 </span>
                 <span className="text-slate-300">
-                  AI Derived: {ccResult.aiDerivedIndex == null ? 'Uncertain' : `Option ${String.fromCharCode(65 + ccResult.aiDerivedIndex)}`} · Confidence {Math.round(ccResult.confidence * 100)}%
+                  AI Derived: {activeCcResult.aiDerivedIndex == null ? 'Uncertain' : `Option ${String.fromCharCode(65 + activeCcResult.aiDerivedIndex)}`} · Confidence {Math.round(activeCcResult.confidence * 100)}%
                 </span>
               </div>
-              {ccResult.issues.length > 0 && (
+              {activeCcResult.issues.length > 0 && (
                 <ul className="mt-2 list-disc pl-5 text-amber-200">
-                  {ccResult.issues.map((iss, i) => <li key={i}>{iss}</li>)}
+                  {activeCcResult.issues.map((iss, i) => <li key={i}>{iss}</li>)}
                 </ul>
               )}
-              {ccResult.suggestedFix && <p className="mt-2 text-slate-300">Suggested fix: {ccResult.suggestedFix}</p>}
+              {activeCcResult.suggestedFix && <p className="mt-2 text-slate-300">Suggested fix: {activeCcResult.suggestedFix}</p>}
             </div>
           )}
         </form>
@@ -381,21 +396,21 @@ export function AiStudioPanel({ defaultMode = 'blueprint' }: { defaultMode?: Mod
             {busy ? 'Running Mentor Co-Pilot…' : mentorMode === 'draft' ? 'Generate Socratic Draft' : 'Verify Mentor Reply'}
           </button>
 
-          {mentorResult && (
+          {activeMentorResult && (
             <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-4 text-xs text-slate-200">
-              {mentorResult.mode === 'draft' ? (
-                <p className="whitespace-pre-wrap">{mentorResult.suggestedReply}</p>
+              {activeMentorResult.mode === 'draft' ? (
+                <p className="whitespace-pre-wrap">{activeMentorResult.suggestedReply}</p>
               ) : (
                 <div className="space-y-2">
-                  <span className={`inline-block rounded-md px-2.5 py-1 font-bold uppercase ${mentorResult.approved ? 'bg-emerald-400/15 text-emerald-300' : 'bg-amber-400/15 text-amber-200'}`}>
-                    {mentorResult.approved ? 'Verified OK' : 'Needs Review'}
+                  <span className={`inline-block rounded-md px-2.5 py-1 font-bold uppercase ${activeMentorResult.approved ? 'bg-emerald-400/15 text-emerald-300' : 'bg-amber-400/15 text-amber-200'}`}>
+                    {activeMentorResult.approved ? 'Verified OK' : 'Needs Review'}
                   </span>
-                  {mentorResult.issues && mentorResult.issues.length > 0 && (
+                  {activeMentorResult.issues && activeMentorResult.issues.length > 0 && (
                     <ul className="list-disc pl-5 text-amber-200">
-                      {mentorResult.issues.map((i, idx) => <li key={idx}>{i}</li>)}
+                      {activeMentorResult.issues.map((i, idx) => <li key={idx}>{i}</li>)}
                     </ul>
                   )}
-                  <p className="whitespace-pre-wrap text-slate-300">{mentorResult.improvedReply}</p>
+                  <p className="whitespace-pre-wrap text-slate-300">{activeMentorResult.improvedReply}</p>
                 </div>
               )}
             </div>
