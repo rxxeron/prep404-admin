@@ -23,6 +23,8 @@ import { LearnersDirectoryTab } from '../components/learners-directory-tab';
 import { BillingVerificationTab } from '../components/billing-verification-tab';
 import { MentorInboxTab } from '../components/mentor-inbox-tab';
 import { AiStudioPanel } from '../components/ai-studio-panel';
+import { AdminSidebar } from '../components/admin-sidebar';
+import { ObservabilityPanel } from '../components/observability-panel';
 import { InspectorSheet } from '../components/inspector-sheet';
 import { adminPathForTab, canAccessAdminTab, defaultWorkspaceTab, EXAM_SCHEDULER_ROLES, QUESTION_AUTHOR_ROLES, REVIEW_ROLES, type AdminTab } from '../lib/role-access';
 
@@ -35,11 +37,10 @@ interface NavGroup {
 }
 
 const NAV_GROUPS: NavGroup[] = [
-  { id: 'content', label: 'Content', items: ['authoring', 'pool', 'review', 'ingestion', 'universities', 'coverage'] },
-  { id: 'exams', label: 'Exams & schedule', items: ['exams', 'telemetry', 'incidents', 'notifications'] },
-  { id: 'money', label: 'Money', items: ['billing'] },
-  { id: 'people', label: 'People & roles', items: ['learners', 'mentoring', 'support', 'staff', 'roles'] },
-  { id: 'quality', label: 'Quality', items: ['reports', 'aiReports', 'battleReports', 'analytics', 'health', 'audit'] },
+  { id: 'content', label: 'Content & AI', items: ['authoring', 'pool', 'review', 'ingestion', 'universities', 'coverage'] },
+  { id: 'exams', label: 'Exams & alerts', items: ['exams', 'telemetry', 'incidents', 'notifications'] },
+  { id: 'people', label: 'Billing & people', items: ['billing', 'learners', 'mentoring', 'support', 'staff', 'roles'] },
+  { id: 'quality', label: 'Reports & audit', items: ['analytics', 'reports', 'aiReports', 'battleReports', 'audit'] },
 ];
 
 const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: string }> = [
@@ -54,7 +55,7 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: str
   { id: 'review', label: 'Review queue', caption: 'Quality decisions', icon: 'edit' },
   { id: 'analytics', label: 'Learning analytics', caption: 'Observed activity', icon: 'chart' },
   { id: 'audit', label: 'Audit history', caption: 'Staff actions', icon: 'clock' },
-  { id: 'health', label: 'System health', caption: 'Service readiness', icon: 'refresh' },
+  { id: 'health', label: 'Grafana & Prometheus', caption: 'Live AI telemetry & system health', icon: 'chart' },
   { id: 'incidents', label: 'Exam incidents', caption: 'Live issue log', icon: 'clock' },
   { id: 'coverage', label: 'Content coverage', caption: 'Topic gaps and quality', icon: 'book' },
   { id: 'universities', label: 'Universities & Schools', caption: 'Target list, exam formats & institutions', icon: 'book' },
@@ -735,161 +736,17 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     <div className="min-h-screen bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 selection:bg-[#FF7A36]/30 transition-colors duration-200">
       <a href="#admin-main" className="sr-only fixed left-4 top-4 z-50 rounded-lg bg-[#FF7A36] px-4 py-3 text-sm font-bold text-white focus:not-sr-only focus:outline-none focus:ring-2 focus:ring-white">Skip to main content</a>
       <div className={`mx-auto flex min-h-screen ${isSidebarCollapsed ? 'max-w-[1920px]' : 'max-w-[1600px]'} transition-all duration-300`}>
-        {/* Grouped 4-Workspace Sidebar with Frosted Glassmorphism & Collapsible Rail */}
-        <aside className={`hidden ${isSidebarCollapsed ? 'w-[74px] px-2' : 'w-[270px] px-4'} shrink-0 studio-sidebar bg-[#2A1225] text-white/80 py-6 lg:sticky lg:top-0 lg:h-screen lg:flex lg:flex-col transition-all duration-300 ease-in-out`}>
-          <div className={`flex items-center ${isSidebarCollapsed ? 'justify-center' : 'justify-between'} px-1`}>
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FFF2DF] overflow-hidden shadow-lg shadow-[#F28C28]/20 border border-[#F28C28]/20">
-                <img src="/prep404_square_logo_cream.png" alt="Prep404 Logo" className="h-full w-full object-contain" />
-              </div>
-              {!isSidebarCollapsed && (
-                <div className="min-w-0 truncate">
-                  <div className="font-bold tracking-tight text-slate-900 dark:text-white truncate">Prep404</div>
-                  <div className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#F28C28] truncate">Failure Not Found</div>
-                </div>
-              )}
-            </div>
-            {!isSidebarCollapsed && (
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                title="Collapse sidebar"
-                aria-label="Collapse sidebar"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 dark:border-white/[0.08] text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
-              >
-                <Icon name="panel-left-close" className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-
-          {isSidebarCollapsed && (
-            <div className="mt-3 flex justify-center">
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                title="Expand sidebar"
-                aria-label="Expand sidebar"
-                className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200/80 dark:border-white/[0.08] text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
-              >
-                <Icon name="panel-left-open" className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-
-          {/* Pinned Command Center: Overview */}
-          <div className="mt-6 px-1">
-            {visibleNavItems.find((i) => i.id === 'overview') && (
-              <Link
-                href={adminPathForTab('overview')}
-                prefetch={false}
-                title={isSidebarCollapsed ? "Overview — Platform snapshot" : undefined}
-                aria-current={activeTab === 'overview' ? 'page' : undefined}
-                className={`group flex min-h-12 w-full items-center ${isSidebarCollapsed ? 'justify-center px-1' : 'gap-3 px-3'} rounded-xl text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
-                  activeTab === 'overview'
-                    ? 'bg-[#FF7A36] text-white'
-                    : 'text-white/70 hover:bg-white/[0.07] hover:text-white'
-                }`}
-              >
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${activeTab === 'overview' ? 'text-white' : 'text-white/55 group-hover:text-white'}`}>
-                  <Icon name="grid" className="h-[18px] w-[18px]" />
-                </span>
-                {!isSidebarCollapsed && (
-                  <>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-semibold">Overview</span>
-                      <span className="mt-0.5 block text-[11px] opacity-70">Platform snapshot</span>
-                    </span>
-                    {activeTab === 'overview' && <span className="h-1.5 w-1.5 rounded-full bg-[#FF7A36]" />}
-                  </>
-                )}
-              </Link>
-            )}
-          </div>
-
-          {/* 4 Collapsible/Labeled Workspace Groups */}
-          <nav className="mt-4 flex-1 space-y-4 overflow-y-auto pr-1" aria-label="Admin navigation">
-            {NAV_GROUPS.map((group) => {
-              const groupItems = visibleNavItems.filter((item) => group.items.includes(item.id));
-              if (groupItems.length === 0) return null;
-              return (
-                <div key={group.id} className="space-y-1">
-                  {!isSidebarCollapsed ? (
-                    <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">
-                      {group.label}
-                    </div>
-                  ) : (
-                    <div className="mx-2 my-2 h-px bg-slate-200/60 dark:bg-white/[0.06]" />
-                  )}
-                  {groupItems.map((item) => {
-                    const active = activeTab === item.id;
-                    let countBadge: number | null = null;
-                    if (opsData) {
-                      if (item.id === 'review') countBadge = opsData.questions?.length ?? null;
-                      else if (item.id === 'reports') countBadge = opsData.reports?.length ?? null;
-                      else if (item.id === 'support') countBadge = (opsData.count ?? opsData.cases?.length) ?? null;
-                      else if (item.id === 'incidents') countBadge = opsData.incidents?.length ?? null;
-                      else if (item.id === 'aiReports') countBadge = opsData.reports?.length ?? null;
-                      else if (item.id === 'battleReports') countBadge = opsData.reports?.length ?? null;
-                    }
-                    return (
-                      <Link
-                        key={item.id}
-                        href={adminPathForTab(item.id)}
-                        prefetch={false}
-                        title={isSidebarCollapsed ? `${item.label}${countBadge != null && countBadge > 0 ? ` (${countBadge})` : ''}` : undefined}
-                        aria-current={active ? 'page' : undefined}
-                        className={`group relative flex min-h-11 w-full items-center ${isSidebarCollapsed ? 'justify-center px-1' : 'gap-2.5 px-2.5'} py-1.5 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
-                          active
-                            ? 'rounded-xl bg-[#FF7A36] text-white font-semibold'
-                            : 'rounded-xl text-white/70 hover:bg-white/[0.07] hover:text-white'
-                        }`}
-                      >
-                        <span className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${active ? 'text-white' : 'text-white/55 group-hover:text-white'}`}>
-                          <Icon name={item.icon} className="h-4 w-4" />
-                          {isSidebarCollapsed && countBadge != null && countBadge > 0 && (
-                            <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[#FF7A36] ring-2 ring-[#0B1120]" />
-                          )}
-                        </span>
-                        {!isSidebarCollapsed && (
-                          <>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[12.5px] font-medium leading-snug">{item.label}</span>
-                            </span>
-                            {countBadge != null && countBadge > 0 && (
-                              <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${active ? 'bg-white text-[#FF7A36]' : 'bg-[#FF7A36] text-white'}`}>
-                                {countBadge}
-                              </span>
-                            )}
-                            
-                          </>
-                        )}
-                      </Link>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </nav>
-
-          {/* User profile & staff role */}
-          {!isSidebarCollapsed ? (
-            <div className="mt-auto rounded-2xl bg-white/[0.06] p-3.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />Staff workspace
-              </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-400">Access limited by role.</p>
-              <div className="mt-3 truncate text-xs font-medium text-white">{staffUser.email || 'Signed-in staff'}</div>
-              <div className="mt-0.5 text-[10px] uppercase tracking-wider text-slate-400">{staffUser.role.replace('_', ' ')}</div>
-            </div>
-          ) : (
-            <div className="mt-auto flex flex-col items-center py-2" title={`${staffUser.email || 'Staff'} (${staffUser.role.replace('_', ' ')})`}>
-              <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-[#FF7A36]/15 text-[#FF7A36] font-bold text-xs">
-                {(staffUser.email?.[0] || 'S').toUpperCase()}
-                <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0B1120]" />
-              </div>
-            </div>
-          )}
-        </aside>
+        {/* Refactored Collapsible Sidebar with Pinned Overview + Grafana & Prometheus */}
+        <AdminSidebar
+          activeTab={activeTab}
+          navGroups={NAV_GROUPS}
+          visibleNavItems={visibleNavItems}
+          opsData={opsData}
+          staffUser={staffUser}
+          isSidebarCollapsed={isSidebarCollapsed}
+          toggleSidebar={toggleSidebar}
+          renderIcon={(name, className) => <Icon name={name} className={className} />}
+        />
 
         <div className="min-w-0 flex-1">
           {/* Glassmorphic Header with Theme Switcher & Collapse Toggle */}
@@ -962,6 +819,23 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
               <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div><p className="text-sm text-slate-400">A clear view of today’s learning operations.</p><p className={`mt-1 text-xs ${overviewIsStale || loadError ? 'text-amber-200' : 'text-slate-400'}`}>{overviewIsStale || loadError ? 'Data may be stale' : 'Counts reflect the latest data returned by Prep404 services'}{lastDataRefresh ? ` · last successful refresh ${new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(lastDataRefresh)}` : ' · waiting for the first successful refresh'}.</p></div>
                 {canAuthorQuestions && <button onClick={() => { navigateToTab('authoring'); }} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#FF7A36] px-4 text-sm font-bold text-white transition-colors hover:bg-[#e66c2d] shadow-md shadow-[#FF7A36]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111827]"><Icon name="plus" className="h-4 w-4" />Create question</button>}
+              </section>
+
+              <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-400/20 bg-gradient-to-r from-emerald-500/[0.08] via-[#1F2937] to-[#1F2937] px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+                  <div>
+                    <div className="text-sm font-semibold text-white">Grafana &amp; Prometheus Live Observability</div>
+                    <p className="mt-0.5 text-xs text-slate-400">Monitor AI gateway error rate, failure rate, human handovers, P95 latency, and service probes.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigateToTab('health')}
+                  className="inline-flex h-11 min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white transition-colors hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                >
+                  Open Grafana &amp; Prometheus <Icon name="arrow" className="h-3.5 w-3.5" />
+                </button>
               </section>
 
               <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-5" aria-label="Platform metrics">
@@ -1311,50 +1185,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
               </div>}
               {activeTab === 'audit' && opsData && <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#1F2937]">{opsData.entries?.length ? opsData.entries.map((e: any) => <div key={e.id} className="flex flex-wrap justify-between gap-3 border-b border-white/[0.05] px-5 py-4 text-sm"><span className="text-slate-200">{e.action} · {e.entityType} {e.entityId}</span><span className="text-xs text-slate-400">{e.actorEmail} · {formatDate(e.createdAt)}</span>{e.metadata?.reason && <span className="text-xs text-amber-100">Reason: {String(e.metadata.reason).replaceAll('_' , ' ')}</span>}</div>) : <EmptyState title="No audit entries" detail="Staff changes will be recorded here after the migration is applied." />}</div>}
             {activeTab === 'staff' && isSuperAdmin && <StaffDirectory currentEmail={staffUser.email} />}
-              {activeTab === 'health' && (
-                <article className="space-y-4 rounded-2xl border border-emerald-300/[0.14] bg-[#1F2937] p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h3 className="text-sm font-semibold text-white">Prometheus &amp; Grafana Live Observability</h3>
-                      <p className="mt-1 text-xs text-slate-400">Live gateway health and AI harness metrics (error rate, failure rate, handover rate, p50/p95 latency) embedded directly in Admin Studio.</p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <a
-                        href={process.env.NEXT_PUBLIC_GRAFANA_URL || `${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/$/, '')}/grafana/d/prep404-ai-gateway-overview?orgId=1&theme=dark&refresh=15s`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
-                      >
-                        Full Screen ↗
-                      </a>
-                      <a
-                        href={`${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/$/, '')}/api/v2/management/ai/prometheus`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
-                      >
-                        Prometheus Metrics ↗
-                      </a>
-                    </div>
-                  </div>
-                  <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#111827]">
-                    <iframe
-                      title="Prep404 Grafana Observability Dashboard"
-                      src={process.env.NEXT_PUBLIC_GRAFANA_URL || `${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/$/, '')}/grafana/d/prep404-ai-gateway-overview?orgId=1&kiosk&theme=dark&refresh=15s`}
-                      className="h-[540px] w-full border-0"
-                      loading="lazy"
-                    />
-                  </div>
-                </article>
-              )}
-              {activeTab === 'health' && opsData && <div className="space-y-4">
-                <section className="rounded-2xl border border-white/[0.07] bg-[#1F2937] p-5 sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-white">Service readiness</h3><p className="mt-1 text-xs text-slate-400">Read-only dependency checks · {formatDate(opsData.checkedAt)}</p></div><span className={`rounded-full px-3 py-1.5 text-xs font-bold uppercase ${opsData.status === 'operational' ? 'bg-emerald-300/10 text-emerald-200' : 'bg-amber-300/10 text-amber-100'}`}>{opsData.status || 'unknown'}</span></div>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{Object.entries(opsData.services || {}).map(([name, status]) => { const value = String(status); const tone = ['healthy', 'reachable', 'ready'].includes(value) ? 'text-emerald-200' : value.includes('degraded') || value === 'not_configured' ? 'text-amber-100' : 'text-rose-200'; return <div key={name} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#111827] p-4"><span className="text-sm capitalize text-slate-300">{name.replaceAll('_', ' ')}</span><span className={`text-right text-xs font-semibold uppercase ${tone}`}>{value.replaceAll('_', ' ')}</span></div>; })}</div>
-                  <div className="mt-4 rounded-xl border border-white/[0.07] bg-white/[0.02] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-xs font-semibold uppercase tracking-wide text-slate-300">Exam submission dependency probe</h4><span className={`text-xs font-bold uppercase ${opsData.submissionReadiness?.status === 'ready' ? 'text-emerald-200' : opsData.submissionReadiness?.status === 'degraded' ? 'text-amber-100' : 'text-rose-200'}`}>{opsData.submissionReadiness?.status || 'unknown'}</span></div><p className="mt-2 text-xs leading-relaxed text-slate-400">{opsData.submissionReadiness?.note || 'Submission dependency details are unavailable.'}</p><div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-slate-400"><span>Database response: {opsData.submissionReadiness?.databaseLatencyMs == null ? 'unavailable' : `${opsData.submissionReadiness.databaseLatencyMs} ms`}</span><span>Redis response: {opsData.submissionReadiness?.redisLatencyMs == null ? 'unavailable' : opsData.submissionReadiness.redisLatencyMs + ' ms'}</span><span>Idempotency index: {opsData.submissionReadiness?.idempotencyIndex || 'unknown'}</span></div>{opsData.submissionReadiness?.missingColumns?.length > 0 && <p className="mt-3 break-words font-mono text-[11px] text-rose-200">Missing columns: {opsData.submissionReadiness.missingColumns.join(', ')}</p>}</div>
-                </section>
-                <article className="rounded-xl border border-white/[0.07] bg-[#1F2937] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-slate-200">Telemetry retention</h3><span className="text-xs font-semibold uppercase text-slate-300">{opsData.retentionJob?.status || "unknown"}</span></div><p className="mt-2 text-xs text-slate-400">Exam session records expire after {opsData.retentionJob?.retentionDays ?? 30} days. Cleanup is scheduled every six hours.</p><p className="mt-2 text-[11px] text-slate-400">Last successful run: {opsData.retentionJob?.lastSuccessAt ? formatDate(opsData.retentionJob.lastSuccessAt) : "No successful run recorded"} · {opsData.retentionJob?.lastDeleted ?? "—"} deleted</p></article><article className="rounded-xl border border-violet-300/[0.12] bg-[#1F2937] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-slate-200">Learner analytics &amp; AI usage cleanup</h3><span className="text-xs font-semibold uppercase text-slate-300">{opsData.learnerAnalyticsRetentionJob?.status || "unknown"}</span></div><p className="mt-2 text-xs text-slate-400">Consented events and non-identifying AI usage aggregates expire after {opsData.learnerAnalyticsRetentionJob?.retentionMonths ?? 12} months. Cleanup is scheduled every six hours.</p><p className="mt-2 text-[11px] text-slate-400">Last successful run: {opsData.learnerAnalyticsRetentionJob?.lastSuccessAt ? formatDate(opsData.learnerAnalyticsRetentionJob.lastSuccessAt) : "No successful run recorded"} · {opsData.learnerAnalyticsRetentionJob?.lastDeleted ?? "—"} deleted</p></article><div className="grid gap-3 sm:grid-cols-2"><article className="rounded-xl border border-amber-300/10 bg-amber-300/[0.04] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-amber-100">AI tutor oversight</h3><span className="text-xs font-semibold uppercase text-amber-200">{opsData.aiTutor?.mode?.replaceAll('_', ' ') || 'status unavailable'}</span></div>{opsData.aiTutorUsage?.available ? <><p className="mt-2 text-xs leading-relaxed text-slate-400">No model provider is connected; the tutor serves authored hints. These non-identifying totals cover the last 30 days.</p><div className="mt-3 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-3"><div className="rounded-lg border border-white/[0.06] p-2"><span className="text-slate-400">Requests</span><div className="mt-1 font-semibold text-slate-200">{Number(opsData.aiTutorUsage.requests).toLocaleString()}</div></div><div className="rounded-lg border border-white/[0.06] p-2"><span className="text-slate-400">Success</span><div className="mt-1 font-semibold text-emerald-200">{Number(opsData.aiTutorUsage.successes).toLocaleString()}</div></div><div className="rounded-lg border border-white/[0.06] p-2"><span className="text-slate-400">Failure rate</span><div className="mt-1 font-semibold text-slate-200">{opsData.aiTutorUsage.failureRatePercent == null ? '—' : `${opsData.aiTutorUsage.failureRatePercent}%`}</div></div><div className="rounded-lg border border-white/[0.06] p-2"><span className="text-slate-400">Average latency</span><div className="mt-1 font-semibold text-slate-200">{opsData.aiTutorUsage.averageLatencyMs == null ? '—' : `${opsData.aiTutorUsage.averageLatencyMs} ms`}</div></div><div className="rounded-lg border border-white/[0.06] p-2"><span className="text-slate-400">Feedback reports</span><div className="mt-1 font-semibold text-slate-200">{Number(opsData.aiTutorUsage.feedbackReports).toLocaleString()}</div></div><div className="rounded-lg border border-white/[0.06] p-2"><span className="text-slate-400">Model API cost</span><div className="mt-1 font-semibold text-slate-200">${Number(opsData.aiTutorUsage.providerCostUsd).toFixed(4)}</div></div></div><p className="mt-2 text-[10px] text-slate-400">No prompt, answer, learner ID, or question ID is stored. Aggregates expire after {opsData.aiTutorUsage.retentionMonths} months. Rate-limited requests: {Number(opsData.aiTutorUsage.rateLimited).toLocaleString()}.</p></> : <p className="mt-2 text-xs leading-relaxed text-slate-400">Usage metrics are unavailable until the telemetry migration is applied. No model provider is connected.</p>}</article><div className="rounded-xl border border-white/[0.07] bg-[#1F2937] p-4 text-xs text-slate-400">Database pool: {opsData.databasePool?.idle ?? '—'} idle / {opsData.databasePool?.total ?? '—'} total · {opsData.databasePool?.waiting ?? '—'} waiting</div></div>
-              </div>}
+              {activeTab === 'health' && <ObservabilityPanel opsData={opsData} />}
               {activeTab === 'incidents' && <section aria-labelledby="session-alert-heading" className="mb-5 rounded-2xl border border-amber-300/15 bg-amber-300/[0.035] p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 id="session-alert-heading" className="text-sm font-semibold text-amber-100">Automated exam signals</h3><p className="mt-1 text-xs text-slate-400">Rule-based checks for live exams over the last 15 minutes. Signals are advisory and do not open incidents automatically.</p></div><span className="rounded-full border border-amber-200/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-100">15 min window</span></div>{opsData?.signalsAvailable === false ? <p role="status" className="mt-4 text-xs text-amber-100">Session signal data is unavailable. Check the telemetry migration and database connection.</p> : opsData?.signalsAvailable ? opsData.detectedSignals?.length ? <div className="mt-4 grid gap-3 md:grid-cols-2">{opsData.detectedSignals.map((signal: any) => <article key={signal.examId} className="rounded-xl border border-rose-300/15 bg-rose-300/[0.04] p-4"><div className="flex items-start justify-between gap-3"><div className="text-sm font-semibold text-slate-100">{signal.examTitle}</div><span className="shrink-0 rounded-md bg-rose-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-rose-200">Review</span></div><div className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><div className="text-[10px] uppercase text-slate-400">Starts</div><div className="mt-1 font-semibold text-slate-200">{signal.starts}</div></div><div><div className="text-[10px] uppercase text-slate-400">Failures</div><div className="mt-1 font-semibold text-slate-200">{signal.failureAttempts}</div></div><div><div className="text-[10px] uppercase text-slate-400">Failures/start</div><div className="mt-1 font-semibold text-slate-200">{Number(signal.failureAttemptsPerStart).toFixed(2)}</div></div></div><p className="mt-3 text-[11px] leading-relaxed text-slate-400">Triggered at 10 or more starts, 3 or more failed submissions, and at least 0.20 failure attempts per start. Repeated retries may push the ratio above 1.</p></article>)}</div> : <p className="mt-4 text-xs text-slate-400">No elevated submission failure signals for live exams in this window.</p> : <p role="status" className="mt-4 text-xs text-slate-400">Loading live exam signals…</p>}</section>}
               {activeTab === 'incidents' && <div className="grid gap-5 xl:grid-cols-[0.8fr_1.2fr]">
                 <form onSubmit={handleReportIncident} className="space-y-4 rounded-2xl border border-white/[0.07] bg-[#1F2937] p-5"><h3 className="text-sm font-semibold text-white">Record an incident</h3><label className="block text-xs text-slate-400">Exam<select required value={incidentExamId} onChange={(e) => setIncidentExamId(e.target.value)} className="mt-1 h-11 w-full rounded-lg border border-white/[0.09] bg-[#111827] px-3 text-sm text-slate-200"><option value="">Choose exam</option>{activeExams.map((exam) => <option key={exam.slug} value={exam.slug}>{exam.title} · {exam.status}</option>)}</select></label><div className="grid grid-cols-2 gap-3"><label className="text-xs text-slate-400">Severity<select value={incidentSeverity} onChange={(e) => setIncidentSeverity(e.target.value)} className="mt-1 h-11 w-full rounded-lg border border-white/[0.09] bg-[#111827] px-2 text-sm text-slate-200">{['info','minor','major','critical'].map((x) => <option key={x}>{x}</option>)}</select></label><label className="text-xs text-slate-400">Category<select value={incidentCategory} onChange={(e) => setIncidentCategory(e.target.value)} className="mt-1 h-11 w-full rounded-lg border border-white/[0.09] bg-[#111827] px-2 text-sm text-slate-200">{['access','submission','content','scoring','other'].map((x) => <option key={x}>{x}</option>)}</select></label></div><label className="block text-xs text-slate-400">Summary<textarea required minLength={5} maxLength={1000} value={incidentSummary} onChange={(e) => setIncidentSummary(e.target.value)} rows={4} placeholder="Describe the impact and what needs follow-up. Avoid learner names or answer text." className="mt-1 w-full rounded-lg border border-white/[0.09] bg-[#111827] p-3 text-sm text-slate-200 placeholder:text-slate-400" /></label><button disabled={incidentSaving || !incidentExamId} className="h-11 rounded-lg bg-[#FF7A36] px-4 text-xs font-bold text-white hover:bg-[#e66c2d] shadow-md shadow-[#FF7A36]/20 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">{incidentSaving ? 'Saving…' : 'Record incident'}</button></form>

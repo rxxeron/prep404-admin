@@ -861,22 +861,27 @@ export class AdminApiClient {
   }
 
   private static mapCatalogUniversity(inst: any) {
+    const activeUnits = Array.isArray(inst.units) ? inst.units.filter((u: any) => u.isActive !== false) : [];
+    const activePrograms = Array.isArray(inst.programs) ? inst.programs.filter((p: any) => p.isActive !== false) : [];
+    const cycles = Array.isArray(inst.cycles) ? inst.cycles : [];
     return {
       id: inst.code,
       code: inst.code,
       fullName: inst.name,
-      shortName: inst.code,
+      shortName: inst.short_name || inst.code,
       academicSystem: inst.kind,
       campusLocation: inst.campus || null,
       websiteUrl: inst.website || null,
       admissionPortalUrl: inst.admission_url || null,
-      examFormatType: inst.kind,
-      examPatternSummary: null,
+      examFormatType: inst.exam_format_type || inst.kind,
+      examPatternSummary: inst.exam_pattern_summary || null,
       logoUrl: inst.logo_url || null,
       isActive: inst.is_active !== false,
-      unitCount: Array.isArray(inst.units) ? inst.units.filter((u: any) => u.isActive !== false).length : 0,
-      programCount: Array.isArray(inst.programs) ? inst.programs.filter((p: any) => p.isActive !== false).length : 0,
-      cycleCount: Array.isArray(inst.cycles) ? inst.cycles.length : 0,
+      unitCount: activeUnits.length,
+      programCount: activePrograms.length,
+      cycleCount: cycles.length,
+      examCount: cycles.length,
+      patternCount: Number(inst.pattern_count || 0),
     };
   }
 
@@ -896,31 +901,57 @@ export class AdminApiClient {
       const bpRes = await fetch(`${BASE_URL}/api/v2/management/blueprints`, { headers: this.getHeaders() });
       if (bpRes.ok) {
         const bpData = await bpRes.json();
-        blueprints = (bpData.items || []).filter(
-          (b: any) => !b.institution_code || b.institution_code.toUpperCase() === inst.code.toUpperCase(),
+        const allBlueprints = Array.isArray(bpData.items)
+          ? bpData.items
+          : Array.isArray(bpData.blueprints)
+            ? bpData.blueprints
+            : [];
+        blueprints = allBlueprints.filter(
+          (b: any) => b.institution_code && b.institution_code.toUpperCase() === inst.code.toUpperCase(),
         );
       }
     } catch {
       // Non-fatal
     }
 
-    const units = (inst.units || []).map((u: any) => ({
-      id: `${inst.code}|${u.code}`,
-      code: u.code,
-      shortCode: u.code,
-      name: u.name,
-      unitType: 'faculty',
-      examDate: u.examDate || null,
-      examDateSource: u.examDateSource || null,
-      isActive: u.isActive !== false,
-    }));
+    const rawPrograms = Array.isArray(inst.programs) ? inst.programs : [];
+    const rawUnits = Array.isArray(inst.units) ? inst.units : [];
+    const unitByCode = new Map<string, any>();
+    for (const u of rawUnits) {
+      if (u.code) unitByCode.set(String(u.code).toUpperCase(), u);
+    }
 
-    const programs = (inst.programs || []).map((p: any) => ({
+    const units = rawUnits.map((u: any) => {
+      const unitPrograms = rawPrograms.filter(
+        (p: any) => p.isActive !== false && p.academicUnitId && p.academicUnitId === u.id,
+      );
+      return {
+        id: `${inst.code}|${u.code}`,
+        rawId: u.id,
+        code: u.code,
+        shortCode: u.code,
+        name: u.name,
+        unitType: inst.kind === 'public_university' || inst.kind === 'engineering' || inst.kind === 'medical' ? 'unit' : 'faculty',
+        examFormat: u.examFormat || {},
+        examDate: u.examDate || null,
+        examDateSource: u.examDateSource || null,
+        programCount: unitPrograms.length,
+        isActive: u.isActive !== false,
+      };
+    });
+
+    const unitCompositeByUuid = new Map<string, string>();
+    for (const u of units) {
+      if (u.rawId) unitCompositeByUuid.set(u.rawId, u.id);
+    }
+
+    const programs = rawPrograms.map((p: any) => ({
       id: `${inst.code}|${p.slug}`,
       slug: p.slug,
       name: p.name,
       degreeType: p.degree,
       trackCategory: p.track,
+      academicUnitId: p.academicUnitId ? (unitCompositeByUuid.get(p.academicUnitId) || p.academicUnitId) : null,
       durationYears: p.durationYears ?? null,
       totalCredits: p.totalCredits ?? null,
       isActive: p.isActive !== false,
@@ -945,25 +976,38 @@ export class AdminApiClient {
       };
     });
 
+    const isPrivate = inst.kind === 'private_university';
     const patterns = blueprints.map((b: any) => {
       const sections = Array.isArray(b.sections) ? b.sections : [];
       const total = sections.reduce((sum: number, s: any) => sum + Number(s.count || 0), 0);
+      const unit = b.unit_code ? unitByCode.get(String(b.unit_code).toUpperCase()) : null;
+      const fmt = (unit && typeof unit.examFormat === 'object' && unit.examFormat) || {};
+      const negVal = typeof fmt.negative_marking === 'number'
+        ? Math.abs(fmt.negative_marking)
+        : isPrivate
+          ? 0
+          : 0.25;
+      const durationMinutes = typeof fmt.duration_minutes === 'number'
+        ? fmt.duration_minutes
+        : isPrivate
+          ? 90
+          : 60;
       return {
         id: b.code,
         patternName: b.name,
         testArchetype: b.unit_code || 'standard',
-        totalMarks: total || 100,
-        durationMinutes: 60,
-        hasNegativeMarking: true,
-        negativeMarkingPenalty: 0.25,
-        hasViva: false,
+        totalMarks: Number(fmt.total_marks || total || 100),
+        durationMinutes,
+        hasNegativeMarking: negVal > 0,
+        negativeMarkingPenalty: negVal,
+        hasViva: Boolean(fmt.has_viva),
         sections,
         isActive: b.is_active !== false,
       };
     });
 
     return {
-      university: this.mapCatalogUniversity(inst),
+      university: { ...this.mapCatalogUniversity(inst), patternCount: patterns.length || Number(inst.pattern_count || 0) },
       units,
       academicUnits: units,
       programs,
@@ -972,6 +1016,22 @@ export class AdminApiClient {
       patterns,
       examPatterns: patterns,
     };
+  }
+
+  static async fetchPrometheusMetrics(): Promise<string> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/ai/prometheus`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load Prometheus metrics'));
+    return res.text();
+  }
+
+  static async fetchAiFleetStatus(): Promise<any> {
+    const res = await fetch(`${BASE_URL}/api/v2/ai/fleet/status`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load AI fleet status'));
+    return res.json();
   }
 
   static async createUniversity(payload: any): Promise<any> {
