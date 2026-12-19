@@ -1310,20 +1310,20 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
               {activeTab === 'audit' && opsData && <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#1F2937]">{opsData.entries?.length ? opsData.entries.map((e: any) => <div key={e.id} className="flex flex-wrap justify-between gap-3 border-b border-white/[0.05] px-5 py-4 text-sm"><span className="text-slate-200">{e.action} · {e.entityType} {e.entityId}</span><span className="text-xs text-slate-400">{e.actorEmail} · {formatDate(e.createdAt)}</span>{e.metadata?.reason && <span className="text-xs text-amber-100">Reason: {String(e.metadata.reason).replaceAll('_' , ' ')}</span>}</div>) : <EmptyState title="No audit entries" detail="Staff changes will be recorded here after the migration is applied." />}</div>}
             {activeTab === 'staff' && isSuperAdmin && <StaffDirectory currentEmail={staffUser.email} />}
               {activeTab === 'health' && (
-                <article className="rounded-xl border border-emerald-300/[0.14] bg-[#1F2937] p-4">
+                <article className="space-y-4 rounded-2xl border border-emerald-300/[0.14] bg-[#1F2937] p-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h3 className="text-sm font-semibold text-white">Prometheus &amp; Grafana Observability</h3>
-                      <p className="mt-1 text-xs text-slate-400">Live gateway health and AI harness metrics (error rate, failure rate, handover rate, p50/p95 latency) scraped via Prometheus.</p>
+                      <h3 className="text-sm font-semibold text-white">Prometheus &amp; Grafana Live Observability</h3>
+                      <p className="mt-1 text-xs text-slate-400">Live gateway health and AI harness metrics (error rate, failure rate, handover rate, p50/p95 latency) embedded directly in Admin Studio.</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <a
-                        href={process.env.NEXT_PUBLIC_GRAFANA_URL || 'https://grafana.prep404.app/d/prep404-ai-gateway-overview'}
+                        href={process.env.NEXT_PUBLIC_GRAFANA_URL || `${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/$/, '')}/grafana/d/prep404-ai-gateway-overview?orgId=1&theme=dark&refresh=15s`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center rounded-lg bg-[#FF7A36] px-4 py-2 text-xs font-bold text-white hover:bg-[#e66c2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                        className="inline-flex min-h-11 items-center rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                       >
-                        Open Grafana Dashboard ↗
+                        Full Screen ↗
                       </a>
                       <a
                         href={`${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/$/, '')}/api/v2/management/ai/prometheus`}
@@ -1334,6 +1334,14 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                         Prometheus Metrics ↗
                       </a>
                     </div>
+                  </div>
+                  <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#111827]">
+                    <iframe
+                      title="Prep404 Grafana Observability Dashboard"
+                      src={process.env.NEXT_PUBLIC_GRAFANA_URL || `${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/$/, '')}/grafana/d/prep404-ai-gateway-overview?orgId=1&kiosk&theme=dark&refresh=15s`}
+                      className="h-[540px] w-full border-0"
+                      loading="lazy"
+                    />
                   </div>
                 </article>
               )}

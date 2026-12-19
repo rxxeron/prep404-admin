@@ -27,7 +27,7 @@ jobs:
       - name: Build static export
         env:
           NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'https://api.prep404.app' }}
-          NEXT_PUBLIC_GRAFANA_URL: ${{ vars.NEXT_PUBLIC_GRAFANA_URL || 'https://grafana.prep404.app/d/prep404-ai-gateway-overview' }}
+          NEXT_PUBLIC_GRAFANA_URL: ${{ vars.NEXT_PUBLIC_GRAFANA_URL || 'https://api.prep404.app/grafana/d/prep404-ai-gateway-overview?orgId=1&kiosk&theme=dark&refresh=15s' }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
         run: ./node_modules/.bin/next build --webpack
