@@ -1043,6 +1043,42 @@ export class AdminApiClient {
     return res.json();
   }
 
+  static async fetchSmsDevices(): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/sms-devices`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load SMS receiver devices'));
+    const data = await res.json();
+    return Array.isArray(data.devices) ? data.devices : [];
+  }
+
+  static async registerSmsDevice(payload: { label: string; wallet: 'bkash' | 'nagad'; walletNumber: string }): Promise<{ id: string; token: string; note?: string }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/sms-devices`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to register receiver device'));
+    return res.json();
+  }
+
+  static async disableSmsDevice(id: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/sms-devices/${encodeURIComponent(id)}/disable`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to disable receiver device'));
+  }
+
+  static async fetchSmsInbox(unmatchedOnly = true): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/sms-inbox?unmatched=${unmatchedOnly}`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load SMS inbox'));
+    const data = await res.json();
+    return Array.isArray(data.items) ? data.items : [];
+  }
+
   static async createUniversity(payload: any): Promise<any> {
     const code = String(payload.code || payload.shortName || slugify(payload.fullName || 'UNI', 8))
       .replace(/[^A-Za-z0-9]/g, '')
