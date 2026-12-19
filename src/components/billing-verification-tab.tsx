@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 import type { BillingSettings, BillingSummary, BillingTransactionItem, SmsCandidate, StaffRole } from '../types/admin';
 import { CohortsPlansPanel } from './cohorts-plans-panel';
+import { SmsReceiverPanel } from './sms-receiver-panel';
 
 const STATUS_BADGE: Record<string, string> = {
   pending: 'border-amber-400/30 bg-amber-400/10 text-amber-200',
@@ -24,7 +25,7 @@ const SMS_MATCH: Record<string, { label: string; cls: string }> = {
 
 export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ staffRole }) => {
   const isSuperAdmin = staffRole === 'super_admin';
-  const [subView, setSubView] = useState<'payments' | 'cohorts'>('payments');
+  const [subView, setSubView] = useState<'payments' | 'receivers' | 'cohorts'>('payments');
 
   const [transactions, setTransactions] = useState<BillingTransactionItem[]>([]);
   const [summary, setSummary] = useState<BillingSummary>({
@@ -219,6 +220,15 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
           </button>
           <button
             type="button"
+            onClick={() => setSubView('receivers')}
+            className={`min-h-11 rounded-xl px-4 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
+              subView === 'receivers' ? 'bg-emerald-600 text-white' : 'border border-white/[0.12] bg-[#1F2937] text-slate-200'
+            }`}
+          >
+            Receiver Phones &amp; SMS
+          </button>
+          <button
+            type="button"
             onClick={() => setSubView('cohorts')}
             className={`min-h-11 rounded-xl px-4 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
               subView === 'cohorts' ? 'bg-[#FF7A36] text-white' : 'border border-white/[0.12] bg-[#1F2937] text-slate-200'
@@ -250,6 +260,8 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
 
       {subView === 'cohorts' ? (
         <CohortsPlansPanel />
+      ) : subView === 'receivers' ? (
+        <SmsReceiverPanel />
       ) : (
         <>
 
