@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 import type { BillingReviewItem, BillingSettings, BillingSummary, BillingTransactionItem, SmsCandidate, StaffRole } from '../types/admin';
 import { CohortsPlansPanel } from './cohorts-plans-panel';
+import { CouponsPanel } from './coupons-panel';
 import { SmsReceiverPanel } from './sms-receiver-panel';
 
 const STATUS_BADGE: Record<string, string> = {
@@ -25,7 +26,7 @@ const SMS_MATCH: Record<string, { label: string; cls: string }> = {
 
 export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUserId?: string }> = ({ staffRole, currentUserId }) => {
   const isSuperAdmin = staffRole === 'super_admin';
-  const [subView, setSubView] = useState<'payments' | 'second_approver' | 'receivers' | 'cohorts'>('payments');
+  const [subView, setSubView] = useState<'payments' | 'second_approver' | 'receivers' | 'coupons' | 'cohorts'>('payments');
   const [reviewQueue, setReviewQueue] = useState<BillingReviewItem[]>([]);
   const [reviewLoading, setReviewLoading] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
@@ -302,6 +303,15 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
           </button>
           <button
             type="button"
+            onClick={() => setSubView('coupons')}
+            className={`min-h-11 rounded-xl px-4 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
+              subView === 'coupons' ? 'bg-[#FF7A36] text-white' : 'border border-white/[0.12] bg-[#1F2937] text-slate-200'
+            }`}
+          >
+            Coupons
+          </button>
+          <button
+            type="button"
             onClick={() => setSubView('cohorts')}
             className={`min-h-11 rounded-xl px-4 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
               subView === 'cohorts' ? 'bg-[#FF7A36] text-white' : 'border border-white/[0.12] bg-[#1F2937] text-slate-200'
@@ -333,6 +343,8 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
 
       {subView === 'cohorts' ? (
         <CohortsPlansPanel />
+      ) : subView === 'coupons' ? (
+        <CouponsPanel />
       ) : subView === 'receivers' ? (
         <SmsReceiverPanel />
       ) : subView === 'second_approver' ? (
