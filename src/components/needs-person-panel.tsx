@@ -53,7 +53,15 @@ export const NeedsPersonPanel: React.FC<NeedsPersonPanelProps> = ({
       if (canViewReports) {
         tasks.push(
           AdminApiClient.fetchOpsTab('reports', { reportStatus: 'open' })
-            .then((res: any) => setOpenReportsCount(typeof res?.count === 'number' ? res.count : null))
+            .then((res: any) =>
+              setOpenReportsCount(
+                Array.isArray(res?.reports)
+                  ? res.reports.length
+                  : typeof res?.count === 'number'
+                    ? res.count
+                    : null,
+              ),
+            )
             .catch(() => setOpenReportsCount(null)),
         );
       }
@@ -140,7 +148,7 @@ export const NeedsPersonPanel: React.FC<NeedsPersonPanelProps> = ({
             href="https://staff.prep404.app"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#FF7A36] px-4 text-xs font-bold text-white transition-colors hover:bg-[#e66c2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#2E1426] px-4 text-xs font-bold text-white transition-colors hover:bg-[#3E1D34] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
           >
             Open Staff Console ↗
           </a>
