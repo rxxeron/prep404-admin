@@ -1034,6 +1034,15 @@ export class AdminApiClient {
     return res.json();
   }
 
+  static async fetchLearnerBehavior(userId: string, limit = 80): Promise<any> {
+    const res = await fetch(
+      `${BASE_URL}/api/v2/management/learners/${encodeURIComponent(userId)}/behavior?limit=${limit}`,
+      { headers: this.getHeaders() },
+    );
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load learner behavior'));
+    return res.json();
+  }
+
   static async createUniversity(payload: any): Promise<any> {
     const code = String(payload.code || payload.shortName || slugify(payload.fullName || 'UNI', 8))
       .replace(/[^A-Za-z0-9]/g, '')
