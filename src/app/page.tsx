@@ -26,6 +26,7 @@ import { QuestionSetsTab } from '../components/question-sets-tab';
 import { AiStudioPanel } from '../components/ai-studio-panel';
 import { AdminSidebar } from '../components/admin-sidebar';
 import { ObservabilityPanel } from '../components/observability-panel';
+import { ConsoleMobileNav, type MobileNavGroup, type MobileNavItem } from '../components/console-ui';
 import { InspectorSheet } from '../components/inspector-sheet';
 import { adminPathForTab, canAccessAdminTab, defaultWorkspaceTab, EXAM_SCHEDULER_ROLES, QUESTION_AUTHOR_ROLES, REVIEW_ROLES, type AdminTab } from '../lib/role-access';
 
@@ -770,6 +771,14 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                 </div>
               </div>
               <div className="flex items-center gap-2 sm:gap-3">
+                <a
+                  href="https://staff.prep404.app"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hidden sm:inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/70 px-3 text-xs font-semibold text-[#3B3632] transition-colors hover:border-[#FF7A36]/50 hover:text-[#1A1715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-slate-200 dark:hover:text-white"
+                >
+                  Open Staff ↗
+                </a>
                 {/* Theme Toggle Button */}
                 <button
                   type="button"
@@ -807,12 +816,68 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                 </button>
               </div>
             </div>
-            <nav className="flex gap-1 overflow-x-auto border-t border-slate-200/80 px-3 py-2 dark:border-white/[0.05] lg:hidden" aria-label="Admin navigation">
-              {visibleNavItems.map((item) => <Link key={item.id} href={adminPathForTab(item.id)} prefetch={false} aria-current={activeTab === item.id ? 'page' : undefined} className={`flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${activeTab === item.id ? 'bg-[#FF7A36]/10 text-[#FF7A36]' : 'text-slate-400 hover:text-white'}`}><Icon name={item.icon} className="h-4 w-4" />{item.label}</Link>)}
-            </nav>
           </header>
 
-          <main id="admin-main" tabIndex={-1} className="studio-main mx-auto max-w-[1360px] space-y-7 px-4 py-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] sm:px-7 sm:py-8 xl:px-10">
+          <ConsoleMobileNav
+            activeId={activeTab}
+            primaryItems={(() => {
+              const preferred: AdminTab[] = ['overview', 'billing', 'learners', 'reports', 'support', 'health'];
+              const picked: MobileNavItem[] = [];
+              for (const id of preferred) {
+                const found = visibleNavItems.find((n) => n.id === id);
+                if (found && picked.length < 4) {
+                  picked.push({
+                    id: found.id,
+                    label: found.id === 'overview' ? 'Home' : found.label.split(' ')[0],
+                    href: adminPathForTab(found.id),
+                    icon: <Icon name={found.icon} className="h-4 w-4" />,
+                  });
+                }
+              }
+              for (const item of visibleNavItems) {
+                if (picked.length >= 4) break;
+                if (!picked.some((p) => p.id === item.id)) {
+                  picked.push({
+                    id: item.id,
+                    label: item.label.split(' ')[0],
+                    href: adminPathForTab(item.id),
+                    icon: <Icon name={item.icon} className="h-4 w-4" />,
+                  });
+                }
+              }
+              return picked;
+            })()}
+            groups={(() => {
+              const groups: MobileNavGroup[] = [];
+              const pinned = visibleNavItems.filter((i) => i.id === 'overview' || i.id === 'health');
+              if (pinned.length) {
+                groups.push({
+                  id: 'pinned',
+                  label: 'Pinned',
+                  items: pinned.map((i) => ({
+                    id: i.id,
+                    label: i.label,
+                    href: adminPathForTab(i.id),
+                    icon: <Icon name={i.icon} className="h-4 w-4" />,
+                  })),
+                });
+              }
+              for (const g of NAV_GROUPS) {
+                const items = visibleNavItems
+                  .filter((i) => g.items.includes(i.id))
+                  .map((i) => ({
+                    id: i.id,
+                    label: i.label,
+                    href: adminPathForTab(i.id),
+                    icon: <Icon name={i.icon} className="h-4 w-4" />,
+                  }));
+                if (items.length) groups.push({ id: g.id, label: g.label, items });
+              }
+              return groups;
+            })()}
+          />
+
+          <main id="admin-main" tabIndex={-1} className="studio-main mx-auto max-w-[1360px] space-y-7 px-4 py-6 pb-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] sm:px-7 sm:py-8 lg:pb-8 xl:px-10">
             {authActionError && <div role="alert" className="flex items-start justify-between gap-4 rounded-xl border border-rose-300/20 bg-rose-300/[0.05] px-4 py-3 text-sm text-rose-100"><span>{authActionError}</span><button type="button" onClick={() => setAuthActionError(null)} className="min-h-11 rounded px-2 text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]" aria-label="Dismiss sign-out error">×</button></div>}
             {saveNotice && <div role="status" className="rounded-xl border border-emerald-300/20 bg-emerald-300/[0.06] px-4 py-3 text-sm text-emerald-100">{saveNotice}</div>}
             {loadError && <div role="alert" className="flex flex-col gap-3 rounded-xl border border-amber-400/20 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between"><span>{loadError}</span><button onClick={() => void loadData()} className="min-h-11 shrink-0 font-semibold text-amber-200 underline decoration-amber-300/40 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Retry</button></div>}
