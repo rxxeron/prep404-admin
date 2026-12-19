@@ -318,7 +318,7 @@ export function NotificationStudio() {
                 <label className="block text-xs font-semibold text-gray-700">External Web URL</label>
                 <input
                   type="url"
-                  placeholder="https://prep404.com/live-admission-guide"
+                  placeholder="https://prep404.app/live-admission-guide"
                   value={externalUrl}
                   onChange={(e) => setExternalUrl(e.target.value)}
                   className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-xs text-gray-900 focus:border-orange-500 focus:outline-none"

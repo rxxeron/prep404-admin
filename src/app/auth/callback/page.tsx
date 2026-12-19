@@ -25,7 +25,7 @@ function completeGoogleStaffSignIn(): Promise<void> {
     try {
       AdminApiClient.setSessionFromSupabase(data.session);
     } catch (loginError) {
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: 'local' });
       throw loginError;
     }
 

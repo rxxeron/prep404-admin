@@ -1,7 +1,62 @@
-import type { StaffRole } from '../types/admin';
+import type { StaffModulePermission, StaffRole } from '../types/admin';
 import { can, designRoleFor, grantFor, type Permission } from './rbac.ts';
 
 export const STAFF_ROLES = ['setter', 'moderator', 'scheduler', 'support', 'super_admin'] as const satisfies readonly StaffRole[];
+
+export const STAFF_MODULE_PERMISSIONS: Array<{
+  id: StaffModulePermission;
+  label: string;
+  description: string;
+}> = [
+  { id: 'questions', label: 'Questions Studio', description: 'Author, edit & review MCQ bank items' },
+  { id: 'blueprints', label: 'University Exams & Blueprints', description: 'Upcoming university semesters, dates, requirements & question types' },
+  { id: 'exams', label: 'Exam Scheduler & Topics', description: 'Curate topics, schedule & publish mock/live exams' },
+  { id: 'stats', label: 'Platform Stats & Coverage', description: 'Learner counts, bank readiness & telemetry stats' },
+  { id: 'classrooms', label: 'Teacher Classes', description: 'Manage classes & student assignments on staff.prep404.app' },
+  { id: 'learners', label: 'Learners & Targets', description: 'Learner directory & admission target summaries' },
+  { id: 'support', label: 'Support Desk', description: 'Open and resolve learner support cases & reports' },
+  { id: 'billing', label: 'Billing & Payments', description: 'Verify manual payments, bKash/Nagad & refunds' },
+  { id: 'audit', label: 'Audit & Incidents', description: 'Audit history, exam incidents & system health' },
+  { id: 'staff_admin', label: 'Staff Directory', description: 'Inspect staff accounts & roles' },
+];
+
+export const DEFAULT_ROLE_MODULES: Record<StaffRole, readonly StaffModulePermission[]> = {
+  setter: ['questions', 'blueprints', 'exams', 'stats'],
+  moderator: ['questions', 'blueprints', 'exams', 'stats', 'learners', 'support'],
+  scheduler: ['stats', 'blueprints', 'exams', 'learners', 'audit'],
+  support: ['support', 'learners', 'billing'],
+  super_admin: STAFF_MODULE_PERMISSIONS.map((m) => m.id),
+};
+
+export function defaultModulesForRole(role: StaffRole): StaffModulePermission[] {
+  return [...(DEFAULT_ROLE_MODULES[role] ?? [])];
+}
+
+const TAB_MODULE_REQUIREMENT: Partial<Record<AdminTab, StaffModulePermission>> = {
+  overview: 'stats',
+  analytics: 'stats',
+  coverage: 'stats',
+  authoring: 'questions',
+  pool: 'questions',
+  review: 'questions',
+  ingestion: 'questions',
+  universities: 'blueprints',
+  exams: 'exams',
+  telemetry: 'exams',
+  notifications: 'exams',
+  learners: 'learners',
+  mentoring: 'support',
+  support: 'support',
+  reports: 'support',
+  aiReports: 'support',
+  battleReports: 'support',
+  billing: 'billing',
+  audit: 'audit',
+  health: 'audit',
+  incidents: 'audit',
+  staff: 'staff_admin',
+  roles: 'staff_admin',
+};
 
 export const ADMIN_TAB_IDS = [
   'overview', 'authoring', 'pool', 'exams', 'telemetry', 'review', 'analytics', 'audit',
@@ -107,8 +162,17 @@ const PERMISSION_TABS: Partial<Record<AdminTab, Permission>> = {
   roles: 'users.manage',
 };
 
-export function canAccessAdminTab(role: string, tab: string): boolean {
+export function canAccessAdminTab(
+  role: string,
+  tab: string,
+  customPermissions?: readonly StaffModulePermission[] | null,
+): boolean {
   if (!isStaffRole(role) || !(ADMIN_TAB_IDS as readonly string[]).includes(tab)) return false;
+  if (role === 'super_admin') return true;
+  if (Array.isArray(customPermissions)) {
+    const req = TAB_MODULE_REQUIREMENT[tab as AdminTab];
+    return req ? customPermissions.includes(req) : false;
+  }
   const permission = PERMISSION_TABS[tab as AdminTab];
   if (tab === 'roles') {
     // Viewing the whole role matrix needs unscoped user management, not "own records" support access.
@@ -119,6 +183,13 @@ export function canAccessAdminTab(role: string, tab: string): boolean {
   return ROLE_TABS[role].has(tab as AdminTab);
 }
 
-export function defaultWorkspaceTab(role: string): AdminTab {
+export function defaultWorkspaceTab(
+  role: string,
+  customPermissions?: readonly StaffModulePermission[] | null,
+): AdminTab {
+  if (Array.isArray(customPermissions)) {
+    const first = ADMIN_TAB_IDS.find((tab) => canAccessAdminTab(role, tab, customPermissions));
+    if (first) return first;
+  }
   return role === 'support' ? 'support' : 'overview';
 }

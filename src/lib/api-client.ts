@@ -18,6 +18,7 @@ import {
   MentorRequestItem,
   MentorMessage,
   MentorStats,
+  StaffModulePermission,
   StaffRole,
   QuestionSetSummary,
   QuestionSetInput,
@@ -193,7 +194,7 @@ export class AdminApiClient {
       try {
         return this.setSessionFromSupabase(data.session);
       } catch {
-        await supabase.auth.signOut().catch(() => {});
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
         this.clearAuth();
         return null;
       }
@@ -253,9 +254,19 @@ export class AdminApiClient {
       throw new Error(error?.message || 'Invalid staff credentials');
     }
     try {
-      return this.setSessionFromSupabase(data.session);
+      const user = this.setSessionFromSupabase(data.session);
+      const access = await this.fetchMyStaffAccess().catch(() => null);
+      if (access) {
+        return {
+          ...user,
+          role: mapV2StaffRole(access.role) || user.role,
+          permissions: access.customPermissions ?? null,
+          effectivePermissions: access.permissions,
+        };
+      }
+      return user;
     } catch (roleError) {
-      await supabase.auth.signOut().catch(() => {});
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
       throw roleError;
     }
   }
@@ -853,22 +864,27 @@ export class AdminApiClient {
   }
 
   private static mapCatalogUniversity(inst: any) {
+    const activeUnits = Array.isArray(inst.units) ? inst.units.filter((u: any) => u.isActive !== false) : [];
+    const activePrograms = Array.isArray(inst.programs) ? inst.programs.filter((p: any) => p.isActive !== false) : [];
+    const cycles = Array.isArray(inst.cycles) ? inst.cycles : [];
     return {
       id: inst.code,
       code: inst.code,
       fullName: inst.name,
-      shortName: inst.code,
+      shortName: inst.short_name || inst.code,
       academicSystem: inst.kind,
       campusLocation: inst.campus || null,
       websiteUrl: inst.website || null,
       admissionPortalUrl: inst.admission_url || null,
-      examFormatType: inst.kind,
-      examPatternSummary: null,
+      examFormatType: inst.exam_format_type || inst.kind,
+      examPatternSummary: inst.exam_pattern_summary || null,
       logoUrl: inst.logo_url || null,
       isActive: inst.is_active !== false,
-      unitCount: Array.isArray(inst.units) ? inst.units.filter((u: any) => u.isActive !== false).length : 0,
-      programCount: Array.isArray(inst.programs) ? inst.programs.filter((p: any) => p.isActive !== false).length : 0,
-      cycleCount: Array.isArray(inst.cycles) ? inst.cycles.length : 0,
+      unitCount: activeUnits.length,
+      programCount: activePrograms.length,
+      cycleCount: cycles.length,
+      examCount: cycles.length,
+      patternCount: Number(inst.pattern_count || 0),
     };
   }
 
@@ -888,31 +904,57 @@ export class AdminApiClient {
       const bpRes = await fetch(`${BASE_URL}/api/v2/management/blueprints`, { headers: this.getHeaders() });
       if (bpRes.ok) {
         const bpData = await bpRes.json();
-        blueprints = (bpData.items || []).filter(
-          (b: any) => !b.institution_code || b.institution_code.toUpperCase() === inst.code.toUpperCase(),
+        const allBlueprints = Array.isArray(bpData.items)
+          ? bpData.items
+          : Array.isArray(bpData.blueprints)
+            ? bpData.blueprints
+            : [];
+        blueprints = allBlueprints.filter(
+          (b: any) => b.institution_code && b.institution_code.toUpperCase() === inst.code.toUpperCase(),
         );
       }
     } catch {
       // Non-fatal
     }
 
-    const units = (inst.units || []).map((u: any) => ({
-      id: `${inst.code}|${u.code}`,
-      code: u.code,
-      shortCode: u.code,
-      name: u.name,
-      unitType: 'faculty',
-      examDate: u.examDate || null,
-      examDateSource: u.examDateSource || null,
-      isActive: u.isActive !== false,
-    }));
+    const rawPrograms = Array.isArray(inst.programs) ? inst.programs : [];
+    const rawUnits = Array.isArray(inst.units) ? inst.units : [];
+    const unitByCode = new Map<string, any>();
+    for (const u of rawUnits) {
+      if (u.code) unitByCode.set(String(u.code).toUpperCase(), u);
+    }
 
-    const programs = (inst.programs || []).map((p: any) => ({
+    const units = rawUnits.map((u: any) => {
+      const unitPrograms = rawPrograms.filter(
+        (p: any) => p.isActive !== false && p.academicUnitId && p.academicUnitId === u.id,
+      );
+      return {
+        id: `${inst.code}|${u.code}`,
+        rawId: u.id,
+        code: u.code,
+        shortCode: u.code,
+        name: u.name,
+        unitType: inst.kind === 'public_university' || inst.kind === 'engineering' || inst.kind === 'medical' ? 'unit' : 'faculty',
+        examFormat: u.examFormat || {},
+        examDate: u.examDate || null,
+        examDateSource: u.examDateSource || null,
+        programCount: unitPrograms.length,
+        isActive: u.isActive !== false,
+      };
+    });
+
+    const unitCompositeByUuid = new Map<string, string>();
+    for (const u of units) {
+      if (u.rawId) unitCompositeByUuid.set(u.rawId, u.id);
+    }
+
+    const programs = rawPrograms.map((p: any) => ({
       id: `${inst.code}|${p.slug}`,
       slug: p.slug,
       name: p.name,
       degreeType: p.degree,
       trackCategory: p.track,
+      academicUnitId: p.academicUnitId ? (unitCompositeByUuid.get(p.academicUnitId) || p.academicUnitId) : null,
       durationYears: p.durationYears ?? null,
       totalCredits: p.totalCredits ?? null,
       isActive: p.isActive !== false,
@@ -937,25 +979,38 @@ export class AdminApiClient {
       };
     });
 
+    const isPrivate = inst.kind === 'private_university';
     const patterns = blueprints.map((b: any) => {
       const sections = Array.isArray(b.sections) ? b.sections : [];
       const total = sections.reduce((sum: number, s: any) => sum + Number(s.count || 0), 0);
+      const unit = b.unit_code ? unitByCode.get(String(b.unit_code).toUpperCase()) : null;
+      const fmt = (unit && typeof unit.examFormat === 'object' && unit.examFormat) || {};
+      const negVal = typeof fmt.negative_marking === 'number'
+        ? Math.abs(fmt.negative_marking)
+        : isPrivate
+          ? 0
+          : 0.25;
+      const durationMinutes = typeof fmt.duration_minutes === 'number'
+        ? fmt.duration_minutes
+        : isPrivate
+          ? 90
+          : 60;
       return {
         id: b.code,
         patternName: b.name,
         testArchetype: b.unit_code || 'standard',
-        totalMarks: total || 100,
-        durationMinutes: 60,
-        hasNegativeMarking: true,
-        negativeMarkingPenalty: 0.25,
-        hasViva: false,
+        totalMarks: Number(fmt.total_marks || total || 100),
+        durationMinutes,
+        hasNegativeMarking: negVal > 0,
+        negativeMarkingPenalty: negVal,
+        hasViva: Boolean(fmt.has_viva),
         sections,
         isActive: b.is_active !== false,
       };
     });
 
     return {
-      university: this.mapCatalogUniversity(inst),
+      university: { ...this.mapCatalogUniversity(inst), patternCount: patterns.length || Number(inst.pattern_count || 0) },
       units,
       academicUnits: units,
       programs,
@@ -964,6 +1019,67 @@ export class AdminApiClient {
       patterns,
       examPatterns: patterns,
     };
+  }
+
+  static async fetchPrometheusMetrics(): Promise<string> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/ai/prometheus`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load Prometheus metrics'));
+    return res.text();
+  }
+
+  static async fetchAiFleetStatus(): Promise<any> {
+    const res = await fetch(`${BASE_URL}/api/v2/ai/fleet/status`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load AI fleet status'));
+    return res.json();
+  }
+
+  static async fetchLearnerBehavior(userId: string, limit = 80): Promise<any> {
+    const res = await fetch(
+      `${BASE_URL}/api/v2/management/learners/${encodeURIComponent(userId)}/behavior?limit=${limit}`,
+      { headers: this.getHeaders() },
+    );
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load learner behavior'));
+    return res.json();
+  }
+
+  static async fetchSmsDevices(): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/sms-devices`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load SMS receiver devices'));
+    const data = await res.json();
+    return Array.isArray(data.devices) ? data.devices : [];
+  }
+
+  static async registerSmsDevice(payload: { label: string; wallet: 'bkash' | 'nagad'; walletNumber: string }): Promise<{ id: string; token: string; note?: string }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/sms-devices`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to register receiver device'));
+    return res.json();
+  }
+
+  static async disableSmsDevice(id: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/sms-devices/${encodeURIComponent(id)}/disable`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to disable receiver device'));
+  }
+
+  static async fetchSmsInbox(unmatchedOnly = true): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/sms-inbox?unmatched=${unmatchedOnly}`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load SMS inbox'));
+    const data = await res.json();
+    return Array.isArray(data.items) ? data.items : [];
   }
 
   static async createUniversity(payload: any): Promise<any> {
@@ -1317,6 +1433,31 @@ export class AdminApiClient {
 
   // ---------- Staff ----------
 
+  static async fetchMyStaffAccess(): Promise<{
+    userId: string;
+    role: string;
+    isActive: boolean;
+    permissions: StaffModulePermission[];
+    customPermissions: StaffModulePermission[] | null;
+    hasCustomPermissions: boolean;
+  } | null> {
+    if (!this.token) return null;
+    const res = await fetch(`${BASE_URL}/api/v2/staff/me`, { headers: this.getHeaders() });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.isStaff) return null;
+    return {
+      userId: String(data.userId || ''),
+      role: String(data.role || ''),
+      isActive: Boolean(data.isActive ?? true),
+      permissions: Array.isArray(data.permissions) ? (data.permissions as StaffModulePermission[]) : [],
+      customPermissions: Array.isArray(data.customPermissions)
+        ? (data.customPermissions as StaffModulePermission[])
+        : null,
+      hasCustomPermissions: Boolean(data.hasCustomPermissions),
+    };
+  }
+
   static async fetchStaffDirectory(): Promise<StaffDirectoryEntry[]> {
     const res = await fetch(`${BASE_URL}/api/v2/management/staff`, { headers: this.getHeaders() });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to load staff directory'));
@@ -1329,6 +1470,10 @@ export class AdminApiClient {
       fullName: s.display_name || s.email || 'Staff member',
       role: mapV2StaffRole(s.role) || 'support',
       isActive: Boolean(s.is_active ?? s.isActive ?? true),
+      permissions: Array.isArray(s.permissions) ? (s.permissions as StaffModulePermission[]) : null,
+      effectivePermissions: Array.isArray(s.effective_permissions)
+        ? (s.effective_permissions as StaffModulePermission[])
+        : undefined,
       createdAt: s.created_at || s.createdAt || new Date().toISOString(),
     }));
   }
@@ -1339,29 +1484,44 @@ export class AdminApiClient {
     fullName: string;
     role: StaffDirectoryEntry['role'];
     password: string;
+    permissions?: StaffModulePermission[] | null;
   }): Promise<void> {
+    const payload: Record<string, unknown> = {
+      email: input.email.trim().toLowerCase(),
+      role: mapUiRoleToV2(input.role),
+    };
+    if (input.permissions !== undefined) {
+      payload.permissions = input.permissions;
+    }
     const res = await fetch(`${BASE_URL}/api/v2/management/staff`, {
       method: 'POST',
       headers: this.getHeaders(true),
-      body: JSON.stringify({
-        email: input.email.trim().toLowerCase(),
-        role: mapUiRoleToV2(input.role),
-      }),
+      body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to add staff account (they must sign in to Prep404 once first)'));
   }
 
   static async updateStaffMember(
     id: string,
-    input: { username?: string; fullName?: string; role?: StaffDirectoryEntry['role']; isActive?: boolean },
+    input: {
+      username?: string;
+      fullName?: string;
+      role?: StaffDirectoryEntry['role'];
+      isActive?: boolean;
+      permissions?: StaffModulePermission[] | null;
+    },
   ): Promise<{ requiresReauthentication: boolean }> {
+    const payload: Record<string, unknown> = {
+      role: mapUiRoleToV2(input.role || 'support'),
+      active: input.isActive !== undefined ? input.isActive : true,
+    };
+    if (input.permissions !== undefined) {
+      payload.permissions = input.permissions;
+    }
     const res = await fetch(`${BASE_URL}/api/v2/management/staff/${encodeURIComponent(id)}`, {
       method: 'PUT',
       headers: this.getHeaders(true),
-      body: JSON.stringify({
-        role: mapUiRoleToV2(input.role || 'support'),
-        active: input.isActive !== undefined ? input.isActive : true,
-      }),
+      body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to update staff account'));
     return { requiresReauthentication: true };
@@ -1681,6 +1841,135 @@ export class AdminApiClient {
       checkoutMode: input.checkoutMode || 'manual_trxid',
       ...value,
     };
+  }
+
+  // ---------- Batches, Plans, Cohorts & Benefit Grants ----------
+
+  static async fetchBatches(): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/batches`, { headers: this.getHeaders() });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load batches'));
+    const data = await res.json();
+    return Array.isArray(data.batches) ? data.batches : [];
+  }
+
+  static async upsertBatch(
+    code: string,
+    payload: { name: string; targetYear?: number | null; kind: string; description?: string | null; isActive?: boolean },
+  ): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/batches/${encodeURIComponent(code)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save batch'));
+  }
+
+  static async fetchPlans(): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/plans`, { headers: this.getHeaders() });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load plans'));
+    const data = await res.json();
+    return Array.isArray(data.plans) ? data.plans : [];
+  }
+
+  static async upsertPlan(
+    code: string,
+    payload: {
+      name: string;
+      description?: string | null;
+      batchCode?: string | null;
+      pricePaisa: number;
+      periodDays: number;
+      features: string[];
+      registrationOpensAt?: string | null;
+      registrationClosesAt?: string | null;
+      benefitNotes?: string | null;
+      isActive?: boolean;
+    },
+  ): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/plans/${encodeURIComponent(code)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save plan'));
+  }
+
+  static async fetchCohorts(): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/cohorts`, { headers: this.getHeaders() });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load cohorts'));
+    const data = await res.json();
+    return Array.isArray(data.cohorts) ? data.cohorts : [];
+  }
+
+  static async upsertCohort(
+    code: string,
+    payload: {
+      name: string;
+      description?: string | null;
+      batchCode?: string | null;
+      planCode?: string | null;
+      features: string[];
+      registrationOpensAt: string;
+      registrationClosesAt: string;
+      startsAt: string;
+      endsAt: string;
+      maxSeats?: number | null;
+      allowFreeSelfEnroll?: boolean;
+      autoGrantOnPlan?: boolean;
+      isActive?: boolean;
+    },
+  ): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/cohorts/${encodeURIComponent(code)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save cohort'));
+  }
+
+  static async fetchCohortMembers(code: string): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/cohorts/${encodeURIComponent(code)}/members`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load cohort members'));
+    const data = await res.json();
+    return Array.isArray(data.members) ? data.members : [];
+  }
+
+  static async resolveLearners(payload: {
+    emails?: string[];
+    userIds?: string[];
+    hscBatch?: number;
+    institutionCode?: string;
+  }): Promise<{ userIds: string[]; unmatchedEmails: string[] }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/learners/resolve`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to resolve learners'));
+    return res.json();
+  }
+
+  static async assignCohortMembers(
+    cohortCode: string,
+    payload: { userIds: string[]; customFeatures?: string[] | null; notes?: string },
+  ): Promise<{ assigned: number }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/cohorts/${encodeURIComponent(cohortCode)}/members`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to assign users to cohort'));
+    return res.json();
+  }
+
+  static async revokeCohortMember(cohortCode: string, userId: string): Promise<void> {
+    const res = await fetch(
+      `${BASE_URL}/api/v2/management/billing/cohorts/${encodeURIComponent(cohortCode)}/members/${encodeURIComponent(userId)}/revoke`,
+      { method: 'POST', headers: this.getHeaders(true), body: '{}' },
+    );
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to revoke cohort membership'));
   }
 
   // ---------- Mentor Inbox ----------
@@ -2236,5 +2525,96 @@ export class AdminApiClient {
       body: JSON.stringify({ status, note: note.trim() }),
     });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to update incident'));
+  }
+
+  static async fetchAiBlueprints(): Promise<{
+    noRepeatWindowDays: number;
+    blueprints: Array<{
+      code: string;
+      name: string;
+      negativeMark: number;
+      subjects: Array<{ subject: string; weightPercent: number; marksPerQuestion: number }>;
+    }>;
+  }> {
+    const res = await fetch(`${BASE_URL}/api/v2/ai/blueprints`, { headers: this.getHeaders(false) });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to load AI blueprints'));
+    return res.json();
+  }
+
+  static async generateBlueprintQuestions(input: {
+    universityCode: string;
+    totalQuestions: number;
+    difficulty: 'easy' | 'medium' | 'hard';
+    language: 'bn' | 'en' | 'mixed';
+  }): Promise<{
+    universityCode: string;
+    universityName: string;
+    negativeMark: number;
+    noRepeatWindowDays: number;
+    skippedRepeats: number;
+    questions: Array<{
+      id: string;
+      subject: string;
+      topic?: string | null;
+      stem: string;
+      options: Array<{ body: string; isCorrect: boolean }>;
+      explanation: string;
+      marksPerQuestion: number;
+    }>;
+  }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/ai/generate-blueprint-questions`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(input),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to generate blueprint questions'));
+    return res.json();
+  }
+
+  static async crosscheckQuestion(input: {
+    stem: string;
+    options: string[];
+    claimedCorrectIndex: number;
+    subjectName?: string;
+  }): Promise<{
+    status: 'pass' | 'flag' | 'conflict';
+    agreement: boolean;
+    claimedCorrectIndex: number;
+    aiDerivedIndex: number | null;
+    confidence: number;
+    issues: string[];
+    suggestedFix: string;
+    model: string;
+  }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/ai/crosscheck-question`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(input),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to cross-check question'));
+    return res.json();
+  }
+
+  static async mentorAssist(input: {
+    mode: 'draft' | 'verify';
+    learnerQuestion: string;
+    questionContext?: string;
+    mentorDraftReply?: string;
+    subjectName?: string;
+  }): Promise<{
+    mode: 'draft' | 'verify';
+    suggestedReply?: string;
+    approved?: boolean;
+    issues?: string[];
+    improvedReply?: string;
+    model: string;
+  }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/ai/mentor-assist`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(input),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to run mentor AI assistant'));
+    return res.json();
   }
 }
