@@ -13,8 +13,9 @@ export const LearnersDirectoryTab: React.FC = () => {
   // Drilldown modal state
   const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
   const [learnerHistory, setLearnerHistory] = useState<any | null>(null);
+  const [learnerBehavior, setLearnerBehavior] = useState<any | null>(null);
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
-  const [historyTab, setHistoryTab] = useState<'exams' | 'practice' | 'profile'>('exams');
+  const [historyTab, setHistoryTab] = useState<'exams' | 'practice' | 'behavior' | 'profile'>('exams');
 
   const loadLearners = async () => {
     setIsLoading(true);
@@ -45,15 +46,38 @@ export const LearnersDirectoryTab: React.FC = () => {
   const openLearnerHistory = async (id: string) => {
     setSelectedLearnerId(id);
     setIsHistoryLoading(true);
+    setLearnerBehavior(null);
     setHistoryTab('exams');
     try {
-      const data = await AdminApiClient.fetchLearnerHistory(id);
-      setLearnerHistory(data);
+      const [historyRes, behaviorRes] = await Promise.allSettled([
+        AdminApiClient.fetchLearnerHistory(id),
+        AdminApiClient.fetchLearnerBehavior(id, 80),
+      ]);
+      if (historyRes.status === 'fulfilled') {
+        setLearnerHistory(historyRes.value);
+      } else {
+        throw historyRes.reason;
+      }
+      if (behaviorRes.status === 'fulfilled') {
+        setLearnerBehavior(behaviorRes.value);
+      }
     } catch (err: any) {
       setError(err.message || 'Failed to load learner history');
     } finally {
       setIsHistoryLoading(false);
     }
+  };
+
+  const formatDurationMs = (ms?: number | null) => {
+    if (ms == null || ms <= 0) return '0s';
+    if (ms < 1000) return `${ms}ms`;
+    const totalSec = Math.round(ms / 1000);
+    if (totalSec < 60) return `${(ms / 1000).toFixed(1)}s`;
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    if (mins < 60) return `${mins}m ${secs}s`;
+    const hrs = Math.floor(mins / 60);
+    return `${hrs}h ${mins % 60}m`;
   };
 
   const formatDate = (iso?: string | null) => {
@@ -245,6 +269,12 @@ export const LearnersDirectoryTab: React.FC = () => {
                 Practice Progress ({learnerHistory?.practiceProgress?.length || 0})
               </button>
               <button
+                onClick={() => setHistoryTab('behavior')}
+                className={`min-h-11 py-3 px-4 font-semibold border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${historyTab === 'behavior' ? 'border-emerald-400 text-emerald-300' : 'border-transparent text-slate-400 hover:text-white'}`}
+              >
+                Behavior &amp; Timing ({learnerBehavior?.summary?.totalEvents ?? 0})
+              </button>
+              <button
                 onClick={() => setHistoryTab('profile')}
                 className={`min-h-11 py-3 px-4 font-semibold border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${historyTab === 'profile' ? 'border-[#FF7A36] text-[#FF7A36]' : 'border-transparent text-slate-400 hover:text-white'}`}
               >
@@ -349,6 +379,116 @@ export const LearnersDirectoryTab: React.FC = () => {
                           <div>A-Level Board: <strong className="text-white">{learnerHistory.learner?.aLevelBoard || '—'}</strong></div>
                           <div>A-Level Grades: <strong className="text-white">{learnerHistory.learner?.aLevelGrades || '—'}</strong></div>
                         </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 4: BEHAVIOR, OPEN TIME & ANSWERING TIMELINE */}
+                  {historyTab === 'behavior' && (
+                    <div className="space-y-4 text-xs">
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <div className="rounded-xl border border-white/[0.08] bg-black/20 p-3">
+                          <div className="text-[10px] uppercase tracking-wider text-slate-400">App Open Time</div>
+                          <div className="mt-1 text-base font-bold text-emerald-300">
+                            {formatDurationMs(learnerBehavior?.summary?.totalOpenMs)}
+                          </div>
+                          <div className="mt-0.5 text-[10px] text-slate-400">
+                            {learnerBehavior?.summary?.totalSessions ?? 0} sessions
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-white/[0.08] bg-black/20 p-3">
+                          <div className="text-[10px] uppercase tracking-wider text-slate-400">Avg Answer Time</div>
+                          <div className="mt-1 text-base font-bold text-white">
+                            {learnerBehavior?.summary?.avgAnswerTimeMs != null
+                              ? formatDurationMs(learnerBehavior.summary.avgAnswerTimeMs)
+                              : '—'}
+                          </div>
+                          <div className="mt-0.5 text-[10px] text-slate-400">
+                            {learnerBehavior?.summary?.totalAnswered ?? 0} answered
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-white/[0.08] bg-black/20 p-3">
+                          <div className="text-[10px] uppercase tracking-wider text-slate-400">Option Taps</div>
+                          <div className="mt-1 text-base font-bold text-sky-300">
+                            {learnerBehavior?.summary?.totalOptionTaps ?? 0}
+                          </div>
+                          <div className="mt-0.5 text-[10px] text-slate-400">
+                            {learnerBehavior?.summary?.totalSkipped ?? 0} skipped
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-white/[0.08] bg-black/20 p-3">
+                          <div className="text-[10px] uppercase tracking-wider text-slate-400">Total Events</div>
+                          <div className="mt-1 text-base font-bold text-[#FF7A36]">
+                            {learnerBehavior?.summary?.totalEvents ?? 0}
+                          </div>
+                          <div className="mt-0.5 text-[10px] text-slate-400">
+                            Last: {formatDate(learnerBehavior?.summary?.lastSeenAt)}
+                          </div>
+                        </div>
+                      </div>
+
+                      {Array.isArray(learnerBehavior?.screens) && learnerBehavior.screens.length > 0 && (
+                        <div className="rounded-xl border border-white/[0.06] bg-black/20 p-4">
+                          <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                            Time Spent by Screen
+                          </h4>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {learnerBehavior.screens.map((s: any) => (
+                              <div
+                                key={s.screenName}
+                                className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#111827] px-3 py-2"
+                              >
+                                <span className="truncate font-mono text-[11px] text-slate-200">{s.screenName}</span>
+                                <span className="shrink-0 text-[11px] text-slate-400">
+                                  {s.views} views · <strong className="text-emerald-300">{formatDurationMs(s.totalDurationMs)}</strong>
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="rounded-xl border border-white/[0.06] bg-black/20 p-4">
+                        <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                          Chronological Interaction Timeline
+                        </h4>
+                        {Array.isArray(learnerBehavior?.events) && learnerBehavior.events.length > 0 ? (
+                          <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                            {learnerBehavior.events.map((ev: any) => (
+                              <div
+                                key={ev.id}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.05] bg-[#111827] px-3 py-2"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="rounded bg-[#FF7A36]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#FF7A36]">
+                                    {ev.event_name}
+                                  </span>
+                                  {ev.screen_name && (
+                                    <span className="truncate text-[11px] text-slate-300">{ev.screen_name}</span>
+                                  )}
+                                  {ev.subject_code && (
+                                    <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-slate-300">
+                                      {ev.subject_code}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-3 text-[10px] text-slate-400">
+                                  {ev.duration_ms != null && (
+                                    <span className="font-mono font-semibold text-emerald-300">
+                                      {formatDurationMs(ev.duration_ms)}
+                                    </span>
+                                  )}
+                                  <span className="uppercase">{ev.platform}</span>
+                                  <span>{ev.occurred_at ? new Date(ev.occurred_at).toLocaleString() : '—'}</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="py-4 text-center text-slate-400">
+                            No behavioral interaction events recorded yet for this learner. Events populate automatically as they open the app and answer questions.
+                          </p>
+                        )}
                       </div>
                     </div>
                   )}
