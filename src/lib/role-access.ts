@@ -72,12 +72,14 @@ const TAB_MODULE_REQUIREMENT: Partial<Record<AdminTab, StaffModulePermission>> =
   incidents: 'audit',
   staff: 'staff_admin',
   roles: 'staff_admin',
+  applications: 'support',
+  settings: 'audit',
 };
 
 export const ADMIN_TAB_IDS = [
   'overview', 'authoring', 'pool', 'exams', 'telemetry', 'review', 'analytics', 'audit',
   'health', 'incidents', 'coverage', 'support', 'reports', 'aiReports', 'battleReports', 'staff', 'notifications',
-  'universities', 'learners', 'billing', 'ingestion', 'roles', 'mentoring', 'questionSets',
+  'universities', 'learners', 'billing', 'ingestion', 'roles', 'mentoring', 'questionSets', 'applications', 'settings',
 ] as const;
 
 export type AdminTab = typeof ADMIN_TAB_IDS[number];
@@ -107,6 +109,8 @@ const TAB_PATHS: Record<AdminTab, string> = {
   roles: '/roles',
   mentoring: '/mentoring',
   questionSets: '/question-sets',
+  applications: '/applications',
+  settings: '/settings',
 };
 
 const ROUTE_SEGMENTS: Record<string, AdminTab> = Object.fromEntries(
@@ -181,7 +185,7 @@ const ROLE_TABS: Record<StaffRole, ReadonlySet<AdminTab>> = {
   content_lead: new Set(['overview', 'authoring', 'pool', 'exams', 'review', 'analytics', 'coverage', 'reports', 'aiReports', 'battleReports', 'universities', 'learners', 'mentoring']),
   question_setter: new Set(['overview', 'authoring', 'pool', 'analytics', 'coverage']),
   reviewer: new Set(['overview', 'pool', 'review', 'analytics', 'coverage', 'reports']),
-  support: new Set(['support', 'learners', 'billing', 'reports', 'aiReports', 'battleReports', 'mentoring']),
+  support: new Set(['support', 'learners', 'billing', 'reports', 'aiReports', 'battleReports', 'mentoring', 'applications']),
   finance: new Set(['overview', 'billing', 'learners', 'analytics']),
   analyst: new Set(['overview', 'exams', 'telemetry', 'analytics', 'coverage', 'universities', 'learners']),
   // Legacy aliases

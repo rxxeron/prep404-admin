@@ -26,6 +26,8 @@ import { QuestionSetsTab } from '../components/question-sets-tab';
 import { AiStudioPanel } from '../components/ai-studio-panel';
 import { AdminSidebar } from '../components/admin-sidebar';
 import { ObservabilityPanel } from '../components/observability-panel';
+import { EducatorApplicationsTab } from '../components/educator-applications-tab';
+import { SettingsAndCirclesTab } from '../components/settings-circles-tab';
 import { ConsoleMobileNav, type MobileNavGroup, type MobileNavItem } from '../components/console-ui';
 import { InspectorSheet } from '../components/inspector-sheet';
 import { adminPathForTab, canAccessAdminTab, defaultWorkspaceTab, EXAM_SCHEDULER_ROLES, QUESTION_AUTHOR_ROLES, REVIEW_ROLES, type AdminTab } from '../lib/role-access';
@@ -41,8 +43,8 @@ interface NavGroup {
 const NAV_GROUPS: NavGroup[] = [
   { id: 'content', label: 'Content & AI', items: ['authoring', 'pool', 'review', 'ingestion', 'universities', 'coverage'] },
   { id: 'exams', label: 'Exams & alerts', items: ['exams', 'telemetry', 'incidents', 'notifications'] },
-  { id: 'people', label: 'Billing & people', items: ['billing', 'learners', 'mentoring', 'support', 'staff', 'roles'] },
-  { id: 'quality', label: 'Reports & audit', items: ['analytics', 'reports', 'aiReports', 'battleReports', 'audit'] },
+  { id: 'people', label: 'Billing & people', items: ['billing', 'learners', 'applications', 'mentoring', 'support', 'staff', 'roles'] },
+  { id: 'quality', label: 'Reports & system', items: ['analytics', 'reports', 'aiReports', 'battleReports', 'audit', 'settings'] },
 ];
 
 const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: string }> = [
@@ -70,6 +72,8 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: str
   { id: 'aiReports', label: 'Tutor response reports', caption: 'Safety and quality review', icon: 'edit' },
   { id: 'battleReports', label: 'Battle reports', caption: 'Player conduct review', icon: 'clock' },
   { id: 'staff', label: 'Staff directory', caption: 'Accounts, roles and subject scope', icon: 'grid' },
+  { id: 'applications', label: 'Applications', caption: 'Approve teachers & mentors', icon: 'edit' },
+  { id: 'settings', label: 'Settings & circles', caption: 'App config & study circles', icon: 'grid' },
 ];
 
 function Icon({ name, className = 'h-5 w-5' }: { name: string; className?: string }) {
@@ -1134,6 +1138,8 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             {activeTab === 'learners' && <LearnersDirectoryTab />}
 
             {activeTab === 'billing' && <BillingVerificationTab staffRole={staffUser.role} currentUserId={staffUser.userId} />}
+            {activeTab === 'applications' && <EducatorApplicationsTab />}
+            {activeTab === 'settings' && <SettingsAndCirclesTab />}
             {activeTab === 'mentoring' && <div className="space-y-5"><AiStudioPanel defaultMode="mentor" /><MentorInboxTab /></div>}
             {activeTab === 'questionSets' && <QuestionSetsTab />}
 

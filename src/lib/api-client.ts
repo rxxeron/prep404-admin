@@ -1091,6 +1091,115 @@ export class AdminApiClient {
     return Array.isArray(data.items) ? data.items : [];
   }
 
+  static async fetchCoupons(): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/coupons`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load coupons'));
+    const data = await res.json();
+    return Array.isArray(data.coupons) ? data.coupons : [];
+  }
+
+  static async createCoupon(payload: {
+    code: string;
+    kind: 'percent' | 'fixed';
+    value: number;
+    endsAt: string;
+    maxRedemptions?: number;
+    perUser?: number;
+  }): Promise<any> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/coupons`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to create coupon'));
+    return res.json();
+  }
+
+  static async deactivateCoupon(code: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/coupons/${encodeURIComponent(code)}/deactivate`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to deactivate coupon'));
+  }
+
+  static async fetchEducatorApplications(status = 'pending', role?: 'teacher' | 'mentor'): Promise<any[]> {
+    const qs = new URLSearchParams({ status });
+    if (role) qs.set('role', role);
+    const res = await fetch(`${BASE_URL}/api/v2/management/educators?${qs.toString()}`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load educator applications'));
+    const data = await res.json();
+    return Array.isArray(data.items) ? data.items : [];
+  }
+
+  static async decideEducatorApplication(
+    userId: string,
+    role: 'teacher' | 'mentor',
+    status: 'approved' | 'rejected' | 'suspended',
+    reason?: string,
+  ): Promise<{ status: string }> {
+    const res = await fetch(
+      `${BASE_URL}/api/v2/management/educators/${encodeURIComponent(userId)}/${encodeURIComponent(role)}/decide`,
+      {
+        method: 'POST',
+        headers: this.getHeaders(true),
+        body: JSON.stringify({ status, ...(reason ? { reason } : {}) }),
+      },
+    );
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to update educator application'));
+    return res.json();
+  }
+
+  static async fetchCommunityCircles(): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/community/circles`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load community circles'));
+    const data = await res.json();
+    return Array.isArray(data.items) ? data.items : [];
+  }
+
+  static async upsertCommunityCircle(payload: {
+    slug: string;
+    name: string;
+    nameBn?: string;
+    track: string;
+    levelBand: 'foundation' | 'core' | 'advanced';
+    description?: string;
+    isActive?: boolean;
+  }): Promise<any> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/community/circles`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save community circle'));
+    return res.json();
+  }
+
+  static async fetchAppConfig(): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/app-config`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load app config'));
+    const data = await res.json();
+    return Array.isArray(data.items) ? data.items : [];
+  }
+
+  static async updateAppConfig(key: string, value: unknown, isPublic?: boolean): Promise<any> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/app-config/${encodeURIComponent(key)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({ value, ...(isPublic !== undefined ? { isPublic } : {}) }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to save app config'));
+    return res.json();
+  }
+
   static async createUniversity(payload: any): Promise<any> {
     const code = String(payload.code || payload.shortName || slugify(payload.fullName || 'UNI', 8))
       .replace(/[^A-Za-z0-9]/g, '')
