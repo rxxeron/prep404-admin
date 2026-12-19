@@ -1,7 +1,16 @@
 import type { StaffModulePermission, StaffRole } from '../types/admin';
 import { can, designRoleFor, grantFor, type Permission } from './rbac.ts';
 
-export const STAFF_ROLES = ['setter', 'moderator', 'scheduler', 'support', 'super_admin'] as const satisfies readonly StaffRole[];
+export const STAFF_ROLES = [
+  'super_admin',
+  'admin',
+  'content_lead',
+  'question_setter',
+  'reviewer',
+  'support',
+  'finance',
+  'analyst',
+] as const satisfies readonly StaffRole[];
 
 export const STAFF_MODULE_PERMISSIONS: Array<{
   id: StaffModulePermission;
@@ -21,11 +30,18 @@ export const STAFF_MODULE_PERMISSIONS: Array<{
 ];
 
 export const DEFAULT_ROLE_MODULES: Record<StaffRole, readonly StaffModulePermission[]> = {
+  super_admin: STAFF_MODULE_PERMISSIONS.map((m) => m.id),
+  admin: ['questions', 'blueprints', 'exams', 'stats', 'classrooms', 'learners', 'support', 'billing', 'audit'],
+  content_lead: ['questions', 'blueprints', 'exams', 'stats', 'learners'],
+  question_setter: ['questions'],
+  reviewer: ['questions', 'stats'],
+  support: ['support', 'learners', 'billing', 'stats'],
+  finance: ['billing', 'learners', 'stats'],
+  analyst: ['stats', 'blueprints', 'exams', 'learners'],
+  // Legacy aliases
   setter: ['questions', 'blueprints', 'exams', 'stats'],
   moderator: ['questions', 'blueprints', 'exams', 'stats', 'learners', 'support'],
   scheduler: ['stats', 'blueprints', 'exams', 'learners', 'audit'],
-  support: ['support', 'learners', 'billing'],
-  super_admin: STAFF_MODULE_PERMISSIONS.map((m) => m.id),
 };
 
 export function defaultModulesForRole(role: StaffRole): StaffModulePermission[] {
@@ -107,28 +123,43 @@ export function adminTabForSection(section: string): AdminTab | null {
   return ROUTE_SEGMENTS[section] ?? null;
 }
 
-export const QUESTION_AUTHOR_ROLES: ReadonlySet<StaffRole> = new Set(['setter', 'moderator', 'super_admin']);
-export const EXAM_SCHEDULER_ROLES: ReadonlySet<StaffRole> = new Set(['scheduler', 'moderator', 'super_admin']);
-export const LEARNER_SUPPORT_ROLES: ReadonlySet<StaffRole> = new Set(['support', 'super_admin']);
-export const REVIEW_ROLES: ReadonlySet<StaffRole> = new Set(['moderator', 'super_admin']);
+export const QUESTION_AUTHOR_ROLES: ReadonlySet<StaffRole> = new Set([
+  'question_setter', 'content_lead', 'admin', 'super_admin', 'setter', 'moderator',
+]);
+export const EXAM_SCHEDULER_ROLES: ReadonlySet<StaffRole> = new Set([
+  'content_lead', 'analyst', 'admin', 'super_admin', 'scheduler', 'moderator',
+]);
+export const LEARNER_SUPPORT_ROLES: ReadonlySet<StaffRole> = new Set([
+  'support', 'finance', 'admin', 'super_admin',
+]);
+export const REVIEW_ROLES: ReadonlySet<StaffRole> = new Set([
+  'reviewer', 'content_lead', 'admin', 'super_admin', 'moderator',
+]);
 
 const V2_TO_UI_ROLE: Record<string, StaffRole> = {
   super_admin: 'super_admin',
-  admin: 'super_admin',
-  content_lead: 'moderator',
-  reviewer: 'moderator',
-  question_setter: 'setter',
+  admin: 'admin',
+  content_lead: 'content_lead',
+  reviewer: 'reviewer',
+  question_setter: 'question_setter',
   support: 'support',
-  finance: 'support',
-  analyst: 'scheduler',
+  finance: 'finance',
+  analyst: 'analyst',
 };
 
 const UI_TO_V2_ROLE: Record<StaffRole, string> = {
   super_admin: 'super_admin',
+  admin: 'admin',
+  content_lead: 'content_lead',
+  question_setter: 'question_setter',
+  reviewer: 'reviewer',
+  support: 'support',
+  finance: 'finance',
+  analyst: 'analyst',
+  // Legacy aliases
   moderator: 'content_lead',
   setter: 'question_setter',
   scheduler: 'analyst',
-  support: 'support',
 };
 
 export function mapV2StaffRole(value: unknown): StaffRole | null {
@@ -145,15 +176,29 @@ export function mapUiRoleToV2(role: StaffRole | string): string {
 }
 
 const ROLE_TABS: Record<StaffRole, ReadonlySet<AdminTab>> = {
+  super_admin: new Set(ADMIN_TAB_IDS),
+  admin: new Set(ADMIN_TAB_IDS.filter((t) => t !== 'staff' && t !== 'roles')),
+  content_lead: new Set(['overview', 'authoring', 'pool', 'exams', 'review', 'analytics', 'coverage', 'reports', 'aiReports', 'battleReports', 'universities', 'learners', 'mentoring']),
+  question_setter: new Set(['overview', 'authoring', 'pool', 'analytics', 'coverage']),
+  reviewer: new Set(['overview', 'pool', 'review', 'analytics', 'coverage', 'reports']),
+  support: new Set(['support', 'learners', 'billing', 'reports', 'aiReports', 'battleReports', 'mentoring']),
+  finance: new Set(['overview', 'billing', 'learners', 'analytics']),
+  analyst: new Set(['overview', 'exams', 'telemetry', 'analytics', 'coverage', 'universities', 'learners']),
+  // Legacy aliases
   setter: new Set(['overview', 'authoring', 'pool', 'exams', 'analytics', 'coverage', 'universities', 'mentoring', 'questionSets']),
   moderator: new Set(['overview', 'authoring', 'pool', 'exams', 'review', 'analytics', 'coverage', 'reports', 'aiReports', 'battleReports', 'universities', 'learners', 'mentoring', 'questionSets']),
   scheduler: new Set(['overview', 'pool', 'exams', 'telemetry', 'analytics', 'incidents', 'coverage', 'notifications', 'universities', 'learners']),
-  support: new Set(['support', 'learners', 'billing']),
-  super_admin: new Set(ADMIN_TAB_IDS),
 };
 
+const ALL_ACCEPTED_ROLES: ReadonlySet<string> = new Set([
+  ...STAFF_ROLES,
+  'setter',
+  'moderator',
+  'scheduler',
+]);
+
 export function isStaffRole(value: unknown): value is StaffRole {
-  return typeof value === 'string' && (STAFF_ROLES as readonly string[]).includes(value);
+  return typeof value === 'string' && ALL_ACCEPTED_ROLES.has(value);
 }
 
 /** Tabs added with the Admin Studio redesign are gated purely by the RBAC permission map. */
@@ -175,7 +220,8 @@ export function canAccessAdminTab(
   }
   const permission = PERMISSION_TABS[tab as AdminTab];
   if (tab === 'roles') {
-    // Viewing the whole role matrix needs unscoped user management, not "own records" support access.
+    // Only super_admin (or explicit staff_admin custom permission above) may manage People & Access / Roles.
+    if (role === 'admin') return false;
     const design = designRoleFor(role);
     return design != null && grantFor(design, 'users.manage')?.scope === 'any';
   }

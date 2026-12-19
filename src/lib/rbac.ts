@@ -106,11 +106,18 @@ export const PERMISSION_MAP: Record<DesignRole, Partial<Record<Permission, Grant
 
 /** Stored staff_members.role → design role. */
 export const STORED_ROLE_TO_DESIGN: Record<StaffRole, DesignRole> = {
+  super_admin: 'super_admin',
+  admin: 'super_admin',
+  content_lead: 'content_lead',
+  question_setter: 'question_setter',
+  reviewer: 'reviewer',
+  support: 'support_agent',
+  finance: 'finance',
+  analyst: 'exam_scheduler',
+  // Legacy aliases
   setter: 'question_setter',
   moderator: 'reviewer',
   scheduler: 'exam_scheduler',
-  support: 'support_agent',
-  super_admin: 'super_admin',
 };
 
 export function designRoleFor(role: string): DesignRole | null {

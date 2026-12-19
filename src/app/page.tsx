@@ -38,7 +38,7 @@ interface NavGroup {
 }
 
 const NAV_GROUPS: NavGroup[] = [
-  { id: 'content', label: 'Content & AI', items: ['authoring', 'pool', 'questionSets', 'review', 'ingestion', 'universities', 'coverage'] },
+  { id: 'content', label: 'Content & AI', items: ['authoring', 'pool', 'review', 'ingestion', 'universities', 'coverage'] },
   { id: 'exams', label: 'Exams & alerts', items: ['exams', 'telemetry', 'incidents', 'notifications'] },
   { id: 'people', label: 'Billing & people', items: ['billing', 'learners', 'mentoring', 'support', 'staff', 'roles'] },
   { id: 'quality', label: 'Reports & audit', items: ['analytics', 'reports', 'aiReports', 'battleReports', 'audit'] },
@@ -1068,7 +1068,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
 
             {activeTab === 'learners' && <LearnersDirectoryTab />}
 
-            {activeTab === 'billing' && <BillingVerificationTab staffRole={staffUser.role} />}
+            {activeTab === 'billing' && <BillingVerificationTab staffRole={staffUser.role} currentUserId={staffUser.userId} />}
             {activeTab === 'mentoring' && <div className="space-y-5"><AiStudioPanel defaultMode="mentor" /><MentorInboxTab /></div>}
             {activeTab === 'questionSets' && <QuestionSetsTab />}
 

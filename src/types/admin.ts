@@ -1,4 +1,41 @@
-export type StaffRole = 'setter' | 'moderator' | 'scheduler' | 'support' | 'super_admin';
+export type StaffRole =
+  | 'super_admin'
+  | 'admin'
+  | 'content_lead'
+  | 'question_setter'
+  | 'reviewer'
+  | 'support'
+  | 'finance'
+  | 'analyst'
+  // Legacy aliases retained for backward-compatible type checks
+  | 'setter'
+  | 'moderator'
+  | 'scheduler';
+
+export interface BillingReviewItem {
+  id: string;
+  userId: string;
+  planCode: string;
+  provider: string;
+  wallet: string | null;
+  providerTxnId: string | null;
+  amountBdt: number;
+  payerPhone: string | null;
+  reviewReason: string | null;
+  createdAt: string;
+  expiresAt: string | null;
+  smsAmountBdt: number | null;
+  smsChainOk: boolean | null;
+  smsSender: string | null;
+  smsReceivedAt: string | null;
+  smsSenderMatches: boolean;
+  decisionId: string | null;
+  decisionAction: 'approve' | 'reject' | 'link_sms' | null;
+  decisionSmsId: string | null;
+  decisionNote: string | null;
+  decisionProposedBy: string | null;
+  decisionProposedAt: string | null;
+}
 
 export type StaffModulePermission =
   | 'questions'

@@ -1073,6 +1073,15 @@ export class AdminApiClient {
     if (!res.ok) throw new Error(await parseError(res, 'Failed to disable receiver device'));
   }
 
+  static async resetSmsDeviceKey(id: string): Promise<{ id: string; token: string; note?: string }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/sms-devices/${encodeURIComponent(id)}/reset-key`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to reset receiver device key'));
+    return res.json();
+  }
+
   static async fetchSmsInbox(unmatchedOnly = true): Promise<any[]> {
     const res = await fetch(`${BASE_URL}/api/v2/management/billing/sms-inbox?unmatched=${unmatchedOnly}`, {
       headers: this.getHeaders(),
@@ -1755,22 +1764,66 @@ export class AdminApiClient {
     };
   }
 
-  static async verifyBillingTransaction(id: string, _note?: string): Promise<void> {
-    const res = await fetch(`${BASE_URL}/api/v2/management/billing/payments/${encodeURIComponent(id)}/verify`, {
-      method: 'POST',
-      headers: this.getHeaders(true),
-      body: JSON.stringify({ approve: true }),
+  static async fetchBillingReviewQueue(): Promise<import('../types/admin').BillingReviewItem[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/review`, {
+      headers: this.getHeaders(),
     });
-    if (!res.ok) throw new Error(await parseError(res, 'Failed to verify transaction'));
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load second-approver review queue'));
+    const data = await res.json();
+    const list = Array.isArray(data.payments) ? data.payments : [];
+    return list.map((p: any) => ({
+      id: p.id,
+      userId: p.user_id ?? '',
+      planCode: p.plan_code ?? '',
+      provider: p.provider ?? 'manual',
+      wallet: p.wallet ?? null,
+      providerTxnId: p.provider_txn_id ?? null,
+      amountBdt: Math.round(Number(p.amount_paisa || 0) / 100),
+      payerPhone: p.payer_phone ?? null,
+      reviewReason: p.review_reason ?? null,
+      createdAt: p.created_at ?? '',
+      expiresAt: p.expires_at ?? null,
+      smsAmountBdt: p.sms_amount_paisa != null ? Math.round(Number(p.sms_amount_paisa) / 100) : null,
+      smsChainOk: p.sms_chain_ok ?? null,
+      smsSender: p.sms_sender ?? null,
+      smsReceivedAt: p.sms_received_at ?? null,
+      smsSenderMatches: Boolean(p.sms_sender_matches),
+      decisionId: p.decision_id ?? null,
+      decisionAction: p.decision_action ?? null,
+      decisionSmsId: p.decision_sms_id ?? null,
+      decisionNote: p.decision_note ?? null,
+      decisionProposedBy: p.decision_proposed_by ?? null,
+      decisionProposedAt: p.decision_proposed_at ?? null,
+    }));
   }
 
-  static async rejectBillingTransaction(id: string, _reason?: string): Promise<void> {
+  static async withdrawBillingDecision(id: string): Promise<{ withdrawn: boolean }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/payments/${encodeURIComponent(id)}/decision/withdraw`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to withdraw payment proposal'));
+    return res.json();
+  }
+
+  static async verifyBillingTransaction(id: string, note?: string): Promise<any> {
     const res = await fetch(`${BASE_URL}/api/v2/management/billing/payments/${encodeURIComponent(id)}/verify`, {
       method: 'POST',
       headers: this.getHeaders(true),
-      body: JSON.stringify({ approve: false }),
+      body: JSON.stringify({ approve: true, ...(note?.trim() ? { note: note.trim() } : {}) }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to verify transaction'));
+    return res.json().catch(() => ({}));
+  }
+
+  static async rejectBillingTransaction(id: string, reason?: string): Promise<any> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/payments/${encodeURIComponent(id)}/verify`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({ approve: false, ...(reason?.trim() ? { note: reason.trim() } : {}) }),
     });
     if (!res.ok) throw new Error(await parseError(res, 'Failed to reject transaction'));
+    return res.json().catch(() => ({}));
   }
 
   static async fetchSmsCandidates(id: string): Promise<SmsCandidate[]> {

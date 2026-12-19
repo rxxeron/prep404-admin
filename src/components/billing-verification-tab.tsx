@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
-import type { BillingSettings, BillingSummary, BillingTransactionItem, SmsCandidate, StaffRole } from '../types/admin';
+import type { BillingReviewItem, BillingSettings, BillingSummary, BillingTransactionItem, SmsCandidate, StaffRole } from '../types/admin';
 import { CohortsPlansPanel } from './cohorts-plans-panel';
 import { SmsReceiverPanel } from './sms-receiver-panel';
 
@@ -23,9 +23,12 @@ const SMS_MATCH: Record<string, { label: string; cls: string }> = {
   none: { label: 'No SMS yet', cls: 'border-white/10 bg-white/[0.04] text-slate-300' },
 };
 
-export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ staffRole }) => {
+export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUserId?: string }> = ({ staffRole, currentUserId }) => {
   const isSuperAdmin = staffRole === 'super_admin';
-  const [subView, setSubView] = useState<'payments' | 'receivers' | 'cohorts'>('payments');
+  const [subView, setSubView] = useState<'payments' | 'second_approver' | 'receivers' | 'cohorts'>('payments');
+  const [reviewQueue, setReviewQueue] = useState<BillingReviewItem[]>([]);
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   const [transactions, setTransactions] = useState<BillingTransactionItem[]>([]);
   const [summary, setSummary] = useState<BillingSummary>({
@@ -126,6 +129,19 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
     }
   }, []);
 
+  const loadReviewQueue = useCallback(async () => {
+    setReviewLoading(true);
+    setReviewError(null);
+    try {
+      const items = await AdminApiClient.fetchBillingReviewQueue();
+      setReviewQueue(items);
+    } catch (err: any) {
+      setReviewError(err?.message || 'Unable to load second-approver review queue');
+    } finally {
+      setReviewLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       void loadTransactions();
@@ -135,17 +151,22 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
 
   useEffect(() => {
     void loadSettings();
-  }, [loadSettings]);
+    void loadReviewQueue();
+  }, [loadSettings, loadReviewQueue]);
 
   const handleVerify = async (tx: BillingTransactionItem) => {
     setBusyId(tx.id);
     setError(null);
     setNotice(null);
     try {
-      await AdminApiClient.verifyBillingTransaction(tx.id);
+      const res = await AdminApiClient.verifyBillingTransaction(tx.id);
       if (smsFor === tx.id) closeSmsCandidates();
-      setNotice(`Verified ${tx.invoiceNumber} (${tx.providerTrxId || 'N/A'}) and activated ${tx.planName || tx.planSlug}.`);
-      await loadTransactions();
+      if (res?.awaitingSecondApproval || res?.status === 'awaiting_second_approval') {
+        setNotice(`Approval proposed for ${tx.invoiceNumber} — now waiting for a second finance person to confirm.`);
+      } else {
+        setNotice(`Verified ${tx.invoiceNumber} (${tx.providerTrxId || 'N/A'}) and activated ${tx.planName || tx.planSlug}.`);
+      }
+      await Promise.all([loadTransactions(), loadReviewQueue()]);
     } catch (err: any) {
       setError(err?.message || 'Verification failed');
     } finally {
@@ -158,17 +179,57 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
     setError(null);
     setNotice(null);
     try {
-      await AdminApiClient.rejectBillingTransaction(
+      const res = await AdminApiClient.rejectBillingTransaction(
         tx.id,
         rejectReason.trim() || 'Transaction ID could not be matched with bKash/Nagad statement.',
       );
       if (smsFor === tx.id) closeSmsCandidates();
       setRejectingId(null);
       setRejectReason('');
-      setNotice(`Rejected ${tx.invoiceNumber}.`);
-      await loadTransactions();
+      if (res?.awaitingSecondApproval || res?.status === 'awaiting_second_approval') {
+        setNotice(`Rejection proposed for ${tx.invoiceNumber} — now waiting for a second finance person to confirm.`);
+      } else {
+        setNotice(`Rejected ${tx.invoiceNumber}.`);
+      }
+      await Promise.all([loadTransactions(), loadReviewQueue()]);
     } catch (err: any) {
       setError(err?.message || 'Rejection failed');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleConfirmSecondApproval = async (item: BillingReviewItem) => {
+    if (!item.decisionAction) return;
+    setBusyId(item.id);
+    setError(null);
+    setNotice(null);
+    try {
+      if (item.decisionAction === 'approve') {
+        await AdminApiClient.verifyBillingTransaction(item.id, 'Confirmed by second finance approver');
+        setNotice(`Confirmed approval for ${item.providerTxnId || item.id.slice(0, 8)} (৳ ${item.amountBdt}) — payment settled.`);
+      } else if (item.decisionAction === 'reject') {
+        await AdminApiClient.rejectBillingTransaction(item.id, item.decisionNote || 'Confirmed rejection by second finance approver');
+        setNotice(`Confirmed rejection for ${item.providerTxnId || item.id.slice(0, 8)}.`);
+      }
+      await Promise.all([loadTransactions(), loadReviewQueue()]);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to confirm second approval');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleWithdrawProposal = async (item: BillingReviewItem) => {
+    setBusyId(item.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await AdminApiClient.withdrawBillingDecision(item.id);
+      setNotice(`Proposal withdrawn for ${item.providerTxnId || item.id.slice(0, 8)} — payment returned to Needs Review.`);
+      await Promise.all([loadTransactions(), loadReviewQueue()]);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to withdraw proposal');
     } finally {
       setBusyId(null);
     }
@@ -220,6 +281,18 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
           </button>
           <button
             type="button"
+            onClick={() => {
+              setSubView('second_approver');
+              void loadReviewQueue();
+            }}
+            className={`min-h-11 rounded-xl px-4 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
+              subView === 'second_approver' ? 'bg-[#542747] text-white' : 'border border-white/[0.12] bg-[#1F2937] text-slate-200'
+            }`}
+          >
+            Waiting for 2nd Person ({reviewQueue.filter((i) => i.decisionId).length})
+          </button>
+          <button
+            type="button"
             onClick={() => setSubView('receivers')}
             className={`min-h-11 rounded-xl px-4 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
               subView === 'receivers' ? 'bg-emerald-600 text-white' : 'border border-white/[0.12] bg-[#1F2937] text-slate-200'
@@ -262,6 +335,121 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole }> = ({ sta
         <CohortsPlansPanel />
       ) : subView === 'receivers' ? (
         <SmsReceiverPanel />
+      ) : subView === 'second_approver' ? (
+        <div className="space-y-4">
+          {(error || reviewError) && (
+            <div role="alert" className="rounded-xl border border-rose-400/25 bg-rose-400/10 p-3.5 text-xs text-rose-200">
+              {error || reviewError}
+            </div>
+          )}
+          {notice && (
+            <div role="status" className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-3.5 text-xs text-emerald-200">
+              {notice}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#1F2937] p-4">
+            <div>
+              <h3 className="text-sm font-bold text-white">Two-Person Finance Verification Queue</h3>
+              <p className="mt-0.5 text-xs text-slate-400">
+                Each manual bKash/Nagad payment requires two different finance staff. You cannot confirm a payment you proposed yourself.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadReviewQueue()}
+              disabled={reviewLoading}
+              className="min-h-11 rounded-xl border border-white/[0.12] bg-[#111827] px-4 text-xs font-semibold text-slate-200 hover:border-[#FF7A36]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            >
+              {reviewLoading ? 'Refreshing…' : 'Refresh Proposals'}
+            </button>
+          </div>
+
+          {reviewQueue.filter((i) => i.decisionId).length === 0 ? (
+            <div className="rounded-2xl border border-white/[0.08] bg-[#1F2937] p-8 text-center text-xs text-slate-400">
+              No payments are waiting for a second finance approver right now.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {reviewQueue
+                .filter((i) => i.decisionId)
+                .map((item) => {
+                  const isOwnProposal = Boolean(currentUserId && item.decisionProposedBy === currentUserId);
+                  const isApprove = item.decisionAction === 'approve';
+                  return (
+                    <div key={item.id} className="rounded-2xl border border-white/[0.08] bg-[#1F2937] p-5 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-sm font-bold text-white">
+                              ৳ {item.amountBdt.toLocaleString()} · {item.planCode}
+                            </span>
+                            <span
+                              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                                isApprove
+                                  ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200'
+                                  : 'border-rose-400/30 bg-rose-400/10 text-rose-200'
+                              }`}
+                            >
+                              Proposed {item.decisionAction}
+                            </span>
+                          </div>
+                          <div className="mt-1 text-xs text-slate-400">
+                            Wallet: <span className="uppercase text-slate-200">{item.wallet || item.provider}</span> · TrxID:{' '}
+                            <span className="font-mono text-slate-200">{item.providerTxnId || '—'}</span> · Payer:{' '}
+                            <span className="font-mono text-slate-200">{item.payerPhone || '—'}</span>
+                          </div>
+                          <div className="mt-1 text-xs text-slate-400">
+                            Proposed by: <span className="font-mono text-slate-200">{isOwnProposal ? 'You' : item.decisionProposedBy?.slice(0, 8) || 'Finance'}</span> ·{' '}
+                            {formatDateTime(item.decisionProposedAt)}
+                            {item.decisionNote ? ` · Note: "${item.decisionNote}"` : ''}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={busyId === item.id || isOwnProposal}
+                            title={isOwnProposal ? 'You cannot confirm your own proposal' : undefined}
+                            onClick={() => void handleConfirmSecondApproval(item)}
+                            className="min-h-11 rounded-xl bg-[#FF7A36] px-4 text-xs font-bold text-white hover:bg-[#e66c2d] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                          >
+                            {busyId === item.id ? 'Processing…' : isApprove ? 'Confirm approval' : 'Confirm rejection'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === item.id}
+                            onClick={() => void handleWithdrawProposal(item)}
+                            className="min-h-11 rounded-xl border border-white/[0.15] bg-[#111827] px-4 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                          >
+                            Send back (Withdraw)
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 text-[11px]">
+                        <span className={`rounded-lg border px-2.5 py-1 ${item.smsAmountBdt != null && item.smsAmountBdt >= item.amountBdt ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200' : 'border-amber-400/30 bg-amber-400/10 text-amber-200'}`}>
+                          SMS Amount: {item.smsAmountBdt != null ? `৳ ${item.smsAmountBdt}` : 'No SMS matched'}
+                        </span>
+                        <span className={`rounded-lg border px-2.5 py-1 ${item.smsSenderMatches ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200' : 'border-white/10 bg-white/[0.04] text-slate-300'}`}>
+                          Sender: {item.smsSender || '—'} {item.smsSenderMatches ? '✓' : ''}
+                        </span>
+                        {item.smsChainOk != null && (
+                          <span className={`rounded-lg border px-2.5 py-1 ${item.smsChainOk ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200' : 'border-rose-400/30 bg-rose-400/10 text-rose-200'}`}>
+                            Balance chain: {item.smsChainOk ? 'OK ✓' : 'Mismatch'}
+                          </span>
+                        )}
+                        {isOwnProposal && (
+                          <span className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-amber-200">
+                            You proposed this — a second finance person must confirm.
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+        </div>
       ) : (
         <>
 
