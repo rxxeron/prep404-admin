@@ -159,7 +159,23 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
               rel="noopener noreferrer"
               className="inline-flex min-h-11 items-center rounded-lg border border-white/[0.14] bg-white/[0.04] px-3.5 py-1.5 text-xs font-semibold text-slate-100 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
             >
-              Open Grafana ↗
+              Grafana ↗
+            </a>
+            <a
+              href="https://prep404.sentry.io/issues/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center rounded-lg border border-violet-400/30 bg-violet-400/10 px-3.5 py-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            >
+              Sentry Errors ↗
+            </a>
+            <a
+              href="https://us.posthog.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center rounded-lg border border-sky-400/30 bg-sky-400/10 px-3.5 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            >
+              PostHog Behavior ↗
             </a>
           </div>
         </div>
