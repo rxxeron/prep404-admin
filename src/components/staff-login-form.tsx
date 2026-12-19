@@ -85,7 +85,7 @@ export function StaffLoginForm({ onLogin }: { onLogin: (user: StaffUser) => void
           <div className="space-y-4">
             <div>
               <label htmlFor="staff-identifier" className="mb-1.5 block text-xs font-semibold text-slate-300">Work email</label>
-              <input id="staff-identifier" autoComplete="email" required type="email" value={identifier} onChange={(event) => setIdentifier(event.target.value)} className="h-12 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-4 text-sm text-white outline-none transition-colors placeholder:text-slate-400 focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]" placeholder="name@prep404.com" />
+              <input id="staff-identifier" autoComplete="email" required type="email" value={identifier} onChange={(event) => setIdentifier(event.target.value)} className="h-12 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-4 text-sm text-white outline-none transition-colors placeholder:text-slate-400 focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]" placeholder="name@prep404.app" />
             </div>
             <div>
               <label htmlFor="staff-password" className="mb-1.5 block text-xs font-semibold text-slate-300">Password</label>
