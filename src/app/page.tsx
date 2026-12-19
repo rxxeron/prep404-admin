@@ -27,6 +27,7 @@ import { AiStudioPanel } from '../components/ai-studio-panel';
 import { AdminSidebar } from '../components/admin-sidebar';
 import { ObservabilityPanel } from '../components/observability-panel';
 import { EducatorApplicationsTab } from '../components/educator-applications-tab';
+import { NeedsPersonPanel } from '../components/needs-person-panel';
 import { SettingsAndCirclesTab } from '../components/settings-circles-tab';
 import { ConsoleMobileNav, type MobileNavGroup, type MobileNavItem } from '../components/console-ui';
 import { InspectorSheet } from '../components/inspector-sheet';
@@ -41,9 +42,8 @@ interface NavGroup {
 }
 
 const NAV_GROUPS: NavGroup[] = [
-  { id: 'content', label: 'Content & AI', items: ['authoring', 'pool', 'review', 'ingestion', 'universities', 'coverage'] },
-  { id: 'exams', label: 'Exams & alerts', items: ['exams', 'telemetry', 'incidents', 'notifications'] },
   { id: 'people', label: 'Billing & people', items: ['billing', 'learners', 'applications', 'mentoring', 'support', 'staff', 'roles'] },
+  { id: 'exams', label: 'Exams & alerts', items: ['exams', 'telemetry', 'incidents', 'notifications'] },
   { id: 'quality', label: 'Reports & system', items: ['analytics', 'reports', 'aiReports', 'battleReports', 'audit', 'settings'] },
 ];
 
@@ -889,8 +889,15 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             {activeTab === 'overview' && <>
               <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div><p className="text-sm text-slate-400">A clear view of today’s learning operations.</p><p className={`mt-1 text-xs ${overviewIsStale || loadError ? 'text-amber-200' : 'text-slate-400'}`}>{overviewIsStale || loadError ? 'Data may be stale' : 'Counts reflect the latest data returned by Prep404 services'}{lastDataRefresh ? ` · last successful refresh ${new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(lastDataRefresh)}` : ' · waiting for the first successful refresh'}.</p></div>
-                {canAuthorQuestions && <button onClick={() => { navigateToTab('authoring'); }} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#FF7A36] px-4 text-sm font-bold text-white transition-colors hover:bg-[#e66c2d] shadow-md shadow-[#FF7A36]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111827]"><Icon name="plus" className="h-4 w-4" />Create question</button>}
               </section>
+
+              <NeedsPersonPanel
+                onNavigate={navigateToTab}
+                canViewBilling={canAccessAdminTab(staffUser.role, 'billing', staffUser.permissions)}
+                canViewApplications={canAccessAdminTab(staffUser.role, 'applications', staffUser.permissions)}
+                canViewSupport={canAccessAdminTab(staffUser.role, 'support', staffUser.permissions)}
+                canViewReports={canAccessAdminTab(staffUser.role, 'reports', staffUser.permissions)}
+              />
 
               <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-400/20 bg-gradient-to-r from-emerald-500/[0.08] via-[#1F2937] to-[#1F2937] px-5 py-4">
                 <div className="flex items-center gap-3">
