@@ -10,6 +10,7 @@ import {
   isStaffRole,
   mapUiRoleToV2,
   mapV2StaffRole,
+  QUESTION_AUTHOR_ROLES,
   STAFF_ROLES,
 } from '../src/lib/role-access.ts';
 
@@ -27,6 +28,8 @@ test('staff roles only receive their assigned workspace sections', () => {
   assert.deepEqual(tabsFor('finance'), ['overview', 'analytics', 'learners', 'billing']);
   assert.equal(canAccessAdminTab('admin', 'billing'), true);
   assert.equal(canAccessAdminTab('admin', 'staff'), false);
+  assert.equal(canAccessAdminTab('admin', 'roles'), false);
+  assert.equal(QUESTION_AUTHOR_ROLES.has('reviewer'), false);
 });
 
 test('all 8 real backend roles round-trip losslessly', () => {

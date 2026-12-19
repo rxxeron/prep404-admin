@@ -50,6 +50,7 @@ export const SmsReceiverPanel: React.FC = () => {
         walletNumber: walletNumber.trim(),
       });
       setCreatedToken(res.token);
+      setCopied(false);
       setLabel('');
       setWalletNumber('');
       await loadAll();
@@ -75,10 +76,10 @@ export const SmsReceiverPanel: React.FC = () => {
       return;
     }
     setError(null);
-    setCreatedToken(null);
     try {
       const res = await AdminApiClient.resetSmsDeviceKey(id);
       setCreatedToken(res.token);
+      setCopied(false);
       await loadAll();
     } catch (err: any) {
       setError(err?.message || 'Unable to reset receiver device key');

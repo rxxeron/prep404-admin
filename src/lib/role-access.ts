@@ -124,7 +124,7 @@ export function adminTabForSection(section: string): AdminTab | null {
 }
 
 export const QUESTION_AUTHOR_ROLES: ReadonlySet<StaffRole> = new Set([
-  'question_setter', 'content_lead', 'reviewer', 'admin', 'super_admin', 'setter', 'moderator',
+  'question_setter', 'content_lead', 'admin', 'super_admin', 'setter', 'moderator',
 ]);
 export const EXAM_SCHEDULER_ROLES: ReadonlySet<StaffRole> = new Set([
   'content_lead', 'analyst', 'admin', 'super_admin', 'scheduler', 'moderator',
@@ -220,7 +220,8 @@ export function canAccessAdminTab(
   }
   const permission = PERMISSION_TABS[tab as AdminTab];
   if (tab === 'roles') {
-    // Viewing the whole role matrix needs unscoped user management, not "own records" support access.
+    // Only super_admin (or explicit staff_admin custom permission above) may manage People & Access / Roles.
+    if (role === 'admin') return false;
     const design = designRoleFor(role);
     return design != null && grantFor(design, 'users.manage')?.scope === 'any';
   }

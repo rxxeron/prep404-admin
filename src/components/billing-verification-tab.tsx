@@ -28,6 +28,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
   const [subView, setSubView] = useState<'payments' | 'second_approver' | 'receivers' | 'cohorts'>('payments');
   const [reviewQueue, setReviewQueue] = useState<BillingReviewItem[]>([]);
   const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   const [transactions, setTransactions] = useState<BillingTransactionItem[]>([]);
   const [summary, setSummary] = useState<BillingSummary>({
@@ -130,11 +131,12 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
 
   const loadReviewQueue = useCallback(async () => {
     setReviewLoading(true);
+    setReviewError(null);
     try {
       const items = await AdminApiClient.fetchBillingReviewQueue();
       setReviewQueue(items);
-    } catch {
-      // Non-fatal if user lacks finance role
+    } catch (err: any) {
+      setReviewError(err?.message || 'Unable to load second-approver review queue');
     } finally {
       setReviewLoading(false);
     }
@@ -335,9 +337,9 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
         <SmsReceiverPanel />
       ) : subView === 'second_approver' ? (
         <div className="space-y-4">
-          {error && (
+          {(error || reviewError) && (
             <div role="alert" className="rounded-xl border border-rose-400/25 bg-rose-400/10 p-3.5 text-xs text-rose-200">
-              {error}
+              {error || reviewError}
             </div>
           )}
           {notice && (

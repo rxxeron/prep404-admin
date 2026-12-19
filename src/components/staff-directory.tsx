@@ -141,7 +141,7 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
         password,
         permissions: createPermissions,
       });
-      setEmail(''); setUsername(''); setFullName(''); setPassword(''); setRole('setter'); setCreatePermissions(null);
+      setEmail(''); setUsername(''); setFullName(''); setPassword(''); setRole('question_setter'); setCreatePermissions(null);
       setNotice('Staff account created with its assigned module permissions.');
       await loadStaff();
     } catch (createError) {
