@@ -22,6 +22,7 @@ import { UniversityAcademicsTab } from '../components/university-academics-tab';
 import { LearnersDirectoryTab } from '../components/learners-directory-tab';
 import { BillingVerificationTab } from '../components/billing-verification-tab';
 import { MentorInboxTab } from '../components/mentor-inbox-tab';
+import { QuestionSetsTab } from '../components/question-sets-tab';
 import { AiStudioPanel } from '../components/ai-studio-panel';
 import { AdminSidebar } from '../components/admin-sidebar';
 import { ObservabilityPanel } from '../components/observability-panel';
@@ -37,7 +38,7 @@ interface NavGroup {
 }
 
 const NAV_GROUPS: NavGroup[] = [
-  { id: 'content', label: 'Content & AI', items: ['authoring', 'pool', 'review', 'ingestion', 'universities', 'coverage'] },
+  { id: 'content', label: 'Content & AI', items: ['authoring', 'pool', 'questionSets', 'review', 'ingestion', 'universities', 'coverage'] },
   { id: 'exams', label: 'Exams & alerts', items: ['exams', 'telemetry', 'incidents', 'notifications'] },
   { id: 'people', label: 'Billing & people', items: ['billing', 'learners', 'mentoring', 'support', 'staff', 'roles'] },
   { id: 'quality', label: 'Reports & audit', items: ['analytics', 'reports', 'aiReports', 'battleReports', 'audit'] },
@@ -50,6 +51,7 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: str
   { id: 'ingestion', label: 'Data ingestion', caption: 'Papers, scans and spreadsheets into the bank', icon: 'book' },
   { id: 'roles', label: 'Roles & permissions', caption: '14 roles, 4 groups, scoped access', icon: 'grid' },
   { id: 'pool', label: 'Question bank', caption: 'Browse content', icon: 'book' },
+  { id: 'questionSets', label: 'Model tests & papers', caption: 'Private-university sets into exams', icon: 'exam' },
   { id: 'exams', label: 'Exam operations', caption: 'Schedule and monitor', icon: 'exam' },
   { id: 'telemetry', label: 'Exam results', caption: 'Submissions and merit', icon: 'chart' },
   { id: 'review', label: 'Review queue', caption: 'Quality decisions', icon: 'edit' },
@@ -1068,6 +1070,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
 
             {activeTab === 'billing' && <BillingVerificationTab staffRole={staffUser.role} />}
             {activeTab === 'mentoring' && <div className="space-y-5"><AiStudioPanel defaultMode="mentor" /><MentorInboxTab /></div>}
+            {activeTab === 'questionSets' && <QuestionSetsTab />}
 
             {activeTab === 'support' && <section className="space-y-5">
               <SectionIntro title="Learner support" detail="Search an exact phone number or user ID, then open a privacy-conscious case. Lookups and case updates are audited." />
