@@ -8,6 +8,9 @@ import {
   defaultModulesForRole,
   defaultWorkspaceTab,
   isStaffRole,
+  mapUiRoleToV2,
+  mapV2StaffRole,
+  STAFF_ROLES,
 } from '../src/lib/role-access.ts';
 
 const tabsFor = (role) => ADMIN_TAB_IDS.filter((tab) => canAccessAdminTab(role, tab));
@@ -20,7 +23,20 @@ test('staff roles only receive their assigned workspace sections', () => {
   assert.deepEqual(tabsFor('setter'), ['overview', 'authoring', 'pool', 'exams', 'analytics', 'coverage', 'universities', 'mentoring', 'questionSets']);
   assert.deepEqual(tabsFor('moderator'), ['overview', 'authoring', 'pool', 'exams', 'review', 'analytics', 'coverage', 'reports', 'aiReports', 'battleReports', 'universities', 'learners', 'mentoring', 'questionSets']);
   assert.deepEqual(tabsFor('scheduler'), ['overview', 'pool', 'exams', 'telemetry', 'analytics', 'incidents', 'coverage', 'notifications', 'universities', 'learners']);
-  assert.deepEqual(tabsFor('support'), ['support', 'learners', 'billing']);
+  assert.deepEqual(tabsFor('support'), ['support', 'reports', 'aiReports', 'battleReports', 'learners', 'billing', 'mentoring']);
+  assert.deepEqual(tabsFor('finance'), ['overview', 'analytics', 'learners', 'billing']);
+  assert.equal(canAccessAdminTab('admin', 'billing'), true);
+  assert.equal(canAccessAdminTab('admin', 'staff'), false);
+});
+
+test('all 8 real backend roles round-trip losslessly', () => {
+  assert.deepEqual([...STAFF_ROLES], [
+    'super_admin', 'admin', 'content_lead', 'question_setter', 'reviewer', 'support', 'finance', 'analyst',
+  ]);
+  for (const role of STAFF_ROLES) {
+    assert.equal(mapV2StaffRole(role), role);
+    assert.equal(mapUiRoleToV2(role), role);
+  }
 });
 
 test('unknown roles and tabs are denied', () => {

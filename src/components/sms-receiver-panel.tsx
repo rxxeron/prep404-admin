@@ -70,6 +70,21 @@ export const SmsReceiverPanel: React.FC = () => {
     }
   };
 
+  const handleResetKey = async (id: string, deviceLabel: string) => {
+    if (!window.confirm(`Reset key for "${deviceLabel}"? The old token will stop working immediately and you must paste the new token into the phone.`)) {
+      return;
+    }
+    setError(null);
+    setCreatedToken(null);
+    try {
+      const res = await AdminApiClient.resetSmsDeviceKey(id);
+      setCreatedToken(res.token);
+      await loadAll();
+    } catch (err: any) {
+      setError(err?.message || 'Unable to reset receiver device key');
+    }
+  };
+
   const copyToken = async () => {
     if (!createdToken) return;
     try {
@@ -220,13 +235,22 @@ export const SmsReceiverPanel: React.FC = () => {
                   </td>
                   <td className="px-4 py-3 text-right">
                     {d.is_active && (
-                      <button
-                        type="button"
-                        onClick={() => void handleDisable(d.id)}
-                        className="min-h-11 rounded-lg border border-rose-400/30 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
-                      >
-                        Disable
-                      </button>
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleResetKey(d.id, d.label)}
+                          className="min-h-11 rounded-lg border border-amber-400/30 px-3 text-xs font-semibold text-amber-200 hover:bg-amber-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                        >
+                          Reset key
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDisable(d.id)}
+                          className="min-h-11 rounded-lg border border-rose-400/30 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                        >
+                          Disable
+                        </button>
+                      </div>
                     )}
                   </td>
                 </tr>

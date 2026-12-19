@@ -5,7 +5,16 @@ import { AdminApiClient } from '../lib/api-client';
 import { defaultModulesForRole, STAFF_MODULE_PERMISSIONS } from '../lib/role-access';
 import { StaffDirectoryEntry, StaffModulePermission, StaffRole } from '../types/admin';
 
-const roles: StaffRole[] = ['setter', 'moderator', 'scheduler', 'support', 'super_admin'];
+const roles: StaffRole[] = [
+  'super_admin',
+  'admin',
+  'content_lead',
+  'question_setter',
+  'reviewer',
+  'support',
+  'finance',
+  'analyst',
+];
 type EditDraft = {
   username: string;
   fullName: string;
@@ -91,7 +100,7 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<StaffRole>('setter');
+  const [role, setRole] = useState<StaffRole>('question_setter');
   const [createPermissions, setCreatePermissions] = useState<StaffModulePermission[] | null>(null);
   const [password, setPassword] = useState('');
   const [resetTarget, setResetTarget] = useState<string | null>(null);
