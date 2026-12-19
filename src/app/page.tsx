@@ -22,6 +22,7 @@ import { UniversityAcademicsTab } from '../components/university-academics-tab';
 import { LearnersDirectoryTab } from '../components/learners-directory-tab';
 import { BillingVerificationTab } from '../components/billing-verification-tab';
 import { MentorInboxTab } from '../components/mentor-inbox-tab';
+import { AiStudioPanel } from '../components/ai-studio-panel';
 import { InspectorSheet } from '../components/inspector-sheet';
 import { adminPathForTab, canAccessAdminTab, defaultWorkspaceTab, EXAM_SCHEDULER_ROLES, QUESTION_AUTHOR_ROLES, REVIEW_ROLES, type AdminTab } from '../lib/role-access';
 
@@ -1013,6 +1014,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                   Bulk Ingest (CSV / JSON)
                 </button>
               </div>
+              <AiStudioPanel defaultMode="blueprint" />
               <QuestionBuilderForm onSave={handleSaveQuestion} isLoading={isSavingQuestion} />
             </section>}
 
@@ -1191,7 +1193,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             {activeTab === 'learners' && <LearnersDirectoryTab />}
 
             {activeTab === 'billing' && <BillingVerificationTab staffRole={staffUser.role} />}
-            {activeTab === 'mentoring' && <MentorInboxTab />}
+            {activeTab === 'mentoring' && <div className="space-y-5"><AiStudioPanel defaultMode="mentor" /><MentorInboxTab /></div>}
 
             {activeTab === 'support' && <section className="space-y-5">
               <SectionIntro title="Learner support" detail="Search an exact phone number or user ID, then open a privacy-conscious case. Lookups and case updates are audited." />

@@ -2376,4 +2376,95 @@ export class AdminApiClient {
     });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to update incident'));
   }
+
+  static async fetchAiBlueprints(): Promise<{
+    noRepeatWindowDays: number;
+    blueprints: Array<{
+      code: string;
+      name: string;
+      negativeMark: number;
+      subjects: Array<{ subject: string; weightPercent: number; marksPerQuestion: number }>;
+    }>;
+  }> {
+    const res = await fetch(`${BASE_URL}/api/v2/ai/blueprints`, { headers: this.getHeaders(false) });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to load AI blueprints'));
+    return res.json();
+  }
+
+  static async generateBlueprintQuestions(input: {
+    universityCode: string;
+    totalQuestions: number;
+    difficulty: 'easy' | 'medium' | 'hard';
+    language: 'bn' | 'en' | 'mixed';
+  }): Promise<{
+    universityCode: string;
+    universityName: string;
+    negativeMark: number;
+    noRepeatWindowDays: number;
+    skippedRepeats: number;
+    questions: Array<{
+      id: string;
+      subject: string;
+      topic?: string | null;
+      stem: string;
+      options: Array<{ body: string; isCorrect: boolean }>;
+      explanation: string;
+      marksPerQuestion: number;
+    }>;
+  }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/ai/generate-blueprint-questions`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(input),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to generate blueprint questions'));
+    return res.json();
+  }
+
+  static async crosscheckQuestion(input: {
+    stem: string;
+    options: string[];
+    claimedCorrectIndex: number;
+    subjectName?: string;
+  }): Promise<{
+    status: 'pass' | 'flag' | 'conflict';
+    agreement: boolean;
+    claimedCorrectIndex: number;
+    aiDerivedIndex: number | null;
+    confidence: number;
+    issues: string[];
+    suggestedFix: string;
+    model: string;
+  }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/ai/crosscheck-question`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(input),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to cross-check question'));
+    return res.json();
+  }
+
+  static async mentorAssist(input: {
+    mode: 'draft' | 'verify';
+    learnerQuestion: string;
+    questionContext?: string;
+    mentorDraftReply?: string;
+    subjectName?: string;
+  }): Promise<{
+    mode: 'draft' | 'verify';
+    suggestedReply?: string;
+    approved?: boolean;
+    issues?: string[];
+    improvedReply?: string;
+    model: string;
+  }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/ai/mentor-assist`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(input),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to run mentor AI assistant'));
+    return res.json();
+  }
 }
