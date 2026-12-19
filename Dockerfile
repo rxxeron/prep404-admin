@@ -16,7 +16,7 @@ COPY . .
 
 # Bake public client config into the Next.js bundle at build time
 ARG NEXT_PUBLIC_API_URL=http://localhost:4140
-ARG NEXT_PUBLIC_GRAFANA_URL=https://grafana.prep404.app/d/prep404-ai-gateway-overview
+ARG NEXT_PUBLIC_GRAFANA_URL=https://api.prep404.app/grafana/d/prep404-ai-gateway-overview?orgId=1&kiosk&theme=dark&refresh=15s
 ARG NEXT_PUBLIC_SUPABASE_URL=
 ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
