@@ -139,7 +139,11 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
     }
   }, [statusFilter, search]);
 
+  const settingsBusyRef = useRef(false);
   const loadSettings = useCallback(async () => {
+    // a second answer arriving later would replace what the admin has typed since the first
+    if (settingsBusyRef.current) return;
+    settingsBusyRef.current = true;
     try {
       const data = await AdminApiClient.fetchBillingSettings();
       setSettings(data);
@@ -147,22 +151,28 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
     } catch {
       // Numbers never saved still load (as blanks); this is a failed request, so the form must not be saved over them
       setSettingsState('failed');
+    } finally {
+      settingsBusyRef.current = false;
     }
   }, []);
 
+  const queueReqRef = useRef(0);
   const loadReviewQueue = useCallback(async () => {
+    const reqId = ++queueReqRef.current;
     setReviewLoading(true);
     setReviewError(null);
     try {
       const items = await AdminApiClient.fetchBillingReviewQueue();
+      if (queueReqRef.current !== reqId) return;
       setReviewQueue(items);
       setQueueState('ready');
     } catch (err: any) {
+      if (queueReqRef.current !== reqId) return;
       setReviewQueue([]);
       setQueueState('failed');
       setReviewError(err?.message || 'Unable to load second-approver review queue');
     } finally {
-      setReviewLoading(false);
+      if (queueReqRef.current === reqId) setReviewLoading(false);
     }
   }, []);
 

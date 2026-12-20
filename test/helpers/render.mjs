@@ -1,4 +1,5 @@
 // Renders the real .tsx screens in node:test: TypeScript compiles them on import, jsdom supplies the page.
+import { afterEach } from 'node:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -41,12 +42,20 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
 export const refused = () => json(403, { error: 'forbidden', message: 'staff role required' });
 export const answer = (body) => json(200, body);
 
+// a page left mounted by a failed test can keep polling, and the run would never end
+const mounted = new Set();
+afterEach(async () => { for (const unmount of mounted) await unmount(); });
+
 /** Mounts a component with `api(path)` as the server; `settle` waits for its debounced loads. */
 export async function mount(Component, props, api) {
   globalThis.fetch = async (input, init) => api(String(input?.url ?? input), init);
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
   const settle = (ms = 400) => act(() => new Promise((done) => setTimeout(done, ms)));
+  const unmount = async () => {
+    if (mounted.delete(unmount)) await act(async () => { root.unmount(); host.remove(); });
+  };
+  mounted.add(unmount);
   await act(async () => root.render(createElement(Component, props)));
   await settle();
   return {
@@ -62,6 +71,6 @@ export async function mount(Component, props, api) {
     }),
     submit: (form) => act(async () => { form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })); }),
     setApi: (next) => { globalThis.fetch = async (input, init) => next(String(input?.url ?? input), init); },
-    unmount: () => act(async () => { root.unmount(); host.remove(); }),
+    unmount,
   };
 }

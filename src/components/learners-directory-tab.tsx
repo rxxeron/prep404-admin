@@ -1,4 +1,4 @@
-import { emptyMessage, type LoadState } from '../lib/load-state';
+import { emptyMessage, shown, type LoadState } from '../lib/load-state';
 import React, { useState, useEffect } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 
@@ -215,7 +215,7 @@ export const LearnersDirectoryTab: React.FC = () => {
       {/* Pagination Bar */}
       {totalLearners > 30 && (
         <div className="flex items-center justify-between text-xs text-slate-400 pt-2">
-          <span>Showing {page * 30 + 1}–{Math.min((page + 1) * 30, totalLearners)} of {totalLearners.toLocaleString()} candidates</span>
+          <span>Showing {shown(listState, `${page * 30 + 1}–${Math.min((page + 1) * 30, totalLearners)}`)} of {shown(listState, totalLearners.toLocaleString())} candidates</span>
           <div className="flex gap-2">
             <button
               disabled={page === 0}

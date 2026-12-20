@@ -86,3 +86,64 @@ for (const [file, name, props, empty, button, claim] of [
     await ui.unmount();
   });
 }
+
+test('Learners: the page footer does not keep an old range after a failed reload', async () => {
+  const { LearnersDirectoryTab } = await load('learners-directory-tab');
+  const ui = await mount(LearnersDirectoryTab, {}, () => answer({ learners: [], total: 90 }));
+  assert.match(ui.text(), /Showing 1–30 of 90 candidates/);
+  ui.setApi(refused);
+  await ui.click(ui.button('Next'));
+  assert.match(ui.text(), /Showing — of — candidates/);
+  assert.equal(ui.button('Previous').disabled, false);
+  await ui.unmount();
+});
+
+test('Universities: the target count is a dash when targets fail to load', async () => {
+  const { UniversityAcademicsTab } = await load('university-academics-tab');
+  const ui = await mount(UniversityAcademicsTab, {}, refused);
+  assert.match(ui.text(), /\(— Target Preferences\)/);
+  await ui.unmount();
+});
+
+test('Monitoring: metrics that answer with nothing are a real zero', async () => {
+  const { ObservabilityPanel } = await load('observability-panel');
+  const ui = await mount(ObservabilityPanel, {}, (url) => (/management\/ai\/prometheus/.test(url) ? new Response('') : refused()));
+  assert.match(ui.text(), /AI Requests & P950/);
+  await ui.unmount();
+});
+
+test('Mentor inbox: a new filter says loading, not "Nothing here", until it answers', async () => {
+  const { MentorInboxTab } = await load('mentor-inbox-tab');
+  const ui = await mount(MentorInboxTab, {}, () => answer({ requests: [], stats: {} }));
+  ui.setApi(() => new Promise(() => {}));
+  await ui.click([...ui.host.querySelectorAll('[role=tab]')].find((t) => t.getAttribute('aria-selected') !== 'true'));
+  assert.doesNotMatch(ui.text(), /Nothing here/);
+  assert.match(ui.text(), /Loading mentor requests/);
+  await ui.unmount();
+});
+
+test('Payments: an older queue request that fails late does not wipe the newer answer', async () => {
+  const { BillingVerificationTab } = await load('billing-verification-tab');
+  const queue = [];
+  const ui = await mount(BillingVerificationTab, {}, (url) =>
+    (/billing\/review$/.test(url) ? new Promise((done) => queue.push(done)) : answer({ payments: [], summary: {}, items: [] })));
+  await ui.click(ui.button('Waiting for 2nd Person'));
+  assert.equal(queue.length, 2);
+  queue[1](answer({ items: [], payments: [] }));
+  await ui.settle(50);
+  queue[0](refused());
+  await ui.settle(50);
+  assert.match(ui.text(), /Waiting for 2nd Person \(0\)/);
+  await ui.unmount();
+});
+
+test('Payments: opening or retrying the numbers form never runs two loads at once', async () => {
+  const { BillingVerificationTab } = await load('billing-verification-tab');
+  const ui = await mount(BillingVerificationTab, { staffRole: 'super_admin' }, refused);
+  let calls = 0;
+  ui.setApi((url) => { if (/app-config/.test(url)) calls += 1; return new Promise(() => {}); });
+  await ui.click(ui.button('Configure bKash / Nagad'));
+  await ui.click(ui.button('Try again'));
+  assert.equal(calls, 1);
+  await ui.unmount();
+});

@@ -64,7 +64,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
   const [iframeKey, setIframeKey] = useState(0);
 
   // Prometheus state
-  const [promRaw, setPromRaw] = useState('');
+  const [promRaw, setPromRaw] = useState<string | null>(null);
   const [promError, setPromError] = useState<string | null>(null);
   const [promFilter, setPromFilter] = useState('');
   const [showRawProm, setShowRawProm] = useState(false);
@@ -126,10 +126,10 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
   }, [autoRefresh, loadAll]);
 
   // a source that never answered is unknown, not zero
-  const stateOf = (data: unknown): LoadState => (data ? 'ready' : lastRefreshed ? 'failed' : 'loading');
+  const stateOf = (data: unknown): LoadState => (data != null ? 'ready' : lastRefreshed ? 'failed' : 'loading');
   const metricsState = stateOf(promRaw);
   const posthogState = stateOf(posthogData);
-  const parsedMetrics = useMemo(() => parsePrometheusText(promRaw), [promRaw]);
+  const parsedMetrics = useMemo(() => parsePrometheusText(promRaw ?? ''), [promRaw]);
   const kpis = useMemo(() => {
     const totalReq = sumMetric(parsedMetrics, 'prep404_ai_requests_total');
     const errorReq = sumMetric(parsedMetrics, 'prep404_ai_errors_total');

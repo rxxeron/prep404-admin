@@ -415,7 +415,7 @@ export const UniversityAcademicsTab: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-white">
-              Candidate Target Distribution ({targets.length} Target Preferences)
+              Candidate Target Distribution ({shown(targetsState, targets.length)} Target Preferences)
             </h3>
             <button
               onClick={loadTargets}
@@ -926,7 +926,7 @@ export const UniversityAcademicsTab: React.FC = () => {
           {/* Pagination */}
           {instTotal > 30 && (
             <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>Showing {instPage * 30 + 1}–{Math.min((instPage + 1) * 30, instTotal)} of {instTotal.toLocaleString()}</span>
+              <span>Showing {shown(instState, `${instPage * 30 + 1}–${Math.min((instPage + 1) * 30, instTotal)}`)} of {shown(instState, instTotal.toLocaleString())}</span>
               <div className="flex gap-2">
                 <button
                   disabled={instPage === 0}

@@ -37,6 +37,7 @@ export const MentorInboxTab: React.FC = () => {
 
   const load = useCallback(async () => {
     const reqId = ++listReqRef.current;
+    setListState('loading');
     setError(null);
     try {
       const res = await AdminApiClient.fetchMentorRequests(filter);
