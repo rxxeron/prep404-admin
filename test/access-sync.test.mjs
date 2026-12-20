@@ -9,7 +9,9 @@ const server = (me, resyncStatus = 200) => {
   const calls = [];
   const f = async (url, init) => {
     calls.push(`${init?.method || 'GET'} ${new URL(url).pathname} ${init.headers.Authorization}`);
-    return url.endsWith('/resync') ? res({ signInAgain: true }, resyncStatus) : res(me);
+    if (url.endsWith('/resync')) return res({ signInAgain: true }, resyncStatus);
+    // a token issued after the resync carries the repaired role
+    return res(init.headers.Authorization === 'Bearer new' ? { ...me, sessionInSync: true } : me);
   };
   return { f, calls };
 };
@@ -20,7 +22,14 @@ test('a stale staff sign-in is resynced and the refreshed token is used', async 
   const out = await ensureStaffAccessInSync('https://api.test', 'old', async () => { refreshed++; return 'new'; }, f);
   assert.deepEqual(out, { token: 'new', repaired: true });
   assert.equal(refreshed, 1);
-  assert.deepEqual(calls, ['GET /api/v2/staff/me Bearer old', 'POST /api/v2/staff/me/resync Bearer old']);
+  assert.deepEqual(calls, ['GET /api/v2/staff/me Bearer old', 'POST /api/v2/staff/me/resync Bearer old', 'GET /api/v2/staff/me Bearer new']);
+});
+
+test('a refresh that returns a token from before the resync is not reported as repaired', async () => {
+  const { f } = server({ isStaff: true, sessionInSync: false });
+  const out = await ensureStaffAccessInSync('https://api.test', 'old', async () => 'stale', f);
+  assert.equal(out.repaired, false);
+  assert.match(out.error, /Sign out and sign in again/);
 });
 
 test('an accepted sign-in, a non-staff account or an older server is left alone', async () => {

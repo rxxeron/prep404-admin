@@ -29,6 +29,10 @@ export async function ensureStaffAccessInSync(
     if (!r.ok) return { token, repaired: false, error: 'Your staff access could not be refreshed. Sign out and sign in again, or ask a super admin.' };
     const fresh = await refresh();
     if (!fresh) return { token, repaired: false, error: 'Your staff access was updated. Sign out and sign in again to use it.' };
+    // a refresh already in flight can hand back a token from before the resync: confirm the new one is accepted
+    const check = await doFetch(`${baseUrl}/api/v2/staff/me`, { headers: { Accept: 'application/json', Authorization: `Bearer ${fresh}` } });
+    const after = check.ok ? await check.json() : null;
+    if (after?.sessionInSync === false) return { token: fresh, repaired: false, error: 'Your staff access was updated. Sign out and sign in again to use it.' };
     return { token: fresh, repaired: true };
   } catch {
     return { token, repaired: false, error: 'Your staff access could not be refreshed. Sign out and sign in again, or ask a super admin.' };

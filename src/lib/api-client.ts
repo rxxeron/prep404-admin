@@ -168,7 +168,7 @@ export class AdminApiClient {
   }
 
   /** A stale staff sign-in is repaired here, before any page asks for data (see access-sync.ts). */
-  private static async syncedSession(session: Session): Promise<Session> {
+  static async syncedSession(session: Session): Promise<Session> {
     const supabase = getSupabaseBrowserClient();
     let fresh: Session | null = null;
     const out = await ensureStaffAccessInSync(BASE_URL, session.access_token, async () => {
