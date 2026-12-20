@@ -43,7 +43,7 @@ export const answer = (body) => json(200, body);
 
 /** Mounts a component with `api(path)` as the server; `settle` waits for its debounced loads. */
 export async function mount(Component, props, api) {
-  globalThis.fetch = async (input) => api(String(input?.url ?? input));
+  globalThis.fetch = async (input, init) => api(String(input?.url ?? input), init);
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
   const settle = (ms = 400) => act(() => new Promise((done) => setTimeout(done, ms)));
@@ -55,7 +55,13 @@ export async function mount(Component, props, api) {
     text: () => host.textContent.replace(/\s+/g, ' '),
     button: (label) => [...host.querySelectorAll('button')].find((b) => b.textContent.includes(label)),
     click: async (el) => { await act(async () => el.click()); await settle(); },
-    setApi: (next) => { globalThis.fetch = async (input) => next(String(input?.url ?? input)); },
+    /** Sets a controlled input or select the way typing does. */
+    fill: (el, value) => act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value);
+      el.dispatchEvent(new dom.window.Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    }),
+    submit: (form) => act(async () => { form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })); }),
+    setApi: (next) => { globalThis.fetch = async (input, init) => next(String(input?.url ?? input), init); },
     unmount: () => act(async () => { root.unmount(); host.remove(); }),
   };
 }

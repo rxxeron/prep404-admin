@@ -748,7 +748,7 @@ export const CohortsPlansPanel: React.FC = () => {
             {membersError && (
               <p role="alert" className="py-3 text-center text-xs text-rose-200">{membersError}</p>
             )}
-            {!membersError && cohortState === 'ready' && members.length === 0 && (
+            {!membersError && (selectedCohort || cohortState === 'ready') && members.length === 0 && (
               <p className="py-4 text-center text-xs text-slate-400">No members in this cohort yet.</p>
             )}
             {members.map((m) => (

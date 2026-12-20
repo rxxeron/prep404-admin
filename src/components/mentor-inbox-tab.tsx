@@ -32,6 +32,8 @@ export const MentorInboxTab: React.FC = () => {
 
   const [listState, setListState] = useState<LoadState>('loading');
   const listReqRef = React.useRef(0);
+  // a save can finish after the filter changed, so it reloads through the latest callback
+  const loadRef = React.useRef<() => Promise<void>>(async () => {});
 
   const load = useCallback(async () => {
     const reqId = ++listReqRef.current;
@@ -52,6 +54,7 @@ export const MentorInboxTab: React.FC = () => {
   }, [filter]);
 
   useEffect(() => {
+    loadRef.current = load;
     void load();
   }, [load]);
 
@@ -73,7 +76,7 @@ export const MentorInboxTab: React.FC = () => {
     try {
       await AdminApiClient.mentorAction(selected.id, action, action === 'reply' ? draft.trim() : undefined);
       if (action === 'reply') setDraft('');
-      await load();
+      await loadRef.current();
       if (action === 'close') setSelected(null);
       else {
         setMessages(await AdminApiClient.fetchMentorMessages(selected.id));

@@ -12,6 +12,8 @@ export const UniversityAcademicsTab: React.FC = () => {
   const [unisState, setUnisState] = useState<LoadState>('loading');
   const [instState, setInstState] = useState<LoadState>('loading');
   const instReqRef = React.useRef(0);
+  // a save can finish after the filter changed, so it reloads through the latest callback
+  const loadInstRef = React.useRef<() => Promise<void>>(async () => {});
 
   // Universities state
   const [universities, setUniversities] = useState<any[]>([]);
@@ -125,6 +127,9 @@ export const UniversityAcademicsTab: React.FC = () => {
       if (instReqRef.current === reqId) setInstLoading(false);
     }
   };
+  useEffect(() => {
+    loadInstRef.current = loadInstitutions;
+  });
 
   useEffect(() => {
     if (subTab === 'targets') loadTargets();
@@ -348,7 +353,7 @@ export const UniversityAcademicsTab: React.FC = () => {
       }
       setEditingInst(null);
       setIsCreatingInst(false);
-      await loadInstitutions();
+      await loadInstRef.current();
     } catch (err: any) {
       setActionError(err.message || 'Failed to save institution');
     }

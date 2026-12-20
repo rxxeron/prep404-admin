@@ -37,6 +37,8 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
   const [queueState, setQueueState] = useState<LoadState>('loading');
   const [settingsState, setSettingsState] = useState<LoadState>('loading');
   const txReqRef = useRef(0);
+  // a save can finish after the filter changed, so it reloads through the latest callback
+  const loadTxRef = useRef<() => Promise<void>>(async () => {});
   const [summary, setSummary] = useState<BillingSummary>({
     pendingCount: 0,
     verifiedCount: 0,
@@ -91,7 +93,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
         setNotice(`Linked ${tx.invoiceNumber} to ${sms.wallet} SMS ${sms.trxId} and activated ${tx.planName || tx.planSlug}.`);
       }
       closeSmsCandidates();
-      await Promise.all([loadTransactions(), loadReviewQueue()]);
+      await Promise.all([loadTxRef.current(), loadReviewQueue()]);
     } catch (err: any) {
       setError(err?.message || 'Unable to link SMS');
     } finally {
@@ -165,6 +167,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
   }, []);
 
   useEffect(() => {
+    loadTxRef.current = loadTransactions;
     const timer = setTimeout(() => {
       void loadTransactions();
     }, 200);
@@ -188,7 +191,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
       } else {
         setNotice(`Verified ${tx.invoiceNumber} (${tx.providerTrxId || 'N/A'}) and activated ${tx.planName || tx.planSlug}.`);
       }
-      await Promise.all([loadTransactions(), loadReviewQueue()]);
+      await Promise.all([loadTxRef.current(), loadReviewQueue()]);
     } catch (err: any) {
       setError(err?.message || 'Verification failed');
     } finally {
@@ -213,7 +216,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
       } else {
         setNotice(`Rejected ${tx.invoiceNumber}.`);
       }
-      await Promise.all([loadTransactions(), loadReviewQueue()]);
+      await Promise.all([loadTxRef.current(), loadReviewQueue()]);
     } catch (err: any) {
       setError(err?.message || 'Rejection failed');
     } finally {
@@ -244,7 +247,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
         );
         setNotice(`Confirmed SMS link for ${item.providerTxnId || item.id.slice(0, 8)} (৳ ${item.amountBdt}) — payment settled.`);
       }
-      await Promise.all([loadTransactions(), loadReviewQueue()]);
+      await Promise.all([loadTxRef.current(), loadReviewQueue()]);
     } catch (err: any) {
       setError(err?.message || 'Unable to confirm second approval');
     } finally {
@@ -259,7 +262,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
     try {
       await AdminApiClient.withdrawBillingDecision(item.id);
       setNotice(`Proposal withdrawn for ${item.providerTxnId || item.id.slice(0, 8)} — payment returned to Needs Review.`);
-      await Promise.all([loadTransactions(), loadReviewQueue()]);
+      await Promise.all([loadTxRef.current(), loadReviewQueue()]);
     } catch (err: any) {
       setError(err?.message || 'Unable to withdraw proposal');
     } finally {

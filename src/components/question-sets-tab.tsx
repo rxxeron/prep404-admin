@@ -47,6 +47,8 @@ export const QuestionSetsTab: React.FC = () => {
 
   const [listState, setListState] = useState<LoadState>('loading');
   const listReqRef = React.useRef(0);
+  // a save can finish after the filter changed, so it reloads through the latest callback
+  const loadRef = React.useRef<() => Promise<void>>(async () => {});
 
   const load = useCallback(async () => {
     const reqId = ++listReqRef.current;
@@ -63,7 +65,7 @@ export const QuestionSetsTab: React.FC = () => {
       setError(err?.message || 'Unable to load question sets');
     }
   }, [instFilter, kindFilter]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { loadRef.current = load; void load(); }, [load]);
 
   const run = async (fn: () => Promise<string>) => {
     setBusy(true); setError(null); setNotice(null);
@@ -86,7 +88,7 @@ export const QuestionSetsTab: React.FC = () => {
     if (empty) { setError(`Section "${empty.title}" has no question ids`); return; }
     void run(async () => {
       const r = await AdminApiClient.saveQuestionSet(draft.code.trim(), body);
-      setDraft(null); await load();
+      setDraft(null); await loadRef.current();
       return `Saved ${r.code}: ${r.questionCount} questions.`;
     });
   };

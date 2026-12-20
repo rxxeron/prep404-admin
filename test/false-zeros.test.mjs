@@ -70,3 +70,19 @@ test('Monitoring shows dashes when its sources don’t answer', async () => {
   assert.doesNotMatch(ui.text(), /No behavior events recorded|No service probes returned/);
   await ui.unmount();
 });
+
+for (const [file, name, props, empty, button, claim] of [
+  ['staff-directory', 'StaffDirectory', { currentEmail: 'qa@example.test' }, { staff: [], items: [], members: [] }, 'Refresh directory', /No database-managed staff accounts yet/],
+  ['cohorts-plans-panel', 'CohortsPlansPanel', {}, { batches: [], plans: [], cohorts: [], items: [] }, 'Reload', /No cohorts yet/],
+  ['university-academics-tab', 'UniversityAcademicsTab', {}, { items: [], summary: [], institutions: [], targets: [] }, 'Refresh', /No student target preferences recorded yet/],
+]) {
+  test(`${name}: an empty list whose refresh fails no longer claims to be empty`, async () => {
+    const ui = await mount((await load(file))[name], props, () => answer(empty));
+    assert.match(ui.text(), claim);
+    ui.setApi(refused);
+    await ui.click(ui.button(button));
+    assert.doesNotMatch(ui.text(), claim);
+    assert.match(ui.text(), UNKNOWN);
+    await ui.unmount();
+  });
+}
