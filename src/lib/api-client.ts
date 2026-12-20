@@ -145,6 +145,11 @@ async function parseError(res: Response, fallback: string): Promise<string> {
   return data.message || data.error || fallback;
 }
 
+/** Thrown when the user signed out while their staff access was being checked. */
+export class SignedOutDuringSync extends Error {
+  constructor() { super('Signed out while staff access was being checked.'); }
+}
+
 export class AdminApiClient {
   private static token: string | null = null;
   private static currentRole: string = '';
@@ -167,15 +172,20 @@ export class AdminApiClient {
     this.catalogCache = null;
   }
 
+  /** Bumped by logout, so a sync still waiting when the user signs out cannot bring the session back. */
+  private static authEpoch = 0;
+
   /** A stale staff sign-in is repaired here, before any page asks for data (see access-sync.ts). */
   static async syncedSession(session: Session): Promise<Session> {
     const supabase = getSupabaseBrowserClient();
+    const epoch = this.authEpoch;
     let fresh: Session | null = null;
     const out = await ensureStaffAccessInSync(BASE_URL, session.access_token, async () => {
       const { data } = await supabase.auth.refreshSession();
       fresh = data.session ?? null;
       return fresh?.access_token ?? null;
     });
+    if (this.authEpoch !== epoch) throw new SignedOutDuringSync();
     if (out.error) console.warn(out.error);
     return out.repaired && fresh ? fresh : session;
   }
@@ -207,7 +217,8 @@ export class AdminApiClient {
       }
       try {
         return this.setSessionFromSupabase(await this.syncedSession(data.session));
-      } catch {
+      } catch (e) {
+        if (e instanceof SignedOutDuringSync) return null;   // logout already cleaned up; don't touch a newer session
         await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
         this.clearAuth();
         return null;
@@ -280,12 +291,13 @@ export class AdminApiClient {
       }
       return user;
     } catch (roleError) {
-      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+      if (!(roleError instanceof SignedOutDuringSync)) await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
       throw roleError;
     }
   }
 
   static async logout(): Promise<void> {
+    this.authEpoch++;
     try {
       const supabase = getSupabaseBrowserClient();
       await supabase.auth.signOut();

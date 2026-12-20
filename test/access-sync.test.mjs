@@ -43,7 +43,9 @@ test('an accepted sign-in, a non-staff account or an older server is left alone'
 
 test('a failed resync keeps the old token and says what to do', async () => {
   const { f } = server({ isStaff: true, sessionInSync: false }, 502);
-  const out = await ensureStaffAccessInSync('https://api.test', 'old', async () => assert.fail('no refresh'), f);
+  let refreshed = 0;
+  const out = await ensureStaffAccessInSync('https://api.test', 'old', async () => { refreshed++; return 'new'; }, f);
+  assert.equal(refreshed, 0, 'no refresh after a failed resync');
   assert.equal(out.token, 'old');
   assert.match(out.error, /Sign out and sign in again/);
 });
