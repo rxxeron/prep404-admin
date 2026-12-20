@@ -11,6 +11,8 @@ export function EducatorApplicationsTab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // a failed action is shown on its row; `error` is only for the list itself not loading
+  const [rowError, setRowError] = useState<{ key: string; text: string } | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [reasonDrafts, setReasonDrafts] = useState<Record<string, string>>({});
   const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
@@ -39,11 +41,11 @@ export function EducatorApplicationsTab() {
     const key = `${item.user_id}:${item.role}`;
     const reason = (reasonDrafts[key] || '').trim();
     if (nextStatus !== 'approved' && !reason) {
-      setError(`Please enter a short reason before marking ${item.display_name} as ${nextStatus}.`);
+      setRowError({ key, text: `Please enter a short reason before marking ${item.display_name} as ${nextStatus}.` });
       return;
     }
     setBusyKey(key);
-    setError(null);
+    setRowError(null);
     setNotice(null);
     try {
       await AdminApiClient.decideEducatorApplication(item.user_id, item.role, nextStatus, reason || undefined);
@@ -51,7 +53,7 @@ export function EducatorApplicationsTab() {
       setReasonDrafts((prev) => ({ ...prev, [key]: '' }));
       await load();
     } catch (err: any) {
-      setError(err?.message || 'Unable to update educator application');
+      setRowError({ key, text: err?.message || 'Unable to update educator application' });
     } finally {
       setBusyKey(null);
     }
@@ -60,15 +62,19 @@ export function EducatorApplicationsTab() {
   const rename = async (item: any) => {
     const key = `${item.user_id}:${item.role}`;
     const name = (nameDrafts[key] ?? '').trim();
-    if (name.length < 2) { setError('A name needs at least 2 characters.'); return; }
-    setBusyKey(key); setError(null); setNotice(null);
+    if (name.length < 2) { setRowError({ key, text: 'A name needs at least 2 characters.' }); return; }
+    setBusyKey(key); setRowError(null); setNotice(null);
     try {
       await AdminApiClient.renameEducator(item.user_id, item.role, name);
       setNotice(`Renamed ${item.display_name} to ${name}.`);
-      setNameDrafts((prev) => { const next = { ...prev }; delete next[key]; return next; });
+      // keep anything typed while the save was on its way
+      setNameDrafts((prev) => {
+        if ((prev[key] ?? '').trim() !== name) return prev;
+        const next = { ...prev }; delete next[key]; return next;
+      });
       await load();
     } catch (err: any) {
-      setError(err?.message || 'Unable to change the name');
+      setRowError({ key, text: err?.message || 'Unable to change the name' });
     } finally {
       setBusyKey(null);
     }
@@ -160,6 +166,10 @@ export function EducatorApplicationsTab() {
                     </div>
                   </div>
                 </div>
+
+                {rowError?.key === key && (
+                  <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{rowError.text}</p>
+                )}
 
                 {(item.status === 'pending' || item.status === 'approved' || item.status === 'suspended') && (
                   <div className="flex flex-wrap items-end gap-2 border-t border-white/[0.06] pt-3">

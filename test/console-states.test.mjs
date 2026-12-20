@@ -62,3 +62,15 @@ test('an admin can rename an approved mentor', async () => {
   assert.deepEqual(sent, { path: '/api/v2/management/educators/u-m/mentor', body: { displayName: 'Prep404 QA Bot' } });
   assert.match(ui.text(), /Renamed QA E2E Bot to Prep404 QA Bot/);
 });
+
+test('a name that cannot be saved is reported on its row and the list stays', async () => {
+  const { EducatorApplicationsTab } = await load('educator-applications-tab');
+  const item = { user_id: 'u-m', role: 'mentor', status: 'approved', display_name: 'QA E2E Bot', languages: ['en'], subjects: [] };
+  const ui = await mount(EducatorApplicationsTab, {}, () => answer({ items: [item] }));
+  const input = [...ui.host.querySelectorAll('input')].find((i) => i.value === 'QA E2E Bot');
+  await ui.fill(input, 'A');
+  await ui.click(ui.button('Save name'));
+  assert.match(ui.text(), /A name needs at least 2 characters/);
+  assert.doesNotMatch(ui.text(), /Applications didn't load/);
+  assert.equal(input.isConnected && input.value, 'A', 'the draft stays for correcting');
+});
