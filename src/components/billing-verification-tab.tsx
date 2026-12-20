@@ -259,7 +259,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
     try {
       const updated = await AdminApiClient.saveBillingSettings(settings);
       setSettings(updated);
-      setNotice('Manual payment accounts and checkout mode saved.');
+      setNotice('Official receiving numbers saved.');
     } catch (err: any) {
       setError(err?.message || 'Unable to save payment settings');
     } finally {
@@ -521,30 +521,23 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
         <form onSubmit={handleSaveSettings} className="space-y-4 rounded-2xl border border-white/[0.09] bg-[#1F2937] p-5">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-semibold text-white">Official Receiving Numbers & Checkout Mode</h3>
+              <h3 className="text-sm font-semibold text-white">Official Receiving Numbers</h3>
               <p className="mt-0.5 text-xs text-slate-400">
-                Displayed on the public web checkout page. {isSuperAdmin ? 'Only super admins can edit these settings.' : 'Read-only for support role.'}
+                Displayed on the public web checkout page. {isSuperAdmin ? 'Only super admins can edit these numbers.' : 'Read-only for non-super-admin roles.'}
               </p>
             </div>
             <span className="rounded-lg border border-white/[0.08] bg-[#111827] px-2.5 py-1 text-[11px] font-mono text-slate-300">
-              mode: {settings.checkoutMode}
+              manual bKash/Nagad + auto SSLCommerz
             </span>
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">
-            <label className="block text-xs text-slate-300">
-              Checkout Mode
-              <select
-                disabled={!isSuperAdmin}
-                value={settings.checkoutMode}
-                onChange={(e) => setSettings({ ...settings, checkoutMode: e.target.value as BillingSettings['checkoutMode'] })}
-                className="mt-1.5 block h-10 w-full rounded-xl border border-white/[0.1] bg-[#111827] px-3 text-xs text-white disabled:opacity-60"
-              >
-                <option value="manual_trxid">manual_trxid (Require TrxID + Staff Verify)</option>
-                <option value="sandbox">sandbox (Dev/Test auto-activate)</option>
-                <option value="live_gateway">live_gateway (Webhook verified)</option>
-              </select>
-            </label>
+            <div className="rounded-xl border border-white/[0.08] bg-[#111827]/70 p-3 text-xs text-slate-300">
+              <div className="font-semibold text-white">Checkout Mode</div>
+              <p className="mt-1 text-[11px] text-slate-400">
+                Manual bKash/Nagad TrxID verification is always available. Online card/MFS checkout activates automatically when SSLCommerz credentials are configured on the backend.
+              </p>
+            </div>
             <label className="block text-xs text-slate-300">
               bKash Number
               <input
