@@ -187,10 +187,10 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                 {fleetStatus?.available ? 'AI Fleet Live' : 'Monitoring Active'}
               </span>
               {lastRefreshed && (
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">Updated {formatDate(lastRefreshed)}</span>
+                <span className="text-[11px] text-slate-400 dark:text-slate-400">Updated {formatDate(lastRefreshed)}</span>
               )}
             </div>
-            <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">
+            <p className="mt-1.5 text-xs text-slate-400 dark:text-slate-300">
               Compiled master view plus dedicated tabs for auth-proxied Grafana (no anonymous access), Prometheus targets &amp; metrics, Sentry errors, and PostHog learner behavior.
             </p>
           </div>
@@ -201,7 +201,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
               className={`min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
                 autoRefresh
                   ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200'
-                  : 'border-slate-300 bg-slate-100 text-slate-700 dark:border-white/[0.12] dark:bg-white/[0.03] dark:text-slate-300'
+                  : 'border-slate-300 bg-slate-100 text-slate-300 dark:border-white/[0.12] dark:bg-white/[0.03] dark:text-slate-300'
               }`}
             >
               Auto-refresh 15s: {autoRefresh ? 'ON' : 'OFF'}
@@ -242,7 +242,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                 {tab.badge && (
                   <span
                     className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono ${
-                      active ? 'bg-black/20 text-white' : 'bg-black/10 text-slate-700 dark:bg-white/10 dark:text-slate-300'
+                      active ? 'bg-black/20 text-white' : 'bg-black/10 text-slate-300 dark:bg-white/10 dark:text-slate-300'
                     }`}
                   >
                     {tab.badge}
@@ -261,9 +261,9 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
             <button
               type="button"
               onClick={() => setActiveTab('prometheus')}
-              className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left transition hover:border-[#FF7A36]/50 dark:border-white/[0.08] dark:bg-[#1F2937]"
+              className="min-h-11 rounded-2xl border border-slate-200/80 bg-white p-4 text-left transition hover:border-[#FF7A36]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] dark:border-white/[0.08] dark:bg-[#1F2937]"
             >
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Prometheus Targets</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">Prometheus Targets</p>
               <p className="mt-2 text-2xl font-extrabold text-[#2A1225] dark:text-white">
                 {promStatus ? `${promStatus.summary.targetsUp} / ${promStatus.summary.targetsTotal}` : '—'}
               </p>
@@ -275,13 +275,13 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
             <button
               type="button"
               onClick={() => setActiveTab('sentry')}
-              className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left transition hover:border-[#FF7A36]/50 dark:border-white/[0.08] dark:bg-[#1F2937]"
+              className="min-h-11 rounded-2xl border border-slate-200/80 bg-white p-4 text-left transition hover:border-[#FF7A36]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] dark:border-white/[0.08] dark:bg-[#1F2937]"
             >
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sentry Unresolved</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">Sentry Unresolved</p>
               <p className="mt-2 text-2xl font-extrabold text-[#2A1225] dark:text-white">
                 {sentryData ? sentryData.unresolvedCount : '—'}
               </p>
-              <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+              <p className="mt-1 text-xs text-slate-400 dark:text-slate-400">
                 {sentryData?.apiConnected ? `Connected (${sentryData.org})` : sentryData?.dsnConfigured ? 'DSN active · open Sentry tab' : 'Not configured'}
               </p>
             </button>
@@ -289,13 +289,13 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
             <button
               type="button"
               onClick={() => setActiveTab('posthog')}
-              className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left transition hover:border-[#FF7A36]/50 dark:border-white/[0.08] dark:bg-[#1F2937]"
+              className="min-h-11 rounded-2xl border border-slate-200/80 bg-white p-4 text-left transition hover:border-[#FF7A36]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] dark:border-white/[0.08] dark:bg-[#1F2937]"
             >
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Learners Active (7d)</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">Learners Active (7d)</p>
               <p className="mt-2 text-2xl font-extrabold text-[#2A1225] dark:text-white">
                 {posthogData?.summary?.active_learners_7d ?? 0}
               </p>
-              <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+              <p className="mt-1 text-xs text-slate-400 dark:text-slate-400">
                 Avg answer: {formatSec(posthogData?.summary?.avg_answer_ms)} · {posthogData?.summary?.events_7d ?? 0} events
               </p>
             </button>
@@ -303,13 +303,13 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
             <button
               type="button"
               onClick={() => setActiveTab('grafana')}
-              className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left transition hover:border-[#FF7A36]/50 dark:border-white/[0.08] dark:bg-[#1F2937]"
+              className="min-h-11 rounded-2xl border border-slate-200/80 bg-white p-4 text-left transition hover:border-[#FF7A36]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] dark:border-white/[0.08] dark:bg-[#1F2937]"
             >
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">AI Requests &amp; P95</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">AI Requests &amp; P95</p>
               <p className="mt-2 text-2xl font-extrabold text-[#2A1225] dark:text-white">
                 {kpis.totalReq.toLocaleString()}
               </p>
-              <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+              <p className="mt-1 text-xs text-slate-400 dark:text-slate-400">
                 Err {kpis.errorRate.toFixed(1)}% · Handover {kpis.handoverRate.toFixed(1)}% · P95 {formatSec(kpis.p95)}
               </p>
             </button>
@@ -319,10 +319,10 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-white/[0.08] dark:bg-[#1F2937]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3 dark:border-white/[0.08]">
               <h3 className="text-sm font-bold text-[#2A1225] dark:text-white">Microservices &amp; Gateway Readiness</h3>
-              <span className="text-xs text-slate-500 dark:text-slate-400">{probes.length} services checked</span>
+              <span className="text-xs text-slate-400 dark:text-slate-400">{probes.length} services checked</span>
             </div>
             {probes.length === 0 ? (
-              <p className="py-4 text-xs text-slate-500 dark:text-slate-400">No service probes returned yet.</p>
+              <p className="py-4 text-xs text-slate-400 dark:text-slate-400">No service probes returned yet.</p>
             ) : (
               <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                 {probes.map((probe: any) => {
@@ -334,7 +334,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                     >
                       <div>
                         <p className="text-xs font-bold text-[#2A1225] dark:text-white">{probe.service || probe.name}</p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="text-[11px] text-slate-400 dark:text-slate-400">
                           {probe.latencyMs != null ? `${probe.latencyMs}ms` : 'ready'}
                         </p>
                       </div>
@@ -359,7 +359,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
             <section className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-white/[0.08] dark:bg-[#1F2937]">
               <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 dark:border-white/[0.08]">
                 <h3 className="text-sm font-bold text-[#2A1225] dark:text-white">Top Learner Events (7d)</h3>
-                <button type="button" onClick={() => setActiveTab('posthog')} className="text-xs font-semibold text-[#FF7A36] hover:underline">
+                <button type="button" onClick={() => setActiveTab('posthog')} className="min-h-11 px-2 text-xs font-semibold text-[#FF7A36] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">
                   Open PostHog tab →
                 </button>
               </div>
@@ -367,13 +367,13 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                 {(posthogData?.topEvents || []).slice(0, 6).map((ev) => (
                   <div key={ev.event_name} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-[#111827]">
                     <span className="font-mono text-[#2A1225] dark:text-slate-200">{ev.event_name}</span>
-                    <span className="font-semibold text-slate-600 dark:text-slate-300">
+                    <span className="font-semibold text-slate-400 dark:text-slate-300">
                       {ev.count.toLocaleString()} ({ev.unique_users} users)
                     </span>
                   </div>
                 ))}
                 {(!posthogData?.topEvents || posthogData.topEvents.length === 0) && (
-                  <p className="py-3 text-xs text-slate-500 dark:text-slate-400">No behavior events recorded in the last 7 days yet.</p>
+                  <p className="py-3 text-xs text-slate-400 dark:text-slate-400">No behavior events recorded in the last 7 days yet.</p>
                 )}
               </div>
             </section>
@@ -381,7 +381,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
             <section className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-white/[0.08] dark:bg-[#1F2937]">
               <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 dark:border-white/[0.08]">
                 <h3 className="text-sm font-bold text-[#2A1225] dark:text-white">Sentry Error Health</h3>
-                <button type="button" onClick={() => setActiveTab('sentry')} className="text-xs font-semibold text-[#FF7A36] hover:underline">
+                <button type="button" onClick={() => setActiveTab('sentry')} className="min-h-11 px-2 text-xs font-semibold text-[#FF7A36] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">
                   Open Sentry tab →
                 </button>
               </div>
@@ -396,7 +396,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono font-bold text-rose-600 dark:text-rose-300">{issue.shortId}</span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">{issue.count} events</span>
+                      <span className="text-[11px] text-slate-400 dark:text-slate-400">{issue.count} events</span>
                     </div>
                     <p className="mt-0.5 truncate font-medium text-[#2A1225] dark:text-slate-200">{issue.title}</p>
                   </a>
@@ -418,7 +418,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-[#2A1225] dark:text-white">Grafana Dashboards (Authenticated Staff Proxy)</h3>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-400">
                 Anonymous access is disabled. Authenticated via Caddy forward_auth ({grafanaSessionUser || 'initializing session…'}).
               </p>
             </div>
@@ -426,7 +426,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
               <button
                 type="button"
                 onClick={() => setTallGrafana((v) => !v)}
-                className="min-h-11 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-[#2A1225] hover:bg-slate-50 dark:border-white/[0.12] dark:text-slate-200 dark:hover:bg-white/[0.06]"
+                className="min-h-11 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-[#2A1225] hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] dark:border-white/[0.12] dark:text-slate-200 dark:hover:bg-white/[0.06]"
               >
                 {tallGrafana ? 'Compact height' : 'Expand height'}
               </button>
@@ -444,7 +444,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
           {grafanaAuthError && (
             <div role="alert" className="mb-4 rounded-xl border border-rose-400/30 bg-rose-500/10 p-3.5 text-xs text-rose-700 dark:text-rose-200">
               {grafanaAuthError}{' '}
-              <button type="button" onClick={() => void ensureGrafanaSession()} className="ml-2 font-bold underline">
+              <button type="button" onClick={() => void ensureGrafanaSession()} className="ml-2 min-h-11 px-2 font-bold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">
                 Retry auth session
               </button>
             </div>
@@ -460,7 +460,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
               />
             </div>
           ) : (
-            <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-500 dark:border-white/[0.12] dark:text-slate-400">
+            <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400 dark:border-white/[0.12] dark:text-slate-400">
               Establishing authenticated Grafana staff session…
             </div>
           )}
@@ -479,7 +479,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
               { label: 'Latency P50 / P95', val: `${formatSec(kpis.p50)} / ${formatSec(kpis.p95)}` },
             ].map((item) => (
               <div key={item.label} className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-white/[0.08] dark:bg-[#1F2937]">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{item.label}</p>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">{item.label}</p>
                 <p className="mt-2 text-xl font-extrabold text-[#2A1225] dark:text-white">{item.val}</p>
               </div>
             ))}
@@ -489,7 +489,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
             <h3 className="text-sm font-bold text-[#2A1225] dark:text-white">Active Prometheus Scrape Targets</h3>
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 text-[11px] uppercase text-slate-500 dark:border-white/[0.08] dark:text-slate-400">
+                <thead className="border-b border-slate-200 text-[11px] uppercase text-slate-400 dark:border-white/[0.08] dark:text-slate-400">
                   <tr>
                     <th className="py-2 pr-4">Job</th>
                     <th className="py-2 pr-4">Instance</th>
@@ -502,19 +502,19 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                   {(promStatus?.targets || []).map((t) => (
                     <tr key={`${t.job}-${t.instance}`}>
                       <td className="py-2.5 pr-4 font-mono font-semibold text-[#2A1225] dark:text-white">{t.job}</td>
-                      <td className="py-2.5 pr-4 font-mono text-slate-600 dark:text-slate-300">{t.instance}</td>
+                      <td className="py-2.5 pr-4 font-mono text-slate-400 dark:text-slate-300">{t.instance}</td>
                       <td className="py-2.5 pr-4">
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${t.health === 'up' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-200' : 'bg-rose-500/15 text-rose-700 dark:text-rose-200'}`}>
                           {t.health}
                         </span>
                       </td>
-                      <td className="py-2.5 pr-4 text-slate-500 dark:text-slate-400">{formatDate(t.lastScrape)}</td>
+                      <td className="py-2.5 pr-4 text-slate-400 dark:text-slate-400">{formatDate(t.lastScrape)}</td>
                       <td className="py-2.5 text-rose-600 dark:text-rose-300">{t.lastError || '—'}</td>
                     </tr>
                   ))}
                   {(!promStatus?.targets || promStatus.targets.length === 0) && (
                     <tr>
-                      <td colSpan={5} className="py-4 text-slate-500 dark:text-slate-400">No active scrape targets reported.</td>
+                      <td colSpan={5} className="py-4 text-slate-400 dark:text-slate-400">No active scrape targets reported.</td>
                     </tr>
                   )}
                 </tbody>
@@ -535,7 +535,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                 <button
                   type="button"
                   onClick={() => setShowRawProm((v) => !v)}
-                  className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-[#2A1225] dark:border-white/[0.1] dark:text-slate-200"
+                  className="min-h-11 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-[#2A1225] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] dark:border-white/[0.1] dark:text-slate-200"
                 >
                   {showRawProm ? 'Hide raw' : 'Show raw'}
                 </button>
@@ -557,7 +557,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-white/[0.08]">
             <div>
               <h3 className="text-sm font-bold text-[#2A1225] dark:text-white">Sentry Crashes &amp; Exceptions</h3>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-400">
                 Org: <span className="font-mono">{sentryData?.org || 'prep404'}</span> · DSN: {sentryData?.dsnConfigured ? 'Configured' : 'Missing'} · API: {sentryData?.apiConnected ? 'Connected' : 'Token not set'}
               </p>
             </div>
@@ -578,7 +578,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
           )}
 
           {!sentryData?.apiConnected ? (
-            <p className="mt-4 text-xs text-slate-600 dark:text-slate-300">
+            <p className="mt-4 text-xs text-slate-400 dark:text-slate-300">
               Set <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono dark:bg-black/30">SENTRY_AUTH_TOKEN</code> in Lightsail <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono dark:bg-black/30">.env</code> to list unresolved issues directly inside this tab, or click <strong>Open Sentry Console ↗</strong>.
             </p>
           ) : sentryData.issues.length === 0 ? (
@@ -600,17 +600,17 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                       <span className="rounded bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-rose-700 dark:text-rose-200">
                         {issue.shortId}
                       </span>
-                      <span className="rounded bg-slate-200/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-700 dark:bg-white/10 dark:text-slate-300">
+                      <span className="rounded bg-slate-200/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 dark:bg-white/10 dark:text-slate-300">
                         {issue.project}
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">Last seen {formatDate(issue.lastSeen)}</span>
+                      <span className="text-[11px] text-slate-400 dark:text-slate-400">Last seen {formatDate(issue.lastSeen)}</span>
                     </div>
                     <p className="mt-1 truncate text-xs font-bold text-[#2A1225] dark:text-white">{issue.title}</p>
-                    <p className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">{issue.culprit}</p>
+                    <p className="truncate font-mono text-[11px] text-slate-400 dark:text-slate-400">{issue.culprit}</p>
                   </div>
                   <div className="text-right text-xs">
                     <p className="font-bold text-[#2A1225] dark:text-white">{issue.count.toLocaleString()} events</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{issue.userCount} users</p>
+                    <p className="text-[11px] text-slate-400 dark:text-slate-400">{issue.userCount} users</p>
                   </div>
                 </a>
               ))}
@@ -626,7 +626,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-white/[0.08]">
               <div>
                 <h3 className="text-sm font-bold text-[#2A1225] dark:text-white">PostHog &amp; First-Party Learner Behavior</h3>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-400">
                   Tracks app open times, screen dwell time, per-question answering speed, hesitation, and funnels.
                 </p>
               </div>
@@ -642,25 +642,25 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 dark:border-white/[0.06] dark:bg-[#111827]">
-                <p className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Active Learners (24h / 7d)</p>
+                <p className="text-[11px] font-bold uppercase text-slate-400 dark:text-slate-400">Active Learners (24h / 7d)</p>
                 <p className="mt-1.5 text-xl font-extrabold text-[#2A1225] dark:text-white">
                   {posthogData?.summary?.active_learners_24h ?? 0} / {posthogData?.summary?.active_learners_7d ?? 0}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 dark:border-white/[0.06] dark:bg-[#111827]">
-                <p className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Events (24h / 7d)</p>
+                <p className="text-[11px] font-bold uppercase text-slate-400 dark:text-slate-400">Events (24h / 7d)</p>
                 <p className="mt-1.5 text-xl font-extrabold text-[#2A1225] dark:text-white">
                   {(posthogData?.summary?.events_24h ?? 0).toLocaleString()} / {(posthogData?.summary?.events_7d ?? 0).toLocaleString()}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 dark:border-white/[0.06] dark:bg-[#111827]">
-                <p className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">App Opens / Sessions (7d)</p>
+                <p className="text-[11px] font-bold uppercase text-slate-400 dark:text-slate-400">App Opens / Sessions (7d)</p>
                 <p className="mt-1.5 text-xl font-extrabold text-[#2A1225] dark:text-white">
                   {posthogData?.summary?.app_opens_7d ?? 0} / {posthogData?.summary?.sessions_7d ?? 0}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 dark:border-white/[0.06] dark:bg-[#111827]">
-                <p className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Avg / Median Answer Time</p>
+                <p className="text-[11px] font-bold uppercase text-slate-400 dark:text-slate-400">Avg / Median Answer Time</p>
                 <p className="mt-1.5 text-xl font-extrabold text-[#2A1225] dark:text-white">
                   {formatSec(posthogData?.summary?.avg_answer_ms)} / {formatSec(posthogData?.summary?.median_answer_ms)}
                 </p>
@@ -675,11 +675,11 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                 {(posthogData?.topEvents || []).map((ev) => (
                   <div key={ev.event_name} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-[#111827]">
                     <span className="font-mono font-semibold text-[#2A1225] dark:text-slate-200">{ev.event_name}</span>
-                    <span className="text-slate-600 dark:text-slate-300">{ev.count.toLocaleString()} · {ev.unique_users} learners</span>
+                    <span className="text-slate-400 dark:text-slate-300">{ev.count.toLocaleString()} · {ev.unique_users} learners</span>
                   </div>
                 ))}
                 {(!posthogData?.topEvents || posthogData.topEvents.length === 0) && (
-                  <p className="py-3 text-xs text-slate-500 dark:text-slate-400">No events recorded yet.</p>
+                  <p className="py-3 text-xs text-slate-400 dark:text-slate-400">No events recorded yet.</p>
                 )}
               </div>
             </section>
@@ -690,11 +690,11 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                 {(posthogData?.topScreens || []).map((sc) => (
                   <div key={sc.screen_name} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-[#111827]">
                     <span className="font-mono font-semibold text-[#2A1225] dark:text-slate-200">{sc.screen_name}</span>
-                    <span className="text-slate-600 dark:text-slate-300">{sc.views} views · avg {formatSec(sc.avg_duration_ms)}</span>
+                    <span className="text-slate-400 dark:text-slate-300">{sc.views} views · avg {formatSec(sc.avg_duration_ms)}</span>
                   </div>
                 ))}
                 {(!posthogData?.topScreens || posthogData.topScreens.length === 0) && (
-                  <p className="py-3 text-xs text-slate-500 dark:text-slate-400">No screen dwell telemetry recorded yet.</p>
+                  <p className="py-3 text-xs text-slate-400 dark:text-slate-400">No screen dwell telemetry recorded yet.</p>
                 )}
               </div>
             </section>

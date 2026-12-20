@@ -220,7 +220,7 @@ export const NeedsPersonPanel: React.FC<NeedsPersonPanelProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('settings')}
-            className="min-h-9 rounded-lg bg-[#2E1426] px-3.5 text-xs font-bold text-white hover:bg-[#3E1D34]"
+            className="min-h-11 rounded-lg bg-[#2E1426] px-3.5 text-xs font-bold text-white hover:bg-[#3E1D34] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
           >
             Manage Controls →
           </button>
@@ -234,7 +234,7 @@ export const NeedsPersonPanel: React.FC<NeedsPersonPanelProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-4 dark:border-white/[0.07]">
           <div>
             <h2 className="text-sm font-bold text-[#2A1225] dark:text-white">Master Control: Required Actions &amp; What&apos;s Left</h2>
-            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-400">
               Human approval queues, live system health, feature kill-switches, and remaining platform tasks in one view.
             </p>
           </div>
@@ -279,7 +279,7 @@ export const NeedsPersonPanel: React.FC<NeedsPersonPanelProps> = ({
                   {card.count === null ? '—' : card.count}
                 </span>
               </div>
-              <div className="mt-3 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
+              <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-400">
                 <span>{card.hint}</span>
                 <span className="font-semibold text-[#FF7A36]">Open →</span>
               </div>
@@ -294,10 +294,10 @@ export const NeedsPersonPanel: React.FC<NeedsPersonPanelProps> = ({
               key={item.label}
               type="button"
               onClick={() => onNavigate(item.tab)}
-              className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50/60 px-3 py-2.5 text-left transition hover:border-[#FF7A36]/50 dark:border-white/[0.06] dark:bg-[#111827]/60"
+              className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50/60 px-3 py-2.5 text-left transition hover:border-[#FF7A36]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] dark:border-white/[0.06] dark:bg-[#111827]/60"
             >
               <div className="min-w-0">
-                <p className="truncate text-[11px] font-medium text-slate-600 dark:text-slate-400">{item.label}</p>
+                <p className="truncate text-[11px] font-medium text-slate-400 dark:text-slate-400">{item.label}</p>
                 <p
                   className={`mt-0.5 text-xs font-bold ${
                     item.status === 'warn'

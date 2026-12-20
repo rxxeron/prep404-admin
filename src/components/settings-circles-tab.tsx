@@ -313,7 +313,7 @@ export function SettingsAndCirclesTab() {
                   value={maintenance.eta}
                   onChange={(e) => setMaintenance({ ...maintenance, eta: e.target.value })}
                   placeholder="e.g. Today at 8:00 PM BST"
-                  className="mt-1 h-10 w-full rounded-xl border border-white/[0.1] bg-[#111827] px-3 text-xs text-white placeholder:text-slate-500 focus:border-[#FF7A36] focus:outline-none"
+                  className="mt-1 h-10 w-full rounded-xl border border-white/[0.1] bg-[#111827] px-3 text-xs text-white placeholder:text-slate-400 focus:border-[#FF7A36] focus:outline-none"
                 />
               </label>
               <div className="flex items-end">
@@ -369,7 +369,7 @@ export function SettingsAndCirclesTab() {
                       aria-checked={enabled}
                       disabled={busy}
                       onClick={() => void handleToggleFeature(feat.key)}
-                      className={`shrink-0 min-h-9 rounded-full px-3 text-[11px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
+                      className={`shrink-0 min-h-11 rounded-full px-3.5 text-[11px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
                         enabled
                           ? 'bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
                           : 'bg-rose-500/25 text-rose-200 hover:bg-rose-500/35'
