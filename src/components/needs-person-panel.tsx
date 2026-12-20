@@ -25,6 +25,7 @@ export const NeedsPersonPanel: React.FC<NeedsPersonPanelProps> = ({
   const [openReportsCount, setOpenReportsCount] = useState<number | null>(null);
 
   // Master telemetry & "What's Left" backlog
+  const [configLoaded, setConfigLoaded] = useState<boolean | null>(null);
   const [maintenanceActive, setMaintenanceActive] = useState(false);
   const [disabledFeatureCount, setDisabledFeatureCount] = useState(0);
   const [sentryUnresolved, setSentryUnresolved] = useState<number | null>(null);
@@ -86,8 +87,9 @@ export const NeedsPersonPanel: React.FC<NeedsPersonPanelProps> = ({
             } else {
               setDisabledFeatureCount(0);
             }
+            setConfigLoaded(true);
           })
-          .catch(() => {}),
+          .catch(() => setConfigLoaded(false)),
       );
       tasks.push(
         AdminApiClient.fetchObservabilitySentry()
@@ -171,12 +173,16 @@ export const NeedsPersonPanel: React.FC<NeedsPersonPanelProps> = ({
   const backlogItems: Array<{ label: string; value: string; status: 'ok' | 'warn'; tab: AdminTab }> = [
     {
       label: 'App Maintenance & Kill-Switches',
-      value: maintenanceActive
-        ? 'Maintenance ON'
-        : disabledFeatureCount > 0
-          ? `${disabledFeatureCount} feature(s) OFF`
-          : 'All features live',
-      status: maintenanceActive || disabledFeatureCount > 0 ? 'warn' : 'ok',
+      value: configLoaded === false
+        ? 'Unavailable'
+        : configLoaded === null
+          ? 'Checking…'
+          : maintenanceActive
+            ? 'Maintenance ON'
+            : disabledFeatureCount > 0
+              ? `${disabledFeatureCount} feature(s) OFF`
+              : 'All features live',
+      status: configLoaded === false || maintenanceActive || disabledFeatureCount > 0 ? 'warn' : 'ok',
       tab: 'settings',
     },
     {

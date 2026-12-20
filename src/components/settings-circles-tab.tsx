@@ -367,7 +367,8 @@ export function SettingsAndCirclesTab() {
                       type="button"
                       role="switch"
                       aria-checked={enabled}
-                      disabled={busy}
+                      aria-label={feat.label}
+                      disabled={savingFeatureKey !== null}
                       onClick={() => void handleToggleFeature(feat.key)}
                       className={`shrink-0 min-h-11 rounded-full px-3.5 text-[11px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
                         enabled
