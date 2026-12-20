@@ -188,13 +188,14 @@ html:not(.dark) .studio-main :is(.text-white, .text-slate-100, .text-slate-200, 
 html:not(.dark) .studio-main :is(.text-slate-400, .text-slate-500) { color: var(--studio-muted); }
 html:not(.dark) .studio-main [class*="bg-white/[0.0"]:not([data-preview], [data-preview] *) { background-color: #FFF3E6; }
 /* keep filled buttons, badges and the learner phone preview as designed */
-html:not(.dark) .studio-main :is(.bg-\[\#FF7A36\], .bg-\[\#2A1225\], .bg-\[\#542747\], [data-preview]) ,
-html:not(.dark) .studio-main :is(.bg-\[\#FF7A36\], .bg-\[\#2A1225\], [data-preview]) :is(.text-white, .text-slate-100, .text-slate-200, .text-slate-300, .text-slate-400) { color: #FFFFFF; }
+html:not(.dark) .studio-main :is(.bg-\[\#FF7A36\], .bg-\[\#2A1225\], .bg-\[\#2E1426\], .bg-\[\#542747\], [data-preview]) ,
+html:not(.dark) .studio-main :is(.bg-\[\#FF7A36\], .bg-\[\#2A1225\], .bg-\[\#2E1426\], .bg-\[\#542747\], [data-preview]) :is(.text-white, .text-slate-100, .text-slate-200, .text-slate-300, .text-slate-400) { color: #FFFFFF; }
 html:not(.dark) .studio-main [data-preview] .bg-\[\#542747\] { background-color: #542747; }
 html:not(.dark) .studio-main :is(.text-emerald-100, .text-emerald-200) { color: #17663F; }
 html:not(.dark) .studio-main :is(.text-rose-100, .text-rose-200) { color: #B4232C; }
-html:not(.dark) .studio-main :is(.text-amber-100, .text-amber-200) { color: #7A5200; }
-html:not(.dark) .studio-main .text-\[\#FFD166\] { color: #A86B00; }
+html:not(.dark) .studio-main :is(.text-amber-100, .text-amber-200, .text-amber-300) { color: #7A4B00; }
+html:not(.dark) .studio-main :is(.text-sky-100, .text-sky-200) { color: #075985; }
+html:not(.dark) .studio-main .text-\[\#FFD166\] { color: #925400; }
 
 .studio-sidebar { font-family: var(--font-sans); }
 

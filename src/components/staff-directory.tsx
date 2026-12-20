@@ -177,7 +177,7 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
   };
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-5 pb-20">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-white">Staff access</h2>
@@ -191,7 +191,7 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
       {notice && <div role="status" className="rounded-xl border border-emerald-300/20 bg-emerald-300/[0.05] p-4 text-sm text-emerald-100">{notice}</div>}
 
       <form onSubmit={createStaff} className="grid gap-3 rounded-2xl border border-white/[0.08] bg-[#1F2937] p-5 sm:grid-cols-2 xl:grid-cols-6">
-        <div className="sm:col-span-2 xl:col-span-5">
+        <div className="sm:col-span-2 xl:col-span-6">
           <h3 className="text-sm font-semibold text-white">Add a staff account</h3>
           <p id="staff-password-guidance" className="mt-1 text-xs leading-relaxed text-slate-400">Passwords must contain at least 14 characters. Passwords are stored as scrypt hashes and never returned by the API.</p>
         </div>

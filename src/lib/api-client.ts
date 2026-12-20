@@ -883,7 +883,7 @@ export class AdminApiClient {
       unitCount: activeUnits.length,
       programCount: activePrograms.length,
       cycleCount: cycles.length,
-      examCount: cycles.length,
+      examCount: Number(inst.exam_count ?? cycles.length),
       patternCount: Number(inst.pattern_count || 0),
     };
   }
@@ -2779,6 +2779,74 @@ export class AdminApiClient {
       body: JSON.stringify(input),
     });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to run mentor AI assistant'));
+    return res.json();
+  }
+
+  // ---------- Observability Hub (Auth-Proxied Grafana, Prometheus, Sentry, PostHog) ----------
+
+  static async createObservabilitySession(): Promise<{ ok: boolean; user: string; role: string; ttlSeconds: number }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/observability/session`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to start authenticated Grafana session'));
+    return res.json();
+  }
+
+  static async fetchObservabilityPrometheus(): Promise<{
+    reachable: boolean;
+    targets: Array<{ job: string; instance: string; health: string; lastScrape: string | null; lastScrapeDuration: number; lastError: string | null }>;
+    summary: { targetsUp: number; targetsTotal: number; upSeriesCount: number; aiRequestsTotal: number | null; aiErrorsTotal: number | null; aiHandoversTotal: number | null; aiLatencyP95Ms: number | null };
+    checkedAt: string;
+  }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/observability/prometheus`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to load Prometheus status'));
+    return res.json();
+  }
+
+  static async fetchObservabilitySentry(): Promise<{
+    org: string;
+    dsnConfigured: boolean;
+    apiConnected: boolean;
+    apiError: string | null;
+    unresolvedCount: number;
+    issues: Array<{ id: string; shortId: string; title: string; culprit: string; level: string; count: number; userCount: number; project: string; lastSeen: string; permalink: string }>;
+    dashboardUrl: string;
+    checkedAt: string;
+  }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/observability/sentry`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to load Sentry issues'));
+    return res.json();
+  }
+
+  static async fetchObservabilityPosthog(): Promise<{
+    configured: boolean;
+    host: string;
+    dashboardUrl: string;
+    summary: {
+      events_7d?: number;
+      events_24h?: number;
+      active_learners_7d?: number;
+      active_learners_24h?: number;
+      app_opens_7d?: number;
+      sessions_7d?: number;
+      answered_count?: number;
+      avg_answer_ms?: number | null;
+      median_answer_ms?: number | null;
+    };
+    topEvents: Array<{ event_name: string; count: number; unique_users: number }>;
+    topScreens: Array<{ screen_name: string; views: number; avg_duration_ms: number | null }>;
+    checkedAt: string;
+  }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/observability/posthog`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to load PostHog & behavior telemetry'));
     return res.json();
   }
 }
