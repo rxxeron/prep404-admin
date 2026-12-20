@@ -79,10 +79,14 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
     setBusyId(tx.id);
     setError(null);
     try {
-      await AdminApiClient.linkSmsToTransaction(tx.id, sms.id, `Learner typed ${tx.providerTrxId || '—'}, SMS says ${sms.trxId}`);
-      setNotice(`Linked ${tx.invoiceNumber} to ${sms.wallet} SMS ${sms.trxId} and activated ${tx.planName || tx.planSlug}.`);
+      const res = await AdminApiClient.linkSmsToTransaction(tx.id, sms.id, `Learner typed ${tx.providerTrxId || '—'}, SMS says ${sms.trxId}`);
+      if (res?.status === 'awaiting_second_approval') {
+        setNotice(`Proposed SMS link for ${tx.invoiceNumber} (${sms.wallet} ${sms.trxId}) — awaiting second finance approver.`);
+      } else {
+        setNotice(`Linked ${tx.invoiceNumber} to ${sms.wallet} SMS ${sms.trxId} and activated ${tx.planName || tx.planSlug}.`);
+      }
       closeSmsCandidates();
-      await loadTransactions();
+      await Promise.all([loadTransactions(), loadReviewQueue()]);
     } catch (err: any) {
       setError(err?.message || 'Unable to link SMS');
     } finally {
@@ -212,6 +216,16 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
       } else if (item.decisionAction === 'reject') {
         await AdminApiClient.rejectBillingTransaction(item.id, item.decisionNote || 'Confirmed rejection by second finance approver');
         setNotice(`Confirmed rejection for ${item.providerTxnId || item.id.slice(0, 8)}.`);
+      } else if (item.decisionAction === 'link_sms') {
+        if (!item.decisionSmsId) {
+          throw new Error('Missing SMS reference on pending link_sms proposal');
+        }
+        await AdminApiClient.linkSmsToTransaction(
+          item.id,
+          item.decisionSmsId,
+          item.decisionNote || 'Confirmed SMS link by second finance approver',
+        );
+        setNotice(`Confirmed SMS link for ${item.providerTxnId || item.id.slice(0, 8)} (৳ ${item.amountBdt}) — payment settled.`);
       }
       await Promise.all([loadTransactions(), loadReviewQueue()]);
     } catch (err: any) {
@@ -425,7 +439,13 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
                             onClick={() => void handleConfirmSecondApproval(item)}
                             className="min-h-11 rounded-xl bg-[#FF7A36] px-4 text-xs font-bold text-white hover:bg-[#e66c2d] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                           >
-                            {busyId === item.id ? 'Processing…' : isApprove ? 'Confirm approval' : 'Confirm rejection'}
+                            {busyId === item.id
+                              ? 'Processing…'
+                              : isApprove
+                                ? 'Confirm approval'
+                                : item.decisionAction === 'link_sms'
+                                  ? 'Confirm SMS link'
+                                  : 'Confirm rejection'}
                           </button>
                           <button
                             type="button"
