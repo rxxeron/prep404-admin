@@ -168,6 +168,16 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
     } finally { setBusyId(null); }
   };
 
+  const resync = async (id: string, memberEmail: string) => {
+    setBusyId(id); setError(null); setNotice(null);
+    try {
+      await AdminApiClient.resyncStaffAccess(id);
+      setNotice(`Access resynced for ${memberEmail}. Ask them to sign out and sign in again; their current sign-in still carries the old access.`);
+    } catch (syncError) {
+      setError(syncError instanceof Error ? syncError.message : 'Unable to resync access');
+    } finally { setBusyId(null); }
+  };
+
   const savePassword = async (event: FormEvent<HTMLFormElement>, id: string, memberEmail: string) => {
     event.preventDefault();
     setBusyId(id); setError(null); setNotice(null);
@@ -271,6 +281,11 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
                     {!isCurrent && (
                       <button onClick={() => { setResetTarget(resetTarget === member.id ? null : member.id); setResetPassword(''); }} className="min-h-11 rounded-lg border border-white/[0.1] px-3 text-sm font-semibold text-slate-200 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">
                         Reset password
+                      </button>
+                    )}
+                    {!isCurrent && (
+                      <button onClick={() => void resync(member.id, member.email)} disabled={busyId === member.id} title="Use when they are refused on Staff pages although their role is right: writes this role to their sign-in and to the server's check." className="min-h-11 rounded-lg border border-white/[0.1] px-3 text-sm font-semibold text-slate-200 hover:bg-white/[0.04] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">
+                        Resync access
                       </button>
                     )}
                   </div>

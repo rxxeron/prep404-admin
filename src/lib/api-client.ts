@@ -1154,6 +1154,17 @@ export class AdminApiClient {
     return res.json();
   }
 
+  /** Changes a teacher's or mentor's name (shown on the mentor and staff sites and here; learners see "Mentor"). */
+  static async renameEducator(userId: string, role: 'teacher' | 'mentor', displayName: string): Promise<{ display_name: string }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/educators/${encodeURIComponent(userId)}/${encodeURIComponent(role)}`, {
+      method: 'PATCH',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({ displayName }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to change the name'));
+    return res.json();
+  }
+
   static async fetchCommunityCircles(): Promise<any[]> {
     const res = await fetch(`${BASE_URL}/api/v2/management/community/circles`, {
       headers: this.getHeaders(),
@@ -1643,6 +1654,17 @@ export class AdminApiClient {
     });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to update staff account'));
     return { requiresReauthentication: true };
+  }
+
+  /** Resync access: writes the server's current role and version to the sign-in claim and the staff check. */
+  static async resyncStaffAccess(id: string): Promise<{ role: string | null; tokenVersion: number; signInAgain: boolean }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/staff/${encodeURIComponent(id)}/resync`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: '{}',
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to resync access'));
+    return res.json();
   }
 
   static async resetStaffPassword(id: string, _password: string): Promise<void> {
