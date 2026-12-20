@@ -23,7 +23,8 @@ function completeGoogleStaffSignIn(): Promise<void> {
     if (!data.session?.access_token) throw new Error('Supabase did not return a verified Google session.');
 
     try {
-      AdminApiClient.setSessionFromSupabase(data.session);
+      // Google sign-in repairs a stale staff role too, like email sign-in
+      AdminApiClient.setSessionFromSupabase(await AdminApiClient.syncedSession(data.session));
     } catch (loginError) {
       await supabase.auth.signOut({ scope: 'local' });
       throw loginError;
