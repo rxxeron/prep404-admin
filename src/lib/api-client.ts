@@ -1857,6 +1857,7 @@ export class AdminApiClient {
           t.id.toLowerCase().includes(q) ||
           t.userId.toLowerCase().includes(q) ||
           (t.providerTrxId || '').toLowerCase().includes(q) ||
+          (t.payerAccount || '').toLowerCase().includes(q) ||
           t.planSlug.toLowerCase().includes(q),
       );
     }
