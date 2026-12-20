@@ -1,5 +1,6 @@
 'use client';
 
+import { emptyMessage, type LoadState } from '../lib/load-state';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 import type { PassageKind, QuestionSetInput, QuestionSetSummary, QuestionSourceKind } from '../types/admin';
@@ -44,11 +45,21 @@ export const QuestionSetsTab: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const [listState, setListState] = useState<LoadState>('loading');
+  const listReqRef = React.useRef(0);
+
   const load = useCallback(async () => {
+    const reqId = ++listReqRef.current;
     setError(null);
     try {
-      setSets(await AdminApiClient.fetchQuestionSets({ institutionCode: instFilter || undefined, sourceKind: kindFilter || undefined }));
+      const items = await AdminApiClient.fetchQuestionSets({ institutionCode: instFilter || undefined, sourceKind: kindFilter || undefined });
+      if (listReqRef.current !== reqId) return;
+      setSets(items);
+      setListState('ready');
     } catch (err: any) {
+      if (listReqRef.current !== reqId) return;
+      setSets([]);
+      setListState('failed');
       setError(err?.message || 'Unable to load question sets');
     }
   }, [instFilter, kindFilter]);
@@ -137,7 +148,7 @@ export const QuestionSetsTab: React.FC = () => {
             <tr><th className="px-4 py-3">Set</th><th className="px-4 py-3">Source</th><th className="px-4 py-3">Questions</th><th className="px-4 py-3">Status</th><th className="px-4 py-3" /></tr>
           </thead>
           <tbody>
-            {sets.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-400">No sets yet.</td></tr>}
+            {sets.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-400">{emptyMessage(listState, 'question sets', 'No sets yet.')}</td></tr>}
             {sets.map((s) => {
               const allApproved = s.questionCount > 0 && s.approvedCount === s.questionCount;
               return (

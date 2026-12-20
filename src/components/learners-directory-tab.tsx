@@ -1,3 +1,4 @@
+import { emptyMessage, type LoadState } from '../lib/load-state';
 import React, { useState, useEffect } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 
@@ -8,6 +9,8 @@ export const LearnersDirectoryTab: React.FC = () => {
   const [mediumFilter, setMediumFilter] = useState('all');
   const [page, setPage] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const [listState, setListState] = useState<LoadState>('loading');
+  const listReqRef = React.useRef(0);
   const [error, setError] = useState<string | null>(null);
 
   // Drilldown modal state
@@ -18,6 +21,7 @@ export const LearnersDirectoryTab: React.FC = () => {
   const [historyTab, setHistoryTab] = useState<'exams' | 'practice' | 'behavior' | 'profile'>('exams');
 
   const loadLearners = async () => {
+    const reqId = ++listReqRef.current;
     setIsLoading(true);
     setError(null);
     try {
@@ -27,12 +31,17 @@ export const LearnersDirectoryTab: React.FC = () => {
         limit: 30,
         offset: page * 30,
       });
+      if (listReqRef.current !== reqId) return;
       setLearners(res.learners || []);
       setTotalLearners(res.total || 0);
+      setListState('ready');
     } catch (err: any) {
+      if (listReqRef.current !== reqId) return;
+      setLearners([]);
+      setListState('failed');
       setError(err.message || 'Failed to load learners');
     } finally {
-      setIsLoading(false);
+      if (listReqRef.current === reqId) setIsLoading(false);
     }
   };
 
@@ -141,7 +150,7 @@ export const LearnersDirectoryTab: React.FC = () => {
             {isLoading ? (
               <tr><td colSpan={5} className="py-10 text-center text-slate-400">Loading candidates...</td></tr>
             ) : learners.length === 0 ? (
-              <tr><td colSpan={5} className="py-10 text-center text-slate-400">No candidates match your search.</td></tr>
+              <tr><td colSpan={5} className="py-10 text-center text-slate-400">{emptyMessage(listState, 'learners', 'No candidates match your search.')}</td></tr>
             ) : (
               learners.map((learner) => {
                 const targetList = Array.isArray(learner.targetUniversities) ? learner.targetUniversities : [];

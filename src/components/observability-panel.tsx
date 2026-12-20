@@ -1,5 +1,6 @@
 'use client';
 
+import { emptyMessage, shown, type LoadState } from '../lib/load-state';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 
@@ -124,6 +125,10 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
     return () => clearInterval(id);
   }, [autoRefresh, loadAll]);
 
+  // a source that never answered is unknown, not zero
+  const stateOf = (data: unknown): LoadState => (data ? 'ready' : lastRefreshed ? 'failed' : 'loading');
+  const metricsState = stateOf(promRaw);
+  const posthogState = stateOf(posthogData);
   const parsedMetrics = useMemo(() => parsePrometheusText(promRaw), [promRaw]);
   const kpis = useMemo(() => {
     const totalReq = sumMetric(parsedMetrics, 'prep404_ai_requests_total');
@@ -158,12 +163,12 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
     {
       id: 'prometheus',
       label: 'Prometheus',
-      badge: promStatus ? `${promStatus.summary.targetsUp}/${promStatus.summary.targetsTotal} UP` : undefined,
+      badge: promStatus?.reachable ? `${promStatus.summary.targetsUp}/${promStatus.summary.targetsTotal} UP` : undefined,
     },
     {
       id: 'sentry',
       label: 'Sentry',
-      badge: sentryData ? `${sentryData.unresolvedCount}` : undefined,
+      badge: sentryData?.apiConnected ? `${sentryData.unresolvedCount}` : undefined,
     },
     {
       id: 'posthog',
@@ -265,7 +270,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
             >
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">Prometheus Targets</p>
               <p className="mt-2 text-2xl font-extrabold text-[#2A1225] dark:text-white">
-                {promStatus ? `${promStatus.summary.targetsUp} / ${promStatus.summary.targetsTotal}` : '—'}
+                {promStatus?.reachable ? `${promStatus.summary.targetsUp} / ${promStatus.summary.targetsTotal}` : '—'}
               </p>
               <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">
                 {promStatus?.reachable ? 'Live scrape active' : 'Checking Prometheus…'}
@@ -279,7 +284,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
             >
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">Sentry Unresolved</p>
               <p className="mt-2 text-2xl font-extrabold text-[#2A1225] dark:text-white">
-                {sentryData ? sentryData.unresolvedCount : '—'}
+                {sentryData?.apiConnected ? sentryData.unresolvedCount : '—'}
               </p>
               <p className="mt-1 text-xs text-slate-400 dark:text-slate-400">
                 {sentryData?.apiConnected ? `Connected (${sentryData.org})` : sentryData?.dsnConfigured ? 'DSN active · open Sentry tab' : 'Not configured'}
@@ -293,10 +298,10 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
             >
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">Learners Active (7d)</p>
               <p className="mt-2 text-2xl font-extrabold text-[#2A1225] dark:text-white">
-                {posthogData?.summary?.active_learners_7d ?? 0}
+                {posthogData?.summary?.active_learners_7d ?? '—'}
               </p>
               <p className="mt-1 text-xs text-slate-400 dark:text-slate-400">
-                Avg answer: {formatSec(posthogData?.summary?.avg_answer_ms)} · {posthogData?.summary?.events_7d ?? 0} events
+                Avg answer: {formatSec(posthogData?.summary?.avg_answer_ms)} · {posthogData?.summary?.events_7d ?? '—'} events
               </p>
             </button>
 
@@ -307,10 +312,10 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
             >
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">AI Requests &amp; P95</p>
               <p className="mt-2 text-2xl font-extrabold text-[#2A1225] dark:text-white">
-                {kpis.totalReq.toLocaleString()}
+                {shown(metricsState, kpis.totalReq.toLocaleString())}
               </p>
               <p className="mt-1 text-xs text-slate-400 dark:text-slate-400">
-                Err {kpis.errorRate.toFixed(1)}% · Handover {kpis.handoverRate.toFixed(1)}% · P95 {formatSec(kpis.p95)}
+                Err {shown(metricsState, `${kpis.errorRate.toFixed(1)}%`)} · Handover {shown(metricsState, `${kpis.handoverRate.toFixed(1)}%`)} · P95 {shown(metricsState, formatSec(kpis.p95))}
               </p>
             </button>
           </div>
@@ -319,10 +324,10 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-white/[0.08] dark:bg-[#1F2937]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3 dark:border-white/[0.08]">
               <h3 className="text-sm font-bold text-[#2A1225] dark:text-white">Microservices &amp; Gateway Readiness</h3>
-              <span className="text-xs text-slate-400 dark:text-slate-400">{probes.length} services checked</span>
+              <span className="text-xs text-slate-400 dark:text-slate-400">{shown(stateOf(fleetStatus), probes.length)} services checked</span>
             </div>
             {probes.length === 0 ? (
-              <p className="py-4 text-xs text-slate-400 dark:text-slate-400">No service probes returned yet.</p>
+              <p className="py-4 text-xs text-slate-400 dark:text-slate-400">{emptyMessage(stateOf(fleetStatus), 'service probes', 'No service probes returned yet.')}</p>
             ) : (
               <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                 {probes.map((probe: any) => {
@@ -373,7 +378,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                   </div>
                 ))}
                 {(!posthogData?.topEvents || posthogData.topEvents.length === 0) && (
-                  <p className="py-3 text-xs text-slate-400 dark:text-slate-400">No behavior events recorded in the last 7 days yet.</p>
+                  <p className="py-3 text-xs text-slate-400 dark:text-slate-400">{emptyMessage(posthogState, 'learner events', 'No behavior events recorded in the last 7 days yet.')}</p>
                 )}
               </div>
             </section>
@@ -472,11 +477,11 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
         <div className="space-y-5">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {[
-              { label: 'Total AI Requests', val: kpis.totalReq.toLocaleString() },
-              { label: 'Error Rate', val: `${kpis.errorRate.toFixed(2)}%` },
-              { label: 'Failure Rate', val: `${kpis.failureRate.toFixed(2)}%` },
-              { label: 'Human Handover', val: `${kpis.handoverRate.toFixed(2)}%` },
-              { label: 'Latency P50 / P95', val: `${formatSec(kpis.p50)} / ${formatSec(kpis.p95)}` },
+              { label: 'Total AI Requests', val: shown(metricsState, kpis.totalReq.toLocaleString()) },
+              { label: 'Error Rate', val: shown(metricsState, `${kpis.errorRate.toFixed(2)}%`) },
+              { label: 'Failure Rate', val: shown(metricsState, `${kpis.failureRate.toFixed(2)}%`) },
+              { label: 'Human Handover', val: shown(metricsState, `${kpis.handoverRate.toFixed(2)}%`) },
+              { label: 'Latency P50 / P95', val: shown(metricsState, `${formatSec(kpis.p50)} / ${formatSec(kpis.p95)}`) },
             ].map((item) => (
               <div key={item.label} className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-white/[0.08] dark:bg-[#1F2937]">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">{item.label}</p>
@@ -514,7 +519,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                   ))}
                   {(!promStatus?.targets || promStatus.targets.length === 0) && (
                     <tr>
-                      <td colSpan={5} className="py-4 text-slate-400 dark:text-slate-400">No active scrape targets reported.</td>
+                      <td colSpan={5} className="py-4 text-slate-400 dark:text-slate-400">{emptyMessage(stateOf(promStatus), 'scrape targets', 'No active scrape targets reported.')}</td>
                     </tr>
                   )}
                 </tbody>
@@ -644,19 +649,19 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
               <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 dark:border-white/[0.06] dark:bg-[#111827]">
                 <p className="text-[11px] font-bold uppercase text-slate-400 dark:text-slate-400">Active Learners (24h / 7d)</p>
                 <p className="mt-1.5 text-xl font-extrabold text-[#2A1225] dark:text-white">
-                  {posthogData?.summary?.active_learners_24h ?? 0} / {posthogData?.summary?.active_learners_7d ?? 0}
+                  {posthogData?.summary?.active_learners_24h ?? '—'} / {posthogData?.summary?.active_learners_7d ?? '—'}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 dark:border-white/[0.06] dark:bg-[#111827]">
                 <p className="text-[11px] font-bold uppercase text-slate-400 dark:text-slate-400">Events (24h / 7d)</p>
                 <p className="mt-1.5 text-xl font-extrabold text-[#2A1225] dark:text-white">
-                  {(posthogData?.summary?.events_24h ?? 0).toLocaleString()} / {(posthogData?.summary?.events_7d ?? 0).toLocaleString()}
+                  {posthogData?.summary?.events_24h?.toLocaleString() ?? '—'} / {posthogData?.summary?.events_7d?.toLocaleString() ?? '—'}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 dark:border-white/[0.06] dark:bg-[#111827]">
                 <p className="text-[11px] font-bold uppercase text-slate-400 dark:text-slate-400">App Opens / Sessions (7d)</p>
                 <p className="mt-1.5 text-xl font-extrabold text-[#2A1225] dark:text-white">
-                  {posthogData?.summary?.app_opens_7d ?? 0} / {posthogData?.summary?.sessions_7d ?? 0}
+                  {posthogData?.summary?.app_opens_7d ?? '—'} / {posthogData?.summary?.sessions_7d ?? '—'}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 dark:border-white/[0.06] dark:bg-[#111827]">
@@ -679,7 +684,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                   </div>
                 ))}
                 {(!posthogData?.topEvents || posthogData.topEvents.length === 0) && (
-                  <p className="py-3 text-xs text-slate-400 dark:text-slate-400">No events recorded yet.</p>
+                  <p className="py-3 text-xs text-slate-400 dark:text-slate-400">{emptyMessage(posthogState, 'learner events', 'No events recorded yet.')}</p>
                 )}
               </div>
             </section>
@@ -694,7 +699,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
                   </div>
                 ))}
                 {(!posthogData?.topScreens || posthogData.topScreens.length === 0) && (
-                  <p className="py-3 text-xs text-slate-400 dark:text-slate-400">No screen dwell telemetry recorded yet.</p>
+                  <p className="py-3 text-xs text-slate-400 dark:text-slate-400">{emptyMessage(posthogState, 'screen times', 'No screen dwell telemetry recorded yet.')}</p>
                 )}
               </div>
             </section>

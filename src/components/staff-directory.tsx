@@ -1,5 +1,6 @@
 'use client';
 
+import { afterFailure, emptyMessage, shown, type LoadState } from '../lib/load-state';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 import { defaultModulesForRole, STAFF_MODULE_PERMISSIONS } from '../lib/role-access';
@@ -94,6 +95,7 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
   const [staff, setStaff] = useState<StaffDirectoryEntry[]>([]);
   const [drafts, setDrafts] = useState<Record<string, EditDraft>>({});
   const [loading, setLoading] = useState(true);
+  const [listState, setListState] = useState<LoadState>('loading');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -112,6 +114,7 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
     try {
       const result = await AdminApiClient.fetchStaffDirectory();
       setStaff(result);
+      setListState('ready');
       setDrafts(Object.fromEntries(result.map((member) => [
         member.id,
         {
@@ -123,6 +126,7 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
         },
       ])));
     } catch (loadError) {
+      setListState(afterFailure);
       setError(loadError instanceof Error ? loadError.message : 'Unable to load the staff directory');
     } finally { setLoading(false); }
   }, []);
@@ -213,12 +217,12 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
       <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#1F2937]">
         <div className="border-b border-white/[0.06] px-5 py-4">
           <h3 className="text-sm font-semibold text-white">Managed staff accounts</h3>
-          <p className="mt-1 text-xs text-slate-400">{staff.length.toLocaleString()} accounts · The environment-backed bootstrap accounts are not listed here.</p>
+          <p className="mt-1 text-xs text-slate-400">{shown(listState, staff.length.toLocaleString())} accounts · The environment-backed bootstrap accounts are not listed here.</p>
         </div>
         {loading ? (
           <p className="p-6 text-sm text-slate-400">Loading staff directory…</p>
         ) : staff.length === 0 ? (
-          <p className="p-6 text-sm text-slate-400">No database-managed staff accounts yet.</p>
+          <p className="p-6 text-sm text-slate-400">{emptyMessage(listState, 'staff accounts', 'No database-managed staff accounts yet.')}</p>
         ) : (
           <div className="divide-y divide-white/[0.05]">
             {staff.map((member) => {

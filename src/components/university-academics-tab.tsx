@@ -1,3 +1,4 @@
+import { afterFailure, emptyMessage, shown, type LoadState } from '../lib/load-state';
 import React, { useState, useEffect } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 
@@ -7,6 +8,10 @@ export const UniversityAcademicsTab: React.FC = () => {
   // Targets state
   const [targets, setTargets] = useState<any[]>([]);
   const [targetsLoading, setTargetsLoading] = useState(false);
+  const [targetsState, setTargetsState] = useState<LoadState>('loading');
+  const [unisState, setUnisState] = useState<LoadState>('loading');
+  const [instState, setInstState] = useState<LoadState>('loading');
+  const instReqRef = React.useRef(0);
 
   // Universities state
   const [universities, setUniversities] = useState<any[]>([]);
@@ -59,7 +64,9 @@ export const UniversityAcademicsTab: React.FC = () => {
     try {
       const data = await AdminApiClient.fetchUniversityTargetsSummary();
       setTargets(data);
+      setTargetsState('ready');
     } catch (err: any) {
+      setTargetsState(afterFailure);
       setActionError(err.message || 'Failed to load university targets');
     } finally {
       setTargetsLoading(false);
@@ -72,11 +79,13 @@ export const UniversityAcademicsTab: React.FC = () => {
     try {
       const data = await AdminApiClient.fetchUniversitiesFull();
       setUniversities(data);
+      setUnisState('ready');
       if (data.length > 0 && !selectedUniId) {
         setSelectedUniId(data[0].id);
         void loadUniDetails(data[0].id);
       }
     } catch (err: any) {
+      setUnisState(afterFailure);
       setActionError(err.message || 'Failed to load universities');
     } finally {
       setUnisLoading(false);
@@ -94,6 +103,7 @@ export const UniversityAcademicsTab: React.FC = () => {
 
   // 3. Load institutions
   const loadInstitutions = async () => {
+    const reqId = ++instReqRef.current;
     setInstLoading(true);
     try {
       const res = await AdminApiClient.fetchInstitutions({
@@ -102,12 +112,17 @@ export const UniversityAcademicsTab: React.FC = () => {
         limit: 30,
         offset: instPage * 30,
       });
+      if (instReqRef.current !== reqId) return;
       setInstitutions(res.institutions || []);
+      setInstState('ready');
       setInstTotal(res.total || 0);
     } catch (err: any) {
+      if (instReqRef.current !== reqId) return;
+      setInstitutions([]);
+      setInstState('failed');
       setActionError(err.message || 'Failed to load institutions');
     } finally {
-      setInstLoading(false);
+      if (instReqRef.current === reqId) setInstLoading(false);
     }
   };
 
@@ -409,7 +424,7 @@ export const UniversityAcademicsTab: React.FC = () => {
           {targetsLoading ? (
             <p className="py-8 text-center text-xs text-slate-400">Loading university targets...</p>
           ) : targets.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-400">No student target preferences recorded yet.</p>
+            <p className="py-8 text-center text-xs text-slate-400">{emptyMessage(targetsState, 'university targets', 'No student target preferences recorded yet.')}</p>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {targets.map((item, idx) => (
@@ -470,7 +485,7 @@ export const UniversityAcademicsTab: React.FC = () => {
           {/* Left Column: University List */}
           <div className="lg:col-span-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Universities ({universities.length})</h3>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Universities ({shown(unisState, universities.length)})</h3>
               <button
                 onClick={() => { setEditingUni(null); setIsCreatingUni(true); }}
                 className="min-h-11 rounded-lg bg-[#FF7A36] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#e66c2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
@@ -871,7 +886,7 @@ export const UniversityAcademicsTab: React.FC = () => {
                 {instLoading ? (
                   <tr><td colSpan={4} className="py-8 text-center text-slate-400">Loading institutions...</td></tr>
                 ) : institutions.length === 0 ? (
-                  <tr><td colSpan={4} className="py-8 text-center text-slate-400">No institutions found.</td></tr>
+                  <tr><td colSpan={4} className="py-8 text-center text-slate-400">{emptyMessage(instState, 'institutions', 'No institutions found.')}</td></tr>
                 ) : (
                   institutions.map((inst) => (
                     <tr key={inst.id} className="hover:bg-white/[0.02] transition-colors">

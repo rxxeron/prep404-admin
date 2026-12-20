@@ -1,5 +1,6 @@
 'use client';
 
+import { afterFailure, emptyMessage, shown, type LoadState } from '../lib/load-state';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 
@@ -30,6 +31,9 @@ export const CohortsPlansPanel: React.FC = () => {
   const [selectedCohort, setSelectedCohort] = useState('');
   const [members, setMembers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [batchState, setBatchState] = useState<LoadState>('loading');
+  const [planState, setPlanState] = useState<LoadState>('loading');
+  const [cohortState, setCohortState] = useState<LoadState>('loading');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -100,6 +104,9 @@ export const CohortsPlansPanel: React.FC = () => {
     ]);
     if (loadAllSeq.current !== reqId) return;
     const failures: string[] = [];
+    setBatchState(bRes.status === 'fulfilled' ? 'ready' : afterFailure);
+    setPlanState(pRes.status === 'fulfilled' ? 'ready' : afterFailure);
+    setCohortState(cRes.status === 'fulfilled' ? 'ready' : afterFailure);
     if (bRes.status === 'fulfilled') setBatches(bRes.value);
     else failures.push('batches');
     if (pRes.status === 'fulfilled') setPlans(pRes.value);
@@ -310,7 +317,7 @@ export const CohortsPlansPanel: React.FC = () => {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#1F2937] p-5">
-          <h3 className="text-sm font-semibold text-white">Batches ({batches.length})</h3>
+          <h3 className="text-sm font-semibold text-white">Batches ({shown(batchState, batches.length)})</h3>
           <div className="flex flex-wrap gap-2">
             {batches.map((b) => (
               <div key={b.code} className="rounded-xl border border-white/[0.08] bg-[#111827] px-3 py-2 text-xs">
@@ -368,7 +375,7 @@ export const CohortsPlansPanel: React.FC = () => {
         </section>
 
         <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#1F2937] p-5">
-          <h3 className="text-sm font-semibold text-white">Plans &amp; Registration Windows ({plans.length})</h3>
+          <h3 className="text-sm font-semibold text-white">Plans &amp; Registration Windows ({shown(planState, plans.length)})</h3>
           <div className="max-h-44 space-y-2 overflow-y-auto pr-1">
             {plans.map((p) => (
               <div key={p.code} className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#111827] px-3 py-2 text-xs">
@@ -651,7 +658,7 @@ export const CohortsPlansPanel: React.FC = () => {
               }}
               className="h-10 rounded-xl border border-white/[0.1] bg-[#111827] px-3 text-xs text-white"
             >
-              {cohorts.length === 0 && <option value="">No cohorts yet</option>}
+              {cohorts.length === 0 && <option value="">{emptyMessage(cohortState, 'cohorts', 'No cohorts yet')}</option>}
               {cohorts.map((c: any) => (
                 <option key={c.code} value={c.code}>
                   {c.name} ({c.registration_status} · {c.active_members})
@@ -741,7 +748,7 @@ export const CohortsPlansPanel: React.FC = () => {
             {membersError && (
               <p role="alert" className="py-3 text-center text-xs text-rose-200">{membersError}</p>
             )}
-            {!membersError && members.length === 0 && (
+            {!membersError && cohortState === 'ready' && members.length === 0 && (
               <p className="py-4 text-center text-xs text-slate-400">No members in this cohort yet.</p>
             )}
             {members.map((m) => (
