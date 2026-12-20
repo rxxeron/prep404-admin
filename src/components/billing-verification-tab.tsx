@@ -1,5 +1,6 @@
 'use client';
 
+import { emptyMessage, shown, type LoadState } from '../lib/load-state';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 import type { BillingReviewItem, BillingSettings, BillingSummary, BillingTransactionItem, SmsCandidate, StaffRole } from '../types/admin';
@@ -32,6 +33,12 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
   const [reviewError, setReviewError] = useState<string | null>(null);
 
   const [transactions, setTransactions] = useState<BillingTransactionItem[]>([]);
+  const [txState, setTxState] = useState<LoadState>('loading');
+  const [queueState, setQueueState] = useState<LoadState>('loading');
+  const [settingsState, setSettingsState] = useState<LoadState>('loading');
+  const txReqRef = useRef(0);
+  // a save can finish after the filter changed, so it reloads through the latest callback
+  const loadTxRef = useRef<() => Promise<void>>(async () => {});
   const [summary, setSummary] = useState<BillingSummary>({
     pendingCount: 0,
     verifiedCount: 0,
@@ -86,7 +93,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
         setNotice(`Linked ${tx.invoiceNumber} to ${sms.wallet} SMS ${sms.trxId} and activated ${tx.planName || tx.planSlug}.`);
       }
       closeSmsCandidates();
-      await Promise.all([loadTransactions(), loadReviewQueue()]);
+      await Promise.all([loadTxRef.current(), loadReviewQueue()]);
     } catch (err: any) {
       setError(err?.message || 'Unable to link SMS');
     } finally {
@@ -109,6 +116,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
   const [savingSettings, setSavingSettings] = useState(false);
 
   const loadTransactions = useCallback(async () => {
+    const reqId = ++txReqRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -116,38 +124,60 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
         status: statusFilter,
         search: search.trim() || undefined,
       });
+      if (txReqRef.current !== reqId) return;
       setTransactions(res.transactions);
       setSummary(res.summary);
+      setTxState('ready');
     } catch (err: any) {
+      if (txReqRef.current !== reqId) return;
+      // the old rows may belong to another filter, so they can't stay
+      setTransactions([]);
+      setTxState('failed');
       setError(err?.message || 'Unable to load payment transactions');
     } finally {
-      setLoading(false);
+      if (txReqRef.current === reqId) setLoading(false);
     }
   }, [statusFilter, search]);
 
+  const settingsBusyRef = useRef(false);
   const loadSettings = useCallback(async () => {
+    // a second answer arriving later would replace what the admin has typed since the first
+    if (settingsBusyRef.current) return;
+    settingsBusyRef.current = true;
     try {
       const data = await AdminApiClient.fetchBillingSettings();
       setSettings(data);
+      setSettingsState('ready');
     } catch {
-      // Non-fatal if settings haven't been initialized yet
+      // Numbers never saved still load (as blanks); this is a failed request, so the form must not be saved over them
+      setSettingsState('failed');
+    } finally {
+      settingsBusyRef.current = false;
     }
   }, []);
 
+  const queueReqRef = useRef(0);
   const loadReviewQueue = useCallback(async () => {
+    const reqId = ++queueReqRef.current;
     setReviewLoading(true);
     setReviewError(null);
     try {
       const items = await AdminApiClient.fetchBillingReviewQueue();
+      if (queueReqRef.current !== reqId) return;
       setReviewQueue(items);
+      setQueueState('ready');
     } catch (err: any) {
+      if (queueReqRef.current !== reqId) return;
+      setReviewQueue([]);
+      setQueueState('failed');
       setReviewError(err?.message || 'Unable to load second-approver review queue');
     } finally {
-      setReviewLoading(false);
+      if (queueReqRef.current === reqId) setReviewLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    loadTxRef.current = loadTransactions;
     const timer = setTimeout(() => {
       void loadTransactions();
     }, 200);
@@ -171,7 +201,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
       } else {
         setNotice(`Verified ${tx.invoiceNumber} (${tx.providerTrxId || 'N/A'}) and activated ${tx.planName || tx.planSlug}.`);
       }
-      await Promise.all([loadTransactions(), loadReviewQueue()]);
+      await Promise.all([loadTxRef.current(), loadReviewQueue()]);
     } catch (err: any) {
       setError(err?.message || 'Verification failed');
     } finally {
@@ -196,7 +226,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
       } else {
         setNotice(`Rejected ${tx.invoiceNumber}.`);
       }
-      await Promise.all([loadTransactions(), loadReviewQueue()]);
+      await Promise.all([loadTxRef.current(), loadReviewQueue()]);
     } catch (err: any) {
       setError(err?.message || 'Rejection failed');
     } finally {
@@ -227,7 +257,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
         );
         setNotice(`Confirmed SMS link for ${item.providerTxnId || item.id.slice(0, 8)} (৳ ${item.amountBdt}) — payment settled.`);
       }
-      await Promise.all([loadTransactions(), loadReviewQueue()]);
+      await Promise.all([loadTxRef.current(), loadReviewQueue()]);
     } catch (err: any) {
       setError(err?.message || 'Unable to confirm second approval');
     } finally {
@@ -242,7 +272,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
     try {
       await AdminApiClient.withdrawBillingDecision(item.id);
       setNotice(`Proposal withdrawn for ${item.providerTxnId || item.id.slice(0, 8)} — payment returned to Needs Review.`);
-      await Promise.all([loadTransactions(), loadReviewQueue()]);
+      await Promise.all([loadTxRef.current(), loadReviewQueue()]);
     } catch (err: any) {
       setError(err?.message || 'Unable to withdraw proposal');
     } finally {
@@ -252,7 +282,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isSuperAdmin) return;
+    if (!isSuperAdmin || settingsState !== 'ready') return;
     setSavingSettings(true);
     setError(null);
     setNotice(null);
@@ -304,7 +334,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
               subView === 'second_approver' ? 'bg-[#542747] text-white' : 'border border-white/[0.12] bg-[#1F2937] text-slate-200'
             }`}
           >
-            Waiting for 2nd Person ({reviewQueue.filter((i) => i.decisionId).length})
+            Waiting for 2nd Person ({shown(queueState, reviewQueue.filter((i) => i.decisionId).length)})
           </button>
           <button
             type="button"
@@ -337,7 +367,10 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
             <>
               <button
                 type="button"
-                onClick={() => setShowSettings((prev) => !prev)}
+                onClick={() => {
+                  if (!showSettings && settingsState === 'failed') void loadSettings();
+                  setShowSettings((prev) => !prev);
+                }}
                 className="min-h-11 rounded-xl border border-white/[0.12] bg-[#1F2937] px-4 text-xs font-semibold text-slate-200 hover:border-[#FF7A36]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
               >
                 {showSettings ? 'Hide Payment Accounts' : 'Configure bKash / Nagad'}
@@ -392,7 +425,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
 
           {reviewQueue.filter((i) => i.decisionId).length === 0 ? (
             <div className="rounded-2xl border border-white/[0.08] bg-[#1F2937] p-8 text-center text-xs text-slate-400">
-              No payments are waiting for a second finance approver right now.
+              {emptyMessage(queueState, 'the second-approver queue', 'No payments are waiting for a second finance approver right now.')}
             </div>
           ) : (
             <div className="space-y-3">
@@ -500,25 +533,33 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-2xl border border-amber-400/20 bg-[#1F2937] p-4">
           <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-300">Pending Verification</div>
-          <div className="mt-2 text-2xl font-bold text-white">{summary.pendingCount}</div>
+          <div className="mt-2 text-2xl font-bold text-white">{shown(txState, summary.pendingCount)}</div>
         </div>
         <div className="rounded-2xl border border-emerald-400/20 bg-[#1F2937] p-4">
           <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-300">Verified Payments</div>
-          <div className="mt-2 text-2xl font-bold text-white">{summary.verifiedCount}</div>
+          <div className="mt-2 text-2xl font-bold text-white">{shown(txState, summary.verifiedCount)}</div>
         </div>
         <div className="rounded-2xl border border-rose-400/20 bg-[#1F2937] p-4">
           <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-rose-300">Rejected / Failed</div>
-          <div className="mt-2 text-2xl font-bold text-white">{summary.rejectedCount}</div>
+          <div className="mt-2 text-2xl font-bold text-white">{shown(txState, summary.rejectedCount)}</div>
         </div>
         <div className="rounded-2xl border border-white/[0.08] bg-[#1F2937] p-4">
           <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Verified Revenue</div>
-          <div className="mt-2 text-2xl font-bold text-white">৳{summary.verifiedRevenueBdt.toLocaleString()}</div>
+          <div className="mt-2 text-2xl font-bold text-white">{shown(txState, `৳${summary.verifiedRevenueBdt.toLocaleString()}`)}</div>
         </div>
       </div>
 
       {/* Payment Accounts & Mode Config */}
       {showSettings && (
         <form onSubmit={handleSaveSettings} className="space-y-4 rounded-2xl border border-white/[0.09] bg-[#1F2937] p-5">
+          {settingsState === 'failed' && (
+            <p role="alert" className="rounded-xl border border-rose-400/25 bg-rose-400/10 p-3.5 text-xs text-rose-200">
+              Couldn’t load the saved numbers, so the boxes below may be blank even though numbers are set. Saving is off until they load.{' '}
+              <button type="button" onClick={() => void loadSettings()} className="min-h-11 px-2 font-bold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">
+                Try again
+              </button>
+            </p>
+          )}
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-white">Official Receiving Numbers</h3>
@@ -598,7 +639,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
             <div className="flex justify-end">
               <button
                 type="submit"
-                disabled={savingSettings}
+                disabled={savingSettings || settingsState !== 'ready'}
                 className="min-h-11 rounded-xl bg-[#FF7A36] px-5 text-xs font-bold text-white hover:bg-[#e66c2d] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
               >
                 {savingSettings ? 'Saving…' : 'Save Payment Settings'}
@@ -640,7 +681,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
           <div className="p-10 text-center text-xs text-slate-400">Loading payment queue…</div>
         ) : transactions.length === 0 ? (
           <div className="p-10 text-center text-xs text-slate-400">
-            No {statusFilter === 'all' ? '' : statusFilter} transactions found.
+            {emptyMessage(txState, 'payments', statusFilter === 'all' ? 'No transactions found.' : `No ${statusFilter} transactions found.`)}
           </div>
         ) : (
           <div className="divide-y divide-white/[0.06]">

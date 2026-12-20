@@ -1,5 +1,6 @@
 'use client';
 
+import { emptyMessage, shown, type LoadState } from '../lib/load-state';
 import { useState, useEffect } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 import { BroadcastNotificationPayload, NotificationHistoryResponse } from '../types/admin';
@@ -79,6 +80,7 @@ export function NotificationStudio() {
     }
   };
 
+  const dataState: LoadState = data ? 'ready' : loading ? 'loading' : error ? 'failed' : 'loading';
   const totalOpened = data?.telemetry?.find(t => t.event === 'opened')?.count || 0;
   const androidDevices = data?.activeDevices?.find(d => d.platform === 'android')?.count || 0;
   const webDevices = data?.activeDevices?.find(d => d.platform === 'web')?.count || 0;
@@ -106,22 +108,22 @@ export function NotificationStudio() {
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="text-xs font-medium text-gray-500">Registered Android Devices</div>
-          <div className="mt-1 text-2xl font-bold text-orange-600">{androidDevices}</div>
+          <div className="mt-1 text-2xl font-bold text-orange-600">{shown(dataState, androidDevices)}</div>
           <div className="text-[11px] text-gray-400">Push token authenticated</div>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="text-xs font-medium text-gray-500">Registered Web Browsers</div>
-          <div className="mt-1 text-2xl font-bold text-blue-600">{webDevices}</div>
+          <div className="mt-1 text-2xl font-bold text-blue-600">{shown(dataState, webDevices)}</div>
           <div className="text-[11px] text-gray-400">Service workers subscribed</div>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="text-xs font-medium text-gray-500">Total Notification Opens</div>
-          <div className="mt-1 text-2xl font-bold text-emerald-600">{totalOpened}</div>
+          <div className="mt-1 text-2xl font-bold text-emerald-600">{shown(dataState, totalOpened)}</div>
           <div className="text-[11px] text-gray-400">Engagement clicks tracked</div>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="text-xs font-medium text-gray-500">Campaigns Dispatched</div>
-          <div className="mt-1 text-2xl font-bold text-purple-600">{data?.history?.length || 0}</div>
+          <div className="mt-1 text-2xl font-bold text-purple-600">{shown(dataState, data?.history?.length || 0)}</div>
           <div className="text-[11px] text-gray-400">Lifetime broadcasts</div>
         </div>
       </div>
@@ -440,7 +442,7 @@ export function NotificationStudio() {
               ) : (
                 <tr>
                   <td colSpan={6} className="py-6 text-center text-gray-400">
-                    No notification history found yet.
+                    {emptyMessage(dataState, 'notification history', 'No notification history found yet.')}
                   </td>
                 </tr>
               )}

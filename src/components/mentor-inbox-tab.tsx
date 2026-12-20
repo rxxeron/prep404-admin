@@ -1,5 +1,6 @@
 'use client';
 
+import { emptyMessage, type LoadState } from '../lib/load-state';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 import type { MentorMessage, MentorRequestItem, MentorStats } from '../types/admin';
@@ -29,18 +30,32 @@ export const MentorInboxTab: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [listState, setListState] = useState<LoadState>('loading');
+  const listReqRef = React.useRef(0);
+  // a save can finish after the filter changed, so it reloads through the latest callback
+  const loadRef = React.useRef<() => Promise<void>>(async () => {});
+
   const load = useCallback(async () => {
+    const reqId = ++listReqRef.current;
+    setListState('loading');
     setError(null);
     try {
       const res = await AdminApiClient.fetchMentorRequests(filter);
+      if (listReqRef.current !== reqId) return;
       setRequests(res.requests);
       setStats(res.stats);
+      setListState('ready');
     } catch (err: any) {
+      if (listReqRef.current !== reqId) return;
+      setRequests([]);
+      setStats(null);
+      setListState('failed');
       setError(err?.message || 'Unable to load mentor requests');
     }
   }, [filter]);
 
   useEffect(() => {
+    loadRef.current = load;
     void load();
   }, [load]);
 
@@ -62,7 +77,7 @@ export const MentorInboxTab: React.FC = () => {
     try {
       await AdminApiClient.mentorAction(selected.id, action, action === 'reply' ? draft.trim() : undefined);
       if (action === 'reply') setDraft('');
-      await load();
+      await loadRef.current();
       if (action === 'close') setSelected(null);
       else {
         setMessages(await AdminApiClient.fetchMentorMessages(selected.id));
@@ -119,7 +134,7 @@ export const MentorInboxTab: React.FC = () => {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <ul className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.07] bg-[#1F2937]">
-          {requests.length === 0 && <li className="p-6 text-center text-sm text-slate-400">Nothing here. 🎉</li>}
+          {requests.length === 0 && <li className="p-6 text-center text-sm text-slate-400">{emptyMessage(listState, 'mentor requests', 'Nothing here. 🎉')}</li>}
           {requests.map((r) => (
             <li key={r.id}>
               <button
