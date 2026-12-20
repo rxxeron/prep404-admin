@@ -26,6 +26,7 @@ import {
 } from '../types/admin';
 import { mapUiRoleToV2, mapV2StaffRole } from './role-access';
 import { getSupabaseBrowserClient } from './supabase-client';
+import { ensureStaffAccessInSync } from './access-sync.ts';
 
 const BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/+$/, '');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -166,6 +167,19 @@ export class AdminApiClient {
     this.catalogCache = null;
   }
 
+  /** A stale staff sign-in is repaired here, before any page asks for data (see access-sync.ts). */
+  private static async syncedSession(session: Session): Promise<Session> {
+    const supabase = getSupabaseBrowserClient();
+    let fresh: Session | null = null;
+    const out = await ensureStaffAccessInSync(BASE_URL, session.access_token, async () => {
+      const { data } = await supabase.auth.refreshSession();
+      fresh = data.session ?? null;
+      return fresh?.access_token ?? null;
+    });
+    if (out.error) console.warn(out.error);
+    return out.repaired && fresh ? fresh : session;
+  }
+
   static setSessionFromSupabase(session: Session): StaffUser {
     const role = extractRoleFromSession(session);
     if (!role) {
@@ -192,7 +206,7 @@ export class AdminApiClient {
         return null;
       }
       try {
-        return this.setSessionFromSupabase(data.session);
+        return this.setSessionFromSupabase(await this.syncedSession(data.session));
       } catch {
         await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
         this.clearAuth();
@@ -254,7 +268,7 @@ export class AdminApiClient {
       throw new Error(error?.message || 'Invalid staff credentials');
     }
     try {
-      const user = this.setSessionFromSupabase(data.session);
+      const user = this.setSessionFromSupabase(await this.syncedSession(data.session));
       const access = await this.fetchMyStaffAccess().catch(() => null);
       if (access) {
         return {
