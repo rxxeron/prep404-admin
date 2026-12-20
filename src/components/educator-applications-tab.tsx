@@ -13,6 +13,7 @@ export function EducatorApplicationsTab() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [reasonDrafts, setReasonDrafts] = useState<Record<string, string>>({});
+  const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -51,6 +52,23 @@ export function EducatorApplicationsTab() {
       await load();
     } catch (err: any) {
       setError(err?.message || 'Unable to update educator application');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const rename = async (item: any) => {
+    const key = `${item.user_id}:${item.role}`;
+    const name = (nameDrafts[key] ?? '').trim();
+    if (name.length < 2) { setError('A name needs at least 2 characters.'); return; }
+    setBusyKey(key); setError(null); setNotice(null);
+    try {
+      await AdminApiClient.renameEducator(item.user_id, item.role, name);
+      setNotice(`Renamed ${item.display_name} to ${name}.`);
+      setNameDrafts((prev) => { const next = { ...prev }; delete next[key]; return next; });
+      await load();
+    } catch (err: any) {
+      setError(err?.message || 'Unable to change the name');
     } finally {
       setBusyKey(null);
     }
@@ -142,6 +160,31 @@ export function EducatorApplicationsTab() {
                     </div>
                   </div>
                 </div>
+
+                {(item.status === 'pending' || item.status === 'approved' || item.status === 'suspended') && (
+                  <div className="flex flex-wrap items-end gap-2 border-t border-white/[0.06] pt-3">
+                    <label className="min-w-[220px] flex-1 text-xs font-semibold text-slate-300">
+                      {item.role === 'mentor' ? 'Mentor name' : 'Teacher name'}
+                      <input
+                        value={nameDrafts[key] ?? item.display_name ?? ''}
+                        maxLength={80}
+                        onChange={(e) => setNameDrafts((prev) => ({ ...prev, [key]: e.target.value }))}
+                        className="mt-1 h-11 w-full rounded-xl border border-white/[0.1] bg-[#111827] px-3 text-xs text-white focus:border-[#FF7A36] focus:outline-none"
+                      />
+                      <span className="mt-1 block font-normal text-slate-400">
+                        {item.role === 'mentor' ? 'Shown on the mentor site and here. Learners see replies as “Mentor”.' : 'Shown to their class.'}
+                      </span>
+                    </label>
+                    <ConsoleButton
+                      variant="secondary"
+                      loading={busy}
+                      disabled={(nameDrafts[key] ?? item.display_name ?? '').trim() === (item.display_name ?? '')}
+                      onClick={() => void rename(item)}
+                    >
+                      Save name
+                    </ConsoleButton>
+                  </div>
+                )}
 
                 {(item.status === 'pending' || item.status === 'approved' || item.status === 'suspended') && (
                   <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">

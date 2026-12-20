@@ -11,6 +11,7 @@ import { QuestionBuilderForm } from '../components/question-builder-form';
 import { StaffLoginForm } from '../components/staff-login-form';
 import { StaffDirectory } from '../components/staff-directory';
 import { StatCard } from '../components/stat-card';
+import { afterFailure, type LoadState } from '../lib/load-state';
 import { KaTeXPreview } from '../components/katex-preview';
 import { OMRPrintModal } from '../components/omr-print-modal';
 import { BulkImportModal } from '../components/bulk-import-modal';
@@ -139,6 +140,8 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   const [activeExams, setActiveExams] = useState<DeployedExamMetadata[]>([]);
   const [telemetry, setTelemetry] = useState<TelemetryData | null>(null);
   const [overview, setOverview] = useState<AdminOverviewStats | null>(null);
+  const [overviewState, setOverviewState] = useState<LoadState>('loading');
+  const [examsState, setExamsState] = useState<LoadState>('loading');
   const [activeExamSlug, setActiveExamSlug] = useState('');
   const activeExamSlugRef = useRef('');
   const [staffUser, setStaffUser] = useState<StaffUser | null>(null);
@@ -286,8 +289,9 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
       AdminApiClient.fetchCurriculum(),
     ]);
     const errors: string[] = [];
-    if (statsResult.status === 'fulfilled') setOverview(statsResult.value);
-    else errors.push('Overview metrics');
+    if (statsResult.status === 'fulfilled') { setOverview(statsResult.value); setOverviewState('ready'); }
+    else { errors.push('Overview metrics'); setOverviewState(afterFailure); }
+    setExamsState(examsResult.status === 'fulfilled' ? 'ready' : afterFailure);
     if (examsResult.status === 'fulfilled') {
       setActiveExams(examsResult.value);
       const selected = examsResult.value.find((exam) => exam.slug === activeExamSlugRef.current) || examsResult.value[0];
@@ -927,11 +931,11 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
               </section>
 
               <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-5" aria-label="Platform metrics">
-                <StatCard title="Active questions" value={overview?.totalQuestions.toLocaleString() ?? '—'} subtitle="Published in question bank" icon="book" />
-                <StatCard title="Exam-ready questions" value={overview?.deployableQuestionCount?.toLocaleString() ?? '—'} subtitle="Approved and complete under exam rules" icon="exam" />
-                <StatCard title="Exam submissions" value={overview?.totalSubmissions?.toLocaleString() ?? '—'} subtitle={overview?.totalSubmissions != null ? 'All-time submitted attempts' : 'Submission metrics unavailable'} icon="exam" />
-                <StatCard title="Active exams" value={overview?.activeExamsCount.toLocaleString() ?? '—'} subtitle="Currently active in database" icon="chart" />
-                <StatCard title="Selected exam attempts" value={selectedExam?.totalSubmissions?.toLocaleString() ?? '—'} subtitle={selectedExam?.title || 'No active exam selected'} icon="clock" />
+                <StatCard title="Active questions" value={overview?.totalQuestions.toLocaleString() ?? '—'} subtitle="Published in question bank" icon="book" state={overviewState} onRetry={() => void loadData()} />
+                <StatCard title="Exam-ready questions" value={overview?.deployableQuestionCount?.toLocaleString() ?? '—'} subtitle="Approved and complete under exam rules" icon="exam" state={overviewState} onRetry={() => void loadData()} />
+                <StatCard title="Exam submissions" value={overview?.totalSubmissions?.toLocaleString() ?? '—'} subtitle={overview?.totalSubmissions != null ? 'All-time submitted attempts' : 'Submission metrics unavailable'} icon="exam" state={overviewState} onRetry={() => void loadData()} />
+                <StatCard title="Active exams" value={overview?.activeExamsCount.toLocaleString() ?? '—'} subtitle="Currently active in database" icon="chart" state={overviewState} onRetry={() => void loadData()} />
+                <StatCard title="Selected exam attempts" value={selectedExam?.totalSubmissions?.toLocaleString() ?? '—'} subtitle={selectedExam?.title || 'No active exam selected'} icon="clock" state={examsState} onRetry={() => void loadData()} />
               </section>
 
               <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1.15fr_0.85fr]">
