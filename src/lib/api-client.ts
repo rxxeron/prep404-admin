@@ -1834,7 +1834,7 @@ export class AdminApiClient {
       planName: p.plan_code,
       amountBdt: Math.round(Number(p.amount_paisa || 0) / 100),
       paymentMethod: p.wallet || p.provider,
-      payerAccount: null,
+      payerAccount: p.payer_phone || null,
       providerTrxId: p.provider_txn_id || null,
       status:
         p.status === 'succeeded'
@@ -1958,13 +1958,14 @@ export class AdminApiClient {
     }));
   }
 
-  static async linkSmsToTransaction(id: string, smsId: string, note?: string): Promise<void> {
+  static async linkSmsToTransaction(id: string, smsId: string, note?: string): Promise<{ status?: string; decisionId?: string }> {
     const res = await fetch(`${BASE_URL}/api/v2/management/billing/payments/${encodeURIComponent(id)}/link-sms`, {
       method: 'POST',
       headers: this.getHeaders(true),
       body: JSON.stringify(note ? { smsId, note } : { smsId }),
     });
     if (!res.ok) throw new Error(await parseError(res, 'Failed to link SMS'));
+    return res.json().catch(() => ({}));
   }
 
   static async fetchBillingSettings(): Promise<BillingSettings> {

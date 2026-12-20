@@ -32,7 +32,7 @@ export const NeedsPersonPanel: React.FC<NeedsPersonPanelProps> = ({
       if (canViewBilling) {
         tasks.push(
           AdminApiClient.fetchBillingReviewQueue()
-            .then((items) => setBillingQueueCount(items.length))
+            .then((items) => setBillingQueueCount(items.filter((i) => Boolean(i.decisionId)).length))
             .catch(() => setBillingQueueCount(null)),
         );
       }

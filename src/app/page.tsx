@@ -44,7 +44,7 @@ interface NavGroup {
 const NAV_GROUPS: NavGroup[] = [
   { id: 'people', label: 'Billing & people', items: ['billing', 'learners', 'applications', 'mentoring', 'support', 'staff', 'roles'] },
   { id: 'exams', label: 'Exams & alerts', items: ['exams', 'telemetry', 'incidents', 'notifications'] },
-  { id: 'quality', label: 'Reports & system', items: ['analytics', 'reports', 'aiReports', 'battleReports', 'audit', 'settings'] },
+  { id: 'quality', label: 'Moderation & system', items: ['review', 'ingestion', 'analytics', 'reports', 'aiReports', 'battleReports', 'audit', 'settings'] },
 ];
 
 const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: string }> = [
@@ -385,7 +385,17 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
     });
     const unsubscribe = AdminApiClient.subscribeAuthChanges((nextUser) => {
       if (!active) return;
-      setStaffUser(nextUser);
+      setStaffUser((prev) => {
+        if (!nextUser) return null;
+        if (prev && prev.userId === nextUser.userId && prev.permissions !== undefined && nextUser.permissions === undefined) {
+          return {
+            ...nextUser,
+            permissions: prev.permissions,
+            effectivePermissions: prev.effectivePermissions,
+          };
+        }
+        return nextUser;
+      });
     });
     return () => {
       active = false;

@@ -56,6 +56,7 @@ const TAB_MODULE_REQUIREMENT: Partial<Record<AdminTab, StaffModulePermission>> =
   pool: 'questions',
   review: 'questions',
   ingestion: 'questions',
+  questionSets: 'questions',
   universities: 'blueprints',
   exams: 'exams',
   telemetry: 'exams',

@@ -80,7 +80,7 @@ export function AdminSidebar({
   }, [navGroups, visibleNavItems, query]);
 
   const badgeFor = (id: AdminTab): number | null => {
-    if (!opsData) return null;
+    if (!opsData || activeTab !== id) return null;
     if (id === 'review') return opsData.questions?.length ?? null;
     if (id === 'reports') return opsData.reports?.length ?? null;
     if (id === 'support') return (opsData.count ?? opsData.cases?.length) ?? null;
