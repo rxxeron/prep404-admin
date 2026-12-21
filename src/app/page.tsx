@@ -25,6 +25,7 @@ import { BillingVerificationTab } from '../components/billing-verification-tab';
 import { MentorInboxTab } from '../components/mentor-inbox-tab';
 import { QuestionSetsTab } from '../components/question-sets-tab';
 import { AiStudioPanel } from '../components/ai-studio-panel';
+import { ProfileForm } from '../components/profile-form';
 import { AdminSidebar } from '../components/admin-sidebar';
 import { ObservabilityPanel } from '../components/observability-panel';
 import { EducatorApplicationsTab } from '../components/educator-applications-tab';
@@ -75,6 +76,7 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: str
   { id: 'staff', label: 'Staff directory', caption: 'Accounts, roles and subject scope', icon: 'grid' },
   { id: 'applications', label: 'Applications', caption: 'Approve teachers & mentors', icon: 'edit' },
   { id: 'settings', label: 'Settings & circles', caption: 'App config & study circles', icon: 'grid' },
+  { id: 'profile', label: 'Your profile', caption: 'Name, picture & contact details', icon: 'edit' },
 ];
 
 function Icon({ name, className = 'h-5 w-5' }: { name: string; className?: string }) {
@@ -708,7 +710,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   const overviewIsStale = lastDataRefresh != null && clockNow - lastDataRefresh.getTime() > 5 * 60_000;
 
   if (!canAccessAdminTab(staffUser.role, activeTab, staffUser.permissions)) {
-    const hasAnyTab = visibleNavItems.length > 0;
+    const hasAnyTab = visibleNavItems.some((item) => item.id !== 'profile');
     const destination = defaultWorkspaceTab(staffUser.role, staffUser.permissions);
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0B1120] px-4 text-slate-100">
@@ -736,6 +738,11 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
               {hasAnyTab && (
                 <button type="button" onClick={() => navigateToTab(destination)} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#FF7A36] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#e66c2d] shadow-md shadow-[#FF7A36]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1F2937]">
                   Return to {destination === 'support' ? 'learner support' : destination}
+                </button>
+              )}
+              {!hasAnyTab && (
+                <button type="button" onClick={() => navigateToTab('profile')} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#FF7A36] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#E85D14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                  Your profile
                 </button>
               )}
               <button
@@ -880,7 +887,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                   })),
                 });
               }
-              for (const g of NAV_GROUPS) {
+              for (const g of [...NAV_GROUPS, { id: 'you', label: 'You', items: ['profile'] } as NavGroup]) {
                 const items = visibleNavItems
                   .filter((i) => g.items.includes(i.id))
                   .map((i) => ({
@@ -1302,6 +1309,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             )}
             {activeTab === 'roles' && <RolesPermissionsTab currentRole={staffUser.role} />}
             {activeTab === 'notifications' && <NotificationStudio />}
+            {activeTab === 'profile' && <ProfileForm email={staffUser.email} roleLabel={staffUser.role.replace('_', ' ')} suggested={{ name: staffUser.name === staffUser.email ? '' : staffUser.name }} />}
           </main>
         </div>
       </div>

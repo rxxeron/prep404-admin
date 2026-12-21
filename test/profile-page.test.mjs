@@ -1,0 +1,82 @@
+// Dec 2026: every person who signs in, staff included, asked for a complete profile with a picture.
+import assert from 'node:assert/strict';
+import test, { after } from 'node:test';
+import { answer, mount } from './helpers/render.mjs';
+
+process.env.NEXT_PUBLIC_API_URL = 'https://api.test';
+process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'test-key';
+// the sign-in library's channel and refresh timer would keep the test run from ending
+delete globalThis.BroadcastChannel;
+globalThis.self = globalThis; // next/link reads it
+after(async () => { await (await import('../src/lib/supabase-client.ts')).getSupabaseBrowserClient().auth.stopAutoRefresh(); });
+const signIn = (role) => {
+  const jwt = [{ alg: 'HS256' }, { sub: 'u1', exp: 4102444800 }].map((x) => Buffer.from(JSON.stringify(x)).toString('base64url')).join('.') + '.c2ln';
+  localStorage.setItem('sb-example-auth-token', JSON.stringify({
+    access_token: jwt, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800,
+    user: { id: 'u1', email: 'mitu@example.com', app_metadata: { prep404_staff_role: role }, user_metadata: {}, aud: 'authenticated', created_at: '2026-01-01' },
+  }));
+};
+const empty = { displayName: null, email: null, phone: null, whatsapp: null, avatarUrl: null, university: null, subjects: [], dateOfBirth: null, studentId: null, address: null, missing: ['displayName', 'phone', 'avatarUrl'] };
+const field = (ui, label) => [...ui.host.querySelectorAll('form label')].find((l) => l.textContent.startsWith(label))?.querySelector('input, textarea');
+const { createElement } = await import('react');
+const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime.js');
+const { default: AdminDashboardPage } = await import('../src/app/page.tsx');
+const { canAccessAdminTab, defaultWorkspaceTab, STAFF_ROLES } = await import('../src/lib/role-access.ts');
+
+async function open({ tab = 'profile', permissions = null, hold, down = () => false } = {}) {
+  signIn('reviewer');
+  const sent = []; const visited = [];
+  const router = { push: (p) => visited.push(p), replace: (p) => visited.push(p), prefetch() {}, refresh() {}, back() {}, forward() {} };
+  const Page = () => createElement(AppRouterContext.Provider, { value: router }, createElement(AdminDashboardPage, { initialTab: tab }));
+  const ui = await mount(Page, {}, async (url, init) => {
+    const path = new URL(url, 'https://api.test').pathname;
+    if (path === '/api/v2/staff/me') return answer({ userId: 'u1', isStaff: true, role: 'reviewer', isActive: true, sessionInSync: true, permissions: permissions ?? [], customPermissions: permissions, hasCustomPermissions: !!permissions });
+    if (path === '/api/v2/me/details' && init?.method === 'PUT') { await hold; const b = JSON.parse(init.body); sent.push(b); return answer({ ...empty, ...b, missing: ['avatarUrl'] }); }
+    if (path === '/api/v2/me/details') return down() ? new Response('{"message":"service unavailable"}', { status: 503 }) : answer(empty);
+    return new Response('{"message":"not in this test"}', { status: 404 });
+  });
+  await ui.settle();
+  return { ui, sent, visited, save: async () => { await ui.submit(ui.host.querySelector('form[aria-label="Your profile"]')); await ui.settle(); } };
+}
+
+test('every staff role has the profile page, but never lands on it by default', () => {
+  for (const role of STAFF_ROLES) assert.equal(canAccessAdminTab(role, 'profile'), true, role);
+  assert.equal(canAccessAdminTab('reviewer', 'profile', []), true);
+  assert.equal(canAccessAdminTab('owner', 'profile'), false, 'not for people who are not staff');
+  assert.equal(defaultWorkspaceTab('reviewer', []), 'overview');
+});
+
+test('an admin site user saves a complete profile', async () => {
+  const { ui, sent, save } = await open();
+  assert.ok([...ui.host.querySelectorAll('aside a')].some((a) => a.getAttribute('href') === '/profile'), 'linked from the sidebar');
+  assert.match(ui.text(), /Still to add: name, mobile number, picture\./);
+  for (const [l, v] of [['Name', ' Mitu '], ['University', 'BUET'], ['Subjects', 'Physics, Math, '], ['Mobile', '01712345678'], ['WhatsApp', '01812345678'], ['Date of birth', '2001-02-03'], ['Student ID', '1905001'], ['Address', 'Dhaka']]) await ui.fill(field(ui, l), v);
+  await save();
+  assert.deepEqual(sent, [{ displayName: 'Mitu', email: 'mitu@example.com', university: 'BUET', subjects: ['Physics', 'Math'], phone: '01712345678', whatsapp: '01812345678', dateOfBirth: '2001-02-03', studentId: '1905001', address: 'Dhaka' }]);
+  assert.match(ui.text(), /Saved\./);
+});
+
+test('staff with no admin sections still see why, and can open their profile', async () => {
+  const { ui, visited } = await open({ tab: 'overview', permissions: [] });
+  assert.match(ui.text(), /No Admin sections granted/);
+  await ui.click(ui.button('Your profile'));
+  assert.deepEqual(visited, ['/profile']);
+});
+
+test('fields are locked while saving, so later typing is not lost', async () => {
+  let release; const { ui, save } = await open({ hold: new Promise((r) => { release = r; }) });
+  await ui.fill(field(ui, 'Name'), 'Mitu');
+  await save();
+  assert.ok(field(ui, 'Address').matches(':disabled'));
+  release(); await ui.settle();
+  assert.ok(!field(ui, 'Address').matches(':disabled'));
+});
+
+test('a profile that did not load shows the reason, not an empty form that would erase it', async () => {
+  let down = true; const { ui } = await open({ down: () => down });
+  assert.equal(field(ui, 'Name'), undefined);
+  assert.match(ui.text(), /service unavailable/);
+  down = false; await ui.click(ui.button('Try again'));
+  assert.ok(field(ui, 'Name'));
+});

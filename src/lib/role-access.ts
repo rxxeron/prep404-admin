@@ -80,7 +80,7 @@ const TAB_MODULE_REQUIREMENT: Partial<Record<AdminTab, StaffModulePermission>> =
 export const ADMIN_TAB_IDS = [
   'overview', 'authoring', 'pool', 'exams', 'telemetry', 'review', 'analytics', 'audit',
   'health', 'incidents', 'coverage', 'support', 'reports', 'aiReports', 'battleReports', 'staff', 'notifications',
-  'universities', 'learners', 'billing', 'ingestion', 'roles', 'mentoring', 'questionSets', 'applications', 'settings',
+  'universities', 'learners', 'billing', 'ingestion', 'roles', 'mentoring', 'questionSets', 'applications', 'settings', 'profile',
 ] as const;
 
 export type AdminTab = typeof ADMIN_TAB_IDS[number];
@@ -112,6 +112,7 @@ const TAB_PATHS: Record<AdminTab, string> = {
   questionSets: '/question-sets',
   applications: '/applications',
   settings: '/settings',
+  profile: '/profile',
 };
 
 const ROUTE_SEGMENTS: Record<string, AdminTab> = Object.fromEntries(
@@ -218,7 +219,7 @@ export function canAccessAdminTab(
   customPermissions?: readonly StaffModulePermission[] | null,
 ): boolean {
   if (!isStaffRole(role) || !(ADMIN_TAB_IDS as readonly string[]).includes(tab)) return false;
-  if (role === 'super_admin') return true;
+  if (role === 'super_admin' || tab === 'profile') return true; // everyone has a profile, even with no modules granted
   if (Array.isArray(customPermissions)) {
     const req = TAB_MODULE_REQUIREMENT[tab as AdminTab];
     return req ? customPermissions.includes(req) : false;
@@ -239,7 +240,7 @@ export function defaultWorkspaceTab(
   customPermissions?: readonly StaffModulePermission[] | null,
 ): AdminTab {
   if (Array.isArray(customPermissions)) {
-    const first = ADMIN_TAB_IDS.find((tab) => canAccessAdminTab(role, tab, customPermissions));
+    const first = ADMIN_TAB_IDS.find((tab) => tab !== 'profile' && canAccessAdminTab(role, tab, customPermissions));
     if (first) return first;
   }
   return role === 'support' ? 'support' : 'overview';

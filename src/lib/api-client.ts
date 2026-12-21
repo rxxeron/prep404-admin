@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import {
+  ProfileDetails,
   QuestionDraft,
   DeployedExamMetadata,
   TelemetryData,
@@ -1177,6 +1178,25 @@ export class AdminApiClient {
       },
     );
     if (!res.ok) throw new Error(await parseError(res, 'Failed to update educator application'));
+    return res.json();
+  }
+
+  static async fetchMyDetails(): Promise<ProfileDetails> {
+    const res = await fetch(`${BASE_URL}/api/v2/me/details`, { headers: this.getHeaders() });
+    if (!res.ok) throw new Error(await parseError(res, 'Could not load your profile'));
+    return res.json();
+  }
+
+  /** Changes only the fields sent; null empties one. */
+  static async saveMyDetails(changes: Partial<Omit<ProfileDetails, 'avatarUrl' | 'missing'>>): Promise<ProfileDetails> {
+    const res = await fetch(`${BASE_URL}/api/v2/me/details`, { method: 'PUT', headers: this.getHeaders(true), body: JSON.stringify(changes) });
+    if (!res.ok) throw new Error(await parseError(res, 'Could not save your profile'));
+    return res.json();
+  }
+
+  static async saveMyPhoto(jpeg: Blob): Promise<{ avatarUrl: string }> {
+    const res = await fetch(`${BASE_URL}/api/v2/me/avatar`, { method: 'PUT', headers: { ...this.getHeaders(), 'Content-Type': 'image/jpeg' }, body: jpeg });
+    if (!res.ok) throw new Error(await parseError(res, 'Could not save the picture'));
     return res.json();
   }
 

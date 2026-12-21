@@ -59,6 +59,21 @@ export interface StaffUser {
   token?: string;
 }
 
+export interface ProfileDetails {
+  displayName: string | null;
+  email: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  avatarUrl: string | null;
+  university: string | null;
+  subjects: string[];
+  dateOfBirth: string | null;
+  studentId: string | null;
+  address: string | null;
+  /** Fields still empty. */
+  missing: string[];
+}
+
 export interface StaffDirectoryEntry {
   id: string;
   email: string;
