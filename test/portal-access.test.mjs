@@ -154,3 +154,64 @@ test('StaffDirectory add form uses email + portal/tab picker without password, u
   assert.deepEqual(postReq.body, { email: 'invitee@prep404.app', access: 'full' });
   assert.match(view.text(), /Invitation sent/i);
 });
+
+test('StaffDirectory renders each member profile (avatar, university, subjects, portal summary) and filters by search', async () => {
+  const view = await mount(StaffDirectory, { currentEmail: 'boss@prep404.app' }, (url, init) => {
+    if (url.includes('/api/v2/management/staff') && (!init?.method || init.method === 'GET')) {
+      return answer({
+        items: [
+          {
+            user_id: 'u-prof',
+            email: 'tasnim@prep404.app',
+            display_name: 'Dr. Tasnim Rahman',
+            avatar_url: 'https://api.prep404.app/api/v2/avatars/tasnim.jpg',
+            university: 'BUET',
+            subjects: ['Physics', 'Higher Math'],
+            role: 'analyst',
+            is_active: true,
+            permissions: ['classrooms', 'questions'],
+            access: { staff: ['classes', 'setter'], mentor: ['open'] },
+            invited_at: null,
+            accepted_at: null,
+            last_action_at: '2026-12-21T12:00:00Z',
+            created_at: '2026-10-01T00:00:00Z',
+          },
+          {
+            user_id: 'u-other',
+            email: 'other@prep404.app',
+            display_name: 'Nabil',
+            avatar_url: null,
+            university: 'DU',
+            subjects: ['Chemistry'],
+            role: 'super_admin',
+            is_active: true,
+            permissions: null,
+            access: null,
+            invited_at: null,
+            accepted_at: null,
+            last_action_at: null,
+            created_at: '2026-10-02T00:00:00Z',
+          },
+        ],
+      });
+    }
+    return answer({});
+  });
+
+  const img = view.host.querySelector('img[src="https://api.prep404.app/api/v2/avatars/tasnim.jpg"]');
+  assert.ok(img, 'expected staff avatar image to render');
+  assert.match(view.text(), /Dr\. Tasnim Rahman/);
+  assert.match(view.text(), /BUET/);
+  assert.match(view.text(), /Physics/);
+  assert.match(view.text(), /Higher Math/);
+  assert.match(view.text(), /Staff · 2 tabs/);
+  assert.match(view.text(), /Mentor · 1 tab/);
+  assert.match(view.text(), /Last active/i);
+
+  // Search filter narrows to matching member
+  const searchInput = view.host.querySelector('input[type="search"]');
+  assert.ok(searchInput, 'expected staff directory search input');
+  await view.fill(searchInput, 'BUET');
+  assert.match(view.text(), /Dr\. Tasnim Rahman/);
+  assert.doesNotMatch(view.text(), /other@prep404\.app/);
+});

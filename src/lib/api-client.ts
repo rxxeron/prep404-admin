@@ -1652,7 +1652,10 @@ export class AdminApiClient {
       id: s.user_id || s.id,
       email: s.email || '',
       username: s.email ? String(s.email).split('@')[0] : String(s.user_id || '').slice(0, 8),
-      fullName: s.display_name || s.email || 'Staff member',
+      fullName: s.display_name ? String(s.display_name) : '',
+      avatarUrl: s.avatar_url || s.avatarUrl || null,
+      university: s.university || null,
+      subjects: Array.isArray(s.subjects) ? s.subjects.map(String) : [],
       role: mapV2StaffRole(s.role) || 'support',
       isActive: Boolean(s.is_active ?? s.isActive ?? true),
       permissions: Array.isArray(s.permissions) ? (s.permissions as StaffModulePermission[]) : null,
@@ -1664,6 +1667,7 @@ export class AdminApiClient {
         : null,
       invitedAt: s.invited_at || s.invitedAt || null,
       acceptedAt: s.accepted_at || s.acceptedAt || null,
+      lastActionAt: s.last_action_at || s.lastActionAt || null,
       createdAt: s.created_at || s.createdAt || new Date().toISOString(),
     }));
   }

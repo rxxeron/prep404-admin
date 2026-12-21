@@ -86,6 +86,9 @@ export interface StaffDirectoryEntry {
   email: string;
   username: string;
   fullName: string;
+  avatarUrl?: string | null;
+  university?: string | null;
+  subjects?: string[];
   role: StaffRole;
   isActive: boolean;
   permissions?: StaffModulePermission[] | null;
@@ -93,6 +96,7 @@ export interface StaffDirectoryEntry {
   access?: PortalAccess | null;
   invitedAt?: string | null;
   acceptedAt?: string | null;
+  lastActionAt?: string | null;
   createdAt: string;
 }
 
