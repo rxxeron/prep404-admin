@@ -1309,7 +1309,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             )}
             {activeTab === 'roles' && <RolesPermissionsTab currentRole={staffUser.role} />}
             {activeTab === 'notifications' && <NotificationStudio />}
-            {activeTab === 'profile' && <ProfileForm email={staffUser.email} roleLabel={staffUser.role.replace('_', ' ')} suggested={{ name: staffUser.name === staffUser.email ? '' : staffUser.name }} />}
+            {activeTab === 'profile' && <ProfileForm key={staffUser.email} email={staffUser.email} roleLabel={staffUser.role.replace('_', ' ')} suggested={{ name: staffUser.name === staffUser.email ? '' : staffUser.name }} />}
           </main>
         </div>
       </div>

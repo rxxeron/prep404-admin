@@ -100,11 +100,13 @@ export function ProfileForm({ email, roleLabel, suggested }: {
     // the fields are locked until this finishes, because the saved values are written back
     void run(async () => {
       const orNull = (v: string) => v.trim() || null;
-      const name = form.displayName.trim();
-      const saved = await AdminApiClient.saveMyDetails({
-        displayName: name, email, university: orNull(form.university), subjects: form.subjects.split(',').map((s) => s.trim()).filter(Boolean),
+      const wanted = {
+        displayName: form.displayName.trim(), university: orNull(form.university), subjects: form.subjects.split(',').map((s) => s.trim()).filter(Boolean),
         phone: orNull(form.phone), whatsapp: orNull(form.whatsapp), dateOfBirth: orNull(form.dateOfBirth), studentId: orNull(form.studentId), address: orNull(form.address),
-      });
+      };
+      // only what was edited, so a change made in another window meanwhile is not undone
+      const changes = Object.fromEntries(Object.entries(wanted).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(details[k as keyof ProfileDetails])));
+      const saved = await AdminApiClient.saveMyDetails({ ...changes, email });
       if (mounted.current) { setDetails(saved); setForm(toForm(saved)); }
       return 'Saved.';
     }, 'Could not save.');
@@ -113,7 +115,9 @@ export function ProfileForm({ email, roleLabel, suggested }: {
     if (!file) return;
     void run(async () => {
       if (!details.displayName) throw new Error('Save your name first, then add a picture.');
-      const { avatarUrl } = await AdminApiClient.saveMyPhoto(await squareJpeg(file));
+      const jpeg = await squareJpeg(file);
+      if (!mounted.current) return ''; // signed out meanwhile: it must not go to the next account
+      const { avatarUrl } = await AdminApiClient.saveMyPhoto(jpeg);
       if (mounted.current) setDetails((d) => d && { ...d, avatarUrl, missing: d.missing.filter((m) => m !== 'avatarUrl') });
       return 'Picture saved.';
     }, 'Could not save the picture.');

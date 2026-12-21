@@ -10,12 +10,19 @@ process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'test-key';
 delete globalThis.BroadcastChannel;
 globalThis.self = globalThis; // next/link reads it
 after(async () => { await (await import('../src/lib/supabase-client.ts')).getSupabaseBrowserClient().auth.stopAutoRefresh(); });
-const signIn = (role) => {
-  const jwt = [{ alg: 'HS256' }, { sub: 'u1', exp: 4102444800 }].map((x) => Buffer.from(JSON.stringify(x)).toString('base64url')).join('.') + '.c2ln';
+const signIn = (role, id = 'u1', email = 'mitu@example.com') => {
+  const jwt = [{ alg: 'HS256' }, { sub: id, exp: 4102444800 }].map((x) => Buffer.from(JSON.stringify(x)).toString('base64url')).join('.') + '.c2ln';
   localStorage.setItem('sb-example-auth-token', JSON.stringify({
     access_token: jwt, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800,
-    user: { id: 'u1', email: 'mitu@example.com', app_metadata: { prep404_staff_role: role }, user_metadata: {}, aud: 'authenticated', created_at: '2026-01-01' },
+    user: { id, email, app_metadata: { prep404_staff_role: role }, user_metadata: {}, aud: 'authenticated', created_at: '2026-01-01' },
   }));
+};
+/** Another tab signs in as someone else. */
+const switchTo = async (ui, id, email, role) => {
+  signIn(role, id, email);
+  const { auth } = (await import('../src/lib/supabase-client.ts')).getSupabaseBrowserClient();
+  await auth._notifyAllSubscribers('SIGNED_IN', JSON.parse(localStorage.getItem('sb-example-auth-token')), false);
+  await ui.settle();
 };
 const empty = { displayName: null, email: null, phone: null, whatsapp: null, avatarUrl: null, university: null, subjects: [], dateOfBirth: null, studentId: null, address: null, missing: ['displayName', 'phone', 'avatarUrl'] };
 const field = (ui, label) => [...ui.host.querySelectorAll('form label')].find((l) => l.textContent.startsWith(label))?.querySelector('input, textarea');
@@ -24,7 +31,7 @@ const { AppRouterContext } = await import('next/dist/shared/lib/app-router-conte
 const { default: AdminDashboardPage } = await import('../src/app/page.tsx');
 const { canAccessAdminTab, defaultWorkspaceTab, STAFF_ROLES } = await import('../src/lib/role-access.ts');
 
-async function open({ tab = 'profile', permissions = null, hold, down = () => false } = {}) {
+async function open({ details = empty, tab = 'profile', permissions = null, hold, down = () => false } = {}) {
   signIn('reviewer');
   const sent = []; const visited = [];
   const router = { push: (p) => visited.push(p), replace: (p) => visited.push(p), prefetch() {}, refresh() {}, back() {}, forward() {} };
@@ -33,7 +40,8 @@ async function open({ tab = 'profile', permissions = null, hold, down = () => fa
     const path = new URL(url, 'https://api.test').pathname;
     if (path === '/api/v2/staff/me') return answer({ userId: 'u1', isStaff: true, role: 'reviewer', isActive: true, sessionInSync: true, permissions: permissions ?? [], customPermissions: permissions, hasCustomPermissions: !!permissions });
     if (path === '/api/v2/me/details' && init?.method === 'PUT') { await hold; const b = JSON.parse(init.body); sent.push(b); return answer({ ...empty, ...b, missing: ['avatarUrl'] }); }
-    if (path === '/api/v2/me/details') return down() ? new Response('{"message":"service unavailable"}', { status: 503 }) : answer(empty);
+    if (path === '/api/v2/me/details') return down() ? new Response('{"message":"service unavailable"}', { status: 503 }) : answer(details);
+    if (path === '/api/v2/me/avatar') { sent.push('picture'); return answer({ avatarUrl: 'https://example.test/a.jpg' }); }
     return new Response('{"message":"not in this test"}', { status: 404 });
   });
   await ui.settle();
@@ -79,4 +87,32 @@ test('a profile that did not load shows the reason, not an empty form that would
   assert.match(ui.text(), /service unavailable/);
   down = false; await ui.click(ui.button('Try again'));
   assert.ok(field(ui, 'Name'));
+});
+
+test('only edited fields are sent, so a change made in another window is not undone', async () => {
+  const { ui, sent, save } = await open({ details: { ...empty, displayName: 'Mitu', phone: '+8801712345678', subjects: ['Physics'] } });
+  await ui.fill(field(ui, 'Address'), 'Dhaka');
+  await save();
+  assert.deepEqual(sent[0], { address: 'Dhaka', email: 'mitu@example.com' });
+});
+
+test('a picture still being prepared is not sent to the next account that signs in', async () => {
+  const { ui, sent } = await open({ details: { ...empty, displayName: 'Mitu' } });
+  let ready;
+  globalThis.createImageBitmap = () => new Promise((r) => { ready = () => r({ width: 60, height: 30, close() {} }); });
+  const canvas = window.HTMLCanvasElement.prototype;
+  canvas.getContext = () => ({ drawImage() {}, fillRect() {} });
+  canvas.toBlob = (done) => done(new Blob(['x'], { type: 'image/jpeg' }));
+  const choose = async () => {
+    const input = ui.host.querySelector('input[type=file]');
+    Object.defineProperty(input, 'files', { value: [new Blob(['x'])], configurable: true });
+    input.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await ui.settle();
+  };
+  await choose(); ready(); await ui.settle();
+  assert.deepEqual(sent, ['picture'], 'normally it is sent');
+  await choose();
+  await switchTo(ui, 'u2', 'rafi@example.com', 'reviewer');
+  ready(); await ui.settle();
+  assert.deepEqual(sent, ['picture']);
 });
