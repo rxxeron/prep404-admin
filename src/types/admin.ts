@@ -49,6 +49,12 @@ export type StaffModulePermission =
   | 'audit'
   | 'staff_admin';
 
+export type Portal = 'admin' | 'staff' | 'mentor';
+
+export type PortalAccess = Partial<Record<Portal, string[]>>;
+
+export type PortalAccessChoice = 'full' | PortalAccess;
+
 export interface StaffUser {
   userId: string;
   email: string;
@@ -56,6 +62,7 @@ export interface StaffUser {
   role: StaffRole;
   permissions?: StaffModulePermission[] | null;
   effectivePermissions?: StaffModulePermission[];
+  access?: PortalAccess | null;
   token?: string;
 }
 
@@ -83,6 +90,9 @@ export interface StaffDirectoryEntry {
   isActive: boolean;
   permissions?: StaffModulePermission[] | null;
   effectivePermissions?: StaffModulePermission[];
+  access?: PortalAccess | null;
+  invitedAt?: string | null;
+  acceptedAt?: string | null;
   createdAt: string;
 }
 
