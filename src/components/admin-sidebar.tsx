@@ -286,7 +286,12 @@ export function AdminSidebar({
 
       {/* Staff Profile Footer */}
       {!isSidebarCollapsed ? (
-        <div className="mt-3 rounded-2xl border border-white/[0.08] bg-black/20 p-3">
+        <Link
+          href={adminPathForTab('profile')}
+          prefetch={false}
+          aria-current={activeTab === 'profile' ? 'page' : undefined}
+          className={`mt-3 block rounded-2xl border p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${activeTab === 'profile' ? 'border-[#FF7A36] bg-black/30' : 'border-white/[0.08] bg-black/20 hover:bg-black/30'}`}
+        >
           <div className="flex items-center gap-2 text-[11px] font-semibold text-emerald-300">
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
             Staff workspace
@@ -295,17 +300,22 @@ export function AdminSidebar({
           <div className="mt-0.5 text-[10px] uppercase tracking-wider text-white/50">
             {staffUser.role.replace('_', ' ')}
           </div>
-        </div>
+          <div className="mt-1.5 text-[11px] font-semibold text-[#FFB68A]">Your profile</div>
+        </Link>
       ) : (
-        <div
-          className="mt-3 flex flex-col items-center py-1"
-          title={`${staffUser.email || 'Staff'} (${staffUser.role.replace('_', ' ')})`}
+        <Link
+          href={adminPathForTab('profile')}
+          prefetch={false}
+          aria-label="Your profile"
+          aria-current={activeTab === 'profile' ? 'page' : undefined}
+          className="mt-3 flex flex-col items-center rounded-xl py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+          title={`Your profile: ${staffUser.email || 'Staff'} (${staffUser.role.replace('_', ' ')})`}
         >
           <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-[#FF7A36]/20 text-xs font-bold text-[#FF7A36]">
             {(staffUser.email?.[0] || 'S').toUpperCase()}
             <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#301325]" />
           </div>
-        </div>
+        </Link>
       )}
     </aside>
   );

@@ -14,10 +14,11 @@ import {
   STAFF_ROLES,
 } from '../src/lib/role-access.ts';
 
-const tabsFor = (role) => ADMIN_TAB_IDS.filter((tab) => canAccessAdminTab(role, tab));
+// everyone has the profile page: see profile-page.test.mjs
+const tabsFor = (role) => ADMIN_TAB_IDS.filter((tab) => tab !== 'profile' && canAccessAdminTab(role, tab));
 
 test('super admins can access every admin section', () => {
-  assert.deepEqual(tabsFor('super_admin'), [...ADMIN_TAB_IDS]);
+  assert.deepEqual(tabsFor('super_admin'), ADMIN_TAB_IDS.filter((tab) => tab !== 'profile'));
 });
 
 test('staff roles only receive their assigned workspace sections', () => {
