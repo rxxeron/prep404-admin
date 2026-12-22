@@ -110,6 +110,9 @@ export interface CurriculumTopic {
   id: string;
   slug: string;
   name: string;
+  chapterId?: string;
+  chapterName?: string;
+  paper?: number | null;
 }
 
 export interface CurriculumSubject {
