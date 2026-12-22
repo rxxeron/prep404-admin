@@ -774,7 +774,7 @@ export class AdminApiClient {
         negativeMark: Number(e.negative_mark || 0),
         questionCount: qCount,
         totalSubmissions: Number(e.total_submissions || 0),
-        shareableUrl: `https://prep404.app/exam/${e.slug}`,
+        shareableUrl: `https://app.prep404.app/exam/${e.slug}`,
         startsAt: e.opens_at || e.updated_at || new Date().toISOString(),
         endsAt: e.closes_at || null,
         status: e.status === 'closed' ? 'completed' : e.status,
@@ -1564,10 +1564,10 @@ export class AdminApiClient {
       academicBatch: l.hsc_batch ? `HSC ${l.hsc_batch}` : null,
       status: l.status,
       createdAt: l.created_at,
-      targetUniversities: [],
-      submissionCount: 0,
-      topicsTracked: 0,
-      totalXp: 0,
+      targetUniversities: Array.isArray(l.target_universities) ? l.target_universities : [],
+      submissionCount: l.submission_count != null ? Number(l.submission_count) : null,
+      topicsTracked: l.topics_tracked != null ? Number(l.topics_tracked) : null,
+      totalXp: l.total_xp != null ? Number(l.total_xp) : null,
     }));
     return { total: Number(data.total || 0), learners };
   }
@@ -1817,7 +1817,7 @@ export class AdminApiClient {
         slug: e.slug,
         title: e.title,
         deployedAt: e.opens_at || '',
-        shareableUrl: `https://prep404.app/exam/${e.slug}`,
+        shareableUrl: `https://app.prep404.app/exam/${e.slug}`,
       })),
     };
   }

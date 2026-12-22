@@ -701,7 +701,7 @@ export const BillingVerificationTab: React.FC<{ staffRole: StaffRole; currentUse
                           {tx.paymentMethod}
                         </span>
                         <span className="text-sm font-bold text-[#FF7A36]">৳{tx.amountBdt}</span>
-                        {tx.smsMatch && SMS_MATCH[tx.smsMatch] && (tx.paymentMethod === 'bKash' || tx.paymentMethod === 'Nagad') ? (
+                        {tx.smsMatch && SMS_MATCH[tx.smsMatch] && ['bkash', 'nagad'].includes((tx.paymentMethod || '').toLowerCase()) ? (
                           <span className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${SMS_MATCH[tx.smsMatch].cls}`}>
                             {SMS_MATCH[tx.smsMatch].label}
                           </span>
