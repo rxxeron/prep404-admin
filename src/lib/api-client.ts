@@ -21,11 +21,13 @@ import {
   MentorStats,
   StaffModulePermission,
   StaffRole,
+  PortalAccess,
+  PortalAccessChoice,
   QuestionSetSummary,
   QuestionSetInput,
   PassageKind,
 } from '../types/admin';
-import { mapUiRoleToV2, mapV2StaffRole } from './role-access';
+import { errorMessageForStaffCode, mapUiRoleToV2, mapV2StaffRole } from './role-access';
 import { getSupabaseBrowserClient } from './supabase-client';
 import { ensureStaffAccessInSync } from './access-sync.ts';
 
@@ -143,6 +145,9 @@ function mapProgramDegree(degree?: string): 'bachelor' | 'diploma' | 'masters' {
 
 async function parseError(res: Response, fallback: string): Promise<string> {
   const data = await res.json().catch(() => ({}));
+  const code = data?.code || data?.error;
+  const mapped = errorMessageForStaffCode(code, '');
+  if (mapped) return mapped;
   return data.message || data.error || fallback;
 }
 
@@ -288,6 +293,7 @@ export class AdminApiClient {
           role: mapV2StaffRole(access.role) || user.role,
           permissions: access.customPermissions ?? null,
           effectivePermissions: access.permissions,
+          access: access.access ?? null,
         };
       }
       return user;
@@ -1615,6 +1621,7 @@ export class AdminApiClient {
     permissions: StaffModulePermission[];
     customPermissions: StaffModulePermission[] | null;
     hasCustomPermissions: boolean;
+    access: PortalAccess | null;
   } | null> {
     if (!this.token) return null;
     const res = await fetch(`${BASE_URL}/api/v2/staff/me`, { headers: this.getHeaders() });
@@ -1630,6 +1637,9 @@ export class AdminApiClient {
         ? (data.customPermissions as StaffModulePermission[])
         : null,
       hasCustomPermissions: Boolean(data.hasCustomPermissions),
+      access: data.access && typeof data.access === 'object' && !Array.isArray(data.access)
+        ? (data.access as PortalAccess)
+        : null,
     };
   }
 
@@ -1642,15 +1652,74 @@ export class AdminApiClient {
       id: s.user_id || s.id,
       email: s.email || '',
       username: s.email ? String(s.email).split('@')[0] : String(s.user_id || '').slice(0, 8),
-      fullName: s.display_name || s.email || 'Staff member',
+      fullName: s.display_name ? String(s.display_name) : '',
+      avatarUrl: s.avatar_url || s.avatarUrl || null,
+      university: s.university || null,
+      subjects: Array.isArray(s.subjects) ? s.subjects.map(String) : [],
       role: mapV2StaffRole(s.role) || 'support',
       isActive: Boolean(s.is_active ?? s.isActive ?? true),
       permissions: Array.isArray(s.permissions) ? (s.permissions as StaffModulePermission[]) : null,
       effectivePermissions: Array.isArray(s.effective_permissions)
         ? (s.effective_permissions as StaffModulePermission[])
         : undefined,
+      access: s.access && typeof s.access === 'object' && !Array.isArray(s.access)
+        ? (s.access as PortalAccess)
+        : null,
+      invitedAt: s.invited_at || s.invitedAt || null,
+      acceptedAt: s.accepted_at || s.acceptedAt || null,
+      lastActionAt: s.last_action_at || s.lastActionAt || null,
       createdAt: s.created_at || s.createdAt || new Date().toISOString(),
     }));
+  }
+
+  static async addOrInviteStaffMember(input: {
+    email: string;
+    access: PortalAccessChoice;
+  }): Promise<{ userId: string; invited: boolean }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/staff`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({
+        email: input.email.trim().toLowerCase(),
+        access: input.access,
+      }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to add or invite this person'));
+    const data = await res.json().catch(() => ({}));
+    return {
+      userId: String(data.userId || ''),
+      invited: Boolean(data.invited),
+    };
+  }
+
+  static async updateStaffAccess(
+    id: string,
+    input: {
+      access: PortalAccessChoice;
+      active: boolean;
+    },
+  ): Promise<{ requiresReauthentication: boolean }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/staff/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({
+        access: input.access,
+        active: input.active,
+      }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to update staff access'));
+    return { requiresReauthentication: true };
+  }
+
+  static async resendStaffInvite(id: string): Promise<{ sent: boolean }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/staff/${encodeURIComponent(id)}/invite`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: '{}',
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to resend invitation'));
+    const data = await res.json().catch(() => ({}));
+    return { sent: Boolean(data.sent) };
   }
 
   static async createStaffMember(input: {
@@ -1673,7 +1742,7 @@ export class AdminApiClient {
       headers: this.getHeaders(true),
       body: JSON.stringify(payload),
     });
-    if (!res.ok) throw new Error(await parseError(res, 'Unable to add staff account (they must sign in to Prep404 once first)'));
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to add staff account'));
   }
 
   static async updateStaffMember(
@@ -1713,7 +1782,7 @@ export class AdminApiClient {
     return res.json();
   }
 
-  static async resetStaffPassword(id: string, _password: string): Promise<void> {
+  static async resetStaffPassword(id: string, _password?: string): Promise<void> {
     const res = await fetch(`${BASE_URL}/api/v2/management/staff/${encodeURIComponent(id)}/reset-password`, {
       method: 'POST',
       headers: this.getHeaders(true),

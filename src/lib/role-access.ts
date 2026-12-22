@@ -1,5 +1,64 @@
-import type { StaffModulePermission, StaffRole } from '../types/admin';
+import type { Portal, PortalAccess, PortalAccessChoice, StaffModulePermission, StaffRole, StaffUser } from '../types/admin';
 import { can, designRoleFor, grantFor, type Permission } from './rbac.ts';
+
+export const PORTAL_TAB_CATALOG: Record<Portal, ReadonlyArray<{ id: string; label: string }>> = {
+  admin: [
+    { id: 'overview', label: 'Overview' },
+    { id: 'analytics', label: 'Item Analytics' },
+    { id: 'coverage', label: 'Coverage Matrix' },
+    { id: 'authoring', label: 'Authoring Studio' },
+    { id: 'pool', label: 'Question Pool' },
+    { id: 'review', label: 'Review Queue' },
+    { id: 'ingestion', label: 'Ingestion' },
+    { id: 'questionSets', label: 'Question Sets' },
+    { id: 'universities', label: 'Universities & Blueprints' },
+    { id: 'exams', label: 'Exams & Deploy' },
+    { id: 'telemetry', label: 'Live Telemetry' },
+    { id: 'notifications', label: 'Notifications' },
+    { id: 'learners', label: 'Learners' },
+    { id: 'mentoring', label: 'Mentoring' },
+    { id: 'support', label: 'Support Desk' },
+    { id: 'reports', label: 'Question Reports' },
+    { id: 'aiReports', label: 'AI Reports' },
+    { id: 'battleReports', label: 'Battle Reports' },
+    { id: 'applications', label: 'Applications' },
+    { id: 'billing', label: 'Billing & Payments' },
+    { id: 'audit', label: 'Audit Log' },
+    { id: 'health', label: 'System Health' },
+    { id: 'incidents', label: 'Incidents' },
+    { id: 'settings', label: 'Settings' },
+  ],
+  staff: [
+    { id: 'classes', label: 'Classes & Assignments' },
+    { id: 'setter', label: 'Question Setter Studio' },
+    { id: 'blueprints', label: 'University Blueprints' },
+    { id: 'questionSets', label: 'Model Tests & Papers' },
+    { id: 'exams', label: 'Exam Scheduler & Topics' },
+    { id: 'cohorts', label: 'Batches, Plans & Cohorts' },
+    { id: 'stats', label: 'Platform Stats' },
+  ],
+  mentor: [
+    { id: 'open', label: 'Inbox (Open)' },
+    { id: 'mine', label: 'My Sessions' },
+    { id: 'answered', label: 'Answered' },
+    { id: 'closed', label: 'Closed' },
+    { id: 'all', label: 'All Threads' },
+  ],
+};
+
+const STAFF_ERROR_MESSAGES: Record<string, string> = {
+  already_staff: 'This person already has access. Update their portals and tabs in the directory below.',
+  account_deleted: 'This person deleted their Prep404 account. Use a different email address.',
+  not_waiting: 'No invitation is waiting for this person, or an invitation was sent less than a minute ago.',
+  too_many_invites: 'Too many invitation emails were sent recently. Wait a few minutes and try again.',
+};
+
+export function errorMessageForStaffCode(code: unknown, fallback: string): string {
+  if (typeof code === 'string' && code in STAFF_ERROR_MESSAGES) {
+    return STAFF_ERROR_MESSAGES[code];
+  }
+  return fallback;
+}
 
 export const STAFF_ROLES = [
   'super_admin',
@@ -217,9 +276,14 @@ export function canAccessAdminTab(
   role: string,
   tab: string,
   customPermissions?: readonly StaffModulePermission[] | null,
+  access?: PortalAccess | null,
 ): boolean {
   if (!isStaffRole(role) || !(ADMIN_TAB_IDS as readonly string[]).includes(tab)) return false;
   if (role === 'super_admin' || tab === 'profile') return true; // everyone has a profile, even with no modules granted
+  if (access != null) {
+    if (tab === 'staff' || tab === 'roles') return false;
+    return Array.isArray(access.admin) && access.admin.includes(tab);
+  }
   if (Array.isArray(customPermissions)) {
     const req = TAB_MODULE_REQUIREMENT[tab as AdminTab];
     return req ? customPermissions.includes(req) : false;
@@ -238,10 +302,80 @@ export function canAccessAdminTab(
 export function defaultWorkspaceTab(
   role: string,
   customPermissions?: readonly StaffModulePermission[] | null,
+  access?: PortalAccess | null,
 ): AdminTab {
+  if (access != null && role !== 'super_admin') {
+    const first = ADMIN_TAB_IDS.find((tab) => tab !== 'profile' && canAccessAdminTab(role, tab, customPermissions, access));
+    return first ?? 'overview';
+  }
   if (Array.isArray(customPermissions)) {
     const first = ADMIN_TAB_IDS.find((tab) => tab !== 'profile' && canAccessAdminTab(role, tab, customPermissions));
     if (first) return first;
   }
   return role === 'support' ? 'support' : 'overview';
+}
+
+export function canAuthorQuestions(user: Pick<StaffUser, 'role' | 'access'>): boolean {
+  if (user.role === 'super_admin') return true;
+  if (user.access != null) {
+    return Boolean(user.access.admin?.some((t) => t === 'authoring' || t === 'pool' || t === 'questionSets'));
+  }
+  return QUESTION_AUTHOR_ROLES.has(user.role);
+}
+
+export function canScheduleExams(user: Pick<StaffUser, 'role' | 'access'>): boolean {
+  if (user.role === 'super_admin') return true;
+  if (user.access != null) {
+    return Boolean(user.access.admin?.includes('exams'));
+  }
+  return EXAM_SCHEDULER_ROLES.has(user.role);
+}
+
+export function canViewExamResults(user: Pick<StaffUser, 'role' | 'access'>): boolean {
+  if (user.role === 'super_admin') return true;
+  if (user.access != null) {
+    return Boolean(user.access.admin?.includes('telemetry'));
+  }
+  return EXAM_SCHEDULER_ROLES.has(user.role);
+}
+
+export function canReviewQuestions(user: Pick<StaffUser, 'role' | 'access'>): boolean {
+  if (user.role === 'super_admin') return true;
+  if (user.access != null) {
+    return Boolean(user.access.admin?.includes('review'));
+  }
+  return REVIEW_ROLES.has(user.role);
+}
+
+const LEGACY_MENTOR_ROLES = new Set<StaffRole>(['question_setter', 'reviewer', 'content_lead', 'admin', 'setter', 'moderator']);
+
+/** Pre-ticks the portals and tabs an older role-based account already receives. */
+export function defaultPortalAccessForRole(
+  role: StaffRole,
+  customPermissions?: readonly StaffModulePermission[] | null,
+): PortalAccessChoice {
+  if (role === 'super_admin') return 'full';
+  const adminTabs = PORTAL_TAB_CATALOG.admin
+    .map((t) => t.id)
+    .filter((tab) => canAccessAdminTab(role, tab, customPermissions, null));
+
+  const modules = new Set<StaffModulePermission>(
+    Array.isArray(customPermissions) ? customPermissions : defaultModulesForRole(role),
+  );
+  const staffTabs: string[] = [];
+  if (modules.has('classrooms')) staffTabs.push('classes');
+  if (modules.has('questions')) staffTabs.push('setter');
+  if (modules.has('blueprints')) staffTabs.push('blueprints');
+  if (modules.has('questions') || modules.has('exams')) staffTabs.push('questionSets');
+  if (modules.has('exams')) staffTabs.push('exams');
+  if (modules.has('billing')) staffTabs.push('cohorts');
+  if (modules.has('stats')) staffTabs.push('stats');
+
+  const mentorTabs = LEGACY_MENTOR_ROLES.has(role) ? PORTAL_TAB_CATALOG.mentor.map((t) => t.id) : [];
+
+  const out: PortalAccess = {};
+  if (adminTabs.length) out.admin = adminTabs;
+  if (staffTabs.length) out.staff = staffTabs;
+  if (mentorTabs.length) out.mentor = mentorTabs;
+  return out;
 }

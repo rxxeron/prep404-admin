@@ -33,7 +33,16 @@ import { NeedsPersonPanel } from '../components/needs-person-panel';
 import { SettingsAndCirclesTab } from '../components/settings-circles-tab';
 import { ConsoleMobileNav, type MobileNavGroup, type MobileNavItem } from '../components/console-ui';
 import { InspectorSheet } from '../components/inspector-sheet';
-import { adminPathForTab, canAccessAdminTab, defaultWorkspaceTab, EXAM_SCHEDULER_ROLES, QUESTION_AUTHOR_ROLES, REVIEW_ROLES, type AdminTab } from '../lib/role-access';
+import {
+  adminPathForTab,
+  canAccessAdminTab,
+  canAuthorQuestions as checkCanAuthorQuestions,
+  canReviewQuestions as checkCanReviewQuestions,
+  canScheduleExams as checkCanScheduleExams,
+  canViewExamResults as checkCanViewExamResults,
+  defaultWorkspaceTab,
+  type AdminTab,
+} from '../lib/role-access';
 
 export type { AdminTab } from '../lib/role-access';
 
@@ -372,6 +381,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             ...restored,
             permissions: access.customPermissions ?? null,
             effectivePermissions: access.permissions,
+            access: access.access ?? null,
           };
         }
       }
@@ -379,12 +389,12 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
       setStaffUser(userWithPerms);
       setAuthReady(true);
       if (userWithPerms) {
-        const keepRequestedTab = canAccessAdminTab(userWithPerms.role, activeTab, userWithPerms.permissions);
+        const keepRequestedTab = canAccessAdminTab(userWithPerms.role, activeTab, userWithPerms.permissions, userWithPerms.access);
         if (!keepRequestedTab) {
-          const def = defaultWorkspaceTab(userWithPerms.role, userWithPerms.permissions);
+          const def = defaultWorkspaceTab(userWithPerms.role, userWithPerms.permissions, userWithPerms.access);
           if (def !== activeTab) navigateToTab(def);
         }
-        if (userWithPerms.role !== 'support' || canAccessAdminTab(userWithPerms.role, 'overview', userWithPerms.permissions)) {
+        if (userWithPerms.role !== 'support' || canAccessAdminTab(userWithPerms.role, 'overview', userWithPerms.permissions, userWithPerms.access)) {
           void loadData();
         }
       }
@@ -398,6 +408,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             ...nextUser,
             permissions: prev.permissions,
             effectivePermissions: prev.effectivePermissions,
+            access: prev.access,
           };
         }
         return nextUser;
@@ -414,9 +425,9 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   useEffect(() => {
     if (
       !staffUser ||
-      (!canAccessAdminTab(staffUser.role, 'pool', staffUser.permissions) &&
-        !canAccessAdminTab(staffUser.role, 'exams', staffUser.permissions) &&
-        !canAccessAdminTab(staffUser.role, 'authoring', staffUser.permissions))
+      (!canAccessAdminTab(staffUser.role, 'pool', staffUser.permissions, staffUser.access) &&
+        !canAccessAdminTab(staffUser.role, 'exams', staffUser.permissions, staffUser.access) &&
+        !canAccessAdminTab(staffUser.role, 'authoring', staffUser.permissions, staffUser.access))
     ) {
       return;
     }
@@ -426,13 +437,13 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   }, [staffUser]);
 
   useEffect(() => {
-    if (!staffUser || activeTab !== 'pool' || !canAccessAdminTab(staffUser.role, activeTab, staffUser.permissions)) return;
+    if (!staffUser || activeTab !== 'pool' || !canAccessAdminTab(staffUser.role, activeTab, staffUser.permissions, staffUser.access)) return;
     const timer = window.setTimeout(() => void loadQuestionPage(), 250);
     return () => window.clearTimeout(timer);
   }, [activeTab, staffUser, loadQuestionPage]);
 
   useEffect(() => {
-    if (!staffUser || !['review', 'analytics', 'audit', 'health', 'incidents', 'coverage', 'reports', 'aiReports', 'battleReports', 'support'].includes(activeTab) || !canAccessAdminTab(staffUser.role, activeTab, staffUser.permissions)) return;
+    if (!staffUser || !['review', 'analytics', 'audit', 'health', 'incidents', 'coverage', 'reports', 'aiReports', 'battleReports', 'support'].includes(activeTab) || !canAccessAdminTab(staffUser.role, activeTab, staffUser.permissions, staffUser.access)) return;
     let active = true;
     setOpsError(null); setOpsData(null);
     AdminApiClient.fetchOpsTab(activeTab, {
@@ -458,12 +469,12 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   const handleLogin = (user: StaffUser) => {
     setAuthActionError(null);
     setStaffUser(user);
-    const keepRequestedTab = canAccessAdminTab(user.role, activeTab, user.permissions);
+    const keepRequestedTab = canAccessAdminTab(user.role, activeTab, user.permissions, user.access);
     if (!keepRequestedTab) {
-      const defaultTab = defaultWorkspaceTab(user.role, user.permissions);
+      const defaultTab = defaultWorkspaceTab(user.role, user.permissions, user.access);
       if (defaultTab !== activeTab) navigateToTab(defaultTab);
     }
-    if (user.role !== 'support' || canAccessAdminTab(user.role, 'overview', user.permissions)) {
+    if (user.role !== 'support' || canAccessAdminTab(user.role, 'overview', user.permissions, user.access)) {
       void loadData();
     }
   };
@@ -698,20 +709,20 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
   if (!staffUser) return <StaffLoginForm onLogin={handleLogin} />;
 
   const pageHeading = NAV_ITEMS.find((item) => item.id === activeTab);
-  const canAuthorQuestions = QUESTION_AUTHOR_ROLES.has(staffUser.role);
-  const canScheduleExams = EXAM_SCHEDULER_ROLES.has(staffUser.role);
-  const canViewExamResults = EXAM_SCHEDULER_ROLES.has(staffUser.role);
-  const canReview = REVIEW_ROLES.has(staffUser.role);
+  const canAuthorQuestions = checkCanAuthorQuestions(staffUser);
+  const canScheduleExams = checkCanScheduleExams(staffUser);
+  const canViewExamResults = checkCanViewExamResults(staffUser);
+  const canReview = checkCanReviewQuestions(staffUser);
   const isSuperAdmin = staffUser.role === 'super_admin';
-  const visibleNavItems = NAV_ITEMS.filter((item) => canAccessAdminTab(staffUser.role, item.id, staffUser.permissions));
+  const visibleNavItems = NAV_ITEMS.filter((item) => canAccessAdminTab(staffUser.role, item.id, staffUser.permissions, staffUser.access));
   const selectedExam = activeExams.find((exam) => exam.slug === activeExamSlug);
   const subjectRows = Object.entries(overview?.subjectCounts || {}).sort((a, b) => b[1] - a[1]);
   const maxSubjectCount = Math.max(1, ...subjectRows.map(([, count]) => count));
   const overviewIsStale = lastDataRefresh != null && clockNow - lastDataRefresh.getTime() > 5 * 60_000;
 
-  if (!canAccessAdminTab(staffUser.role, activeTab, staffUser.permissions)) {
+  if (!canAccessAdminTab(staffUser.role, activeTab, staffUser.permissions, staffUser.access)) {
     const hasAnyTab = visibleNavItems.some((item) => item.id !== 'profile');
-    const destination = defaultWorkspaceTab(staffUser.role, staffUser.permissions);
+    const destination = defaultWorkspaceTab(staffUser.role, staffUser.permissions, staffUser.access);
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0B1120] px-4 text-slate-100">
         <section aria-labelledby="restricted-heading" className="w-full max-w-lg overflow-hidden rounded-3xl border border-white/[0.08] bg-[#1F2937] shadow-2xl shadow-black/30">
@@ -914,10 +925,10 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
 
               <NeedsPersonPanel
                 onNavigate={navigateToTab}
-                canViewBilling={canAccessAdminTab(staffUser.role, 'billing', staffUser.permissions)}
-                canViewApplications={canAccessAdminTab(staffUser.role, 'applications', staffUser.permissions)}
-                canViewSupport={canAccessAdminTab(staffUser.role, 'support', staffUser.permissions)}
-                canViewReports={canAccessAdminTab(staffUser.role, 'reports', staffUser.permissions)}
+                canViewBilling={canAccessAdminTab(staffUser.role, 'billing', staffUser.permissions, staffUser.access)}
+                canViewApplications={canAccessAdminTab(staffUser.role, 'applications', staffUser.permissions, staffUser.access)}
+                canViewSupport={canAccessAdminTab(staffUser.role, 'support', staffUser.permissions, staffUser.access)}
+                canViewReports={canAccessAdminTab(staffUser.role, 'reports', staffUser.permissions, staffUser.access)}
               />
 
               <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-400/20 bg-gradient-to-r from-emerald-500/[0.08] via-[#1F2937] to-[#1F2937] px-5 py-4">
