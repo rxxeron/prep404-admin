@@ -216,3 +216,49 @@ test('StaffDirectory renders each member profile (avatar, university, subjects, 
   assert.match(view.text(), /Dr\. Tasnim Rahman/);
   assert.doesNotMatch(view.text(), /other@prep404\.app/);
 });
+
+test('StaffDirectory matches You by userId and hides Reset password when email is null', async () => {
+  const view = await mount(
+    StaffDirectory,
+    { currentEmail: 'qa.e2e.bot@prep404.app', currentUserId: 'u-me' },
+    (url, init) => {
+      if (url.includes('/api/v2/management/staff') && (!init?.method || init.method === 'GET')) {
+        return answer({
+          items: [
+            {
+              user_id: 'u-me',
+              email: null,
+              display_name: 'Prep404 QA Bot',
+              role: 'super_admin',
+              is_active: true,
+              permissions: null,
+              access: null,
+              created_at: '2026-12-20T00:00:00Z',
+            },
+            {
+              user_id: 'u-no-email',
+              email: null,
+              display_name: null,
+              role: 'super_admin',
+              is_active: true,
+              permissions: null,
+              access: null,
+              created_at: '2026-12-14T00:00:00Z',
+            },
+          ],
+        });
+      }
+      return answer({});
+    },
+  );
+
+  // Current user gets You badge even when email is null
+  assert.match(view.text(), /Prep404 QA Bot.*You/);
+  assert.match(view.text(), /No email on file/);
+
+  // Only the non-current account has Edit access; opening it hides Reset password because email is null
+  const editBtns = [...view.host.querySelectorAll('button')].filter((b) => b.textContent.includes('Edit access'));
+  assert.equal(editBtns.length, 1);
+  await view.click(editBtns[0]);
+  assert.equal(view.button('Reset password'), undefined);
+});
