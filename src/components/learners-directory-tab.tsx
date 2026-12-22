@@ -181,20 +181,24 @@ export const LearnersDirectoryTab: React.FC = () => {
                       )}
                     </td>
                     <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <div>
-                          <div className="font-bold text-[#FF7A36] text-xs">{learner.submissionCount || 0}</div>
-                          <div className="text-[10px] text-slate-400">Exam Attempts</div>
+                      {learner.submissionCount == null && learner.topicsTracked == null && learner.totalXp == null ? (
+                        <span className="text-[11px] text-slate-400">Open history to view</span>
+                      ) : (
+                        <div className="flex items-center gap-3">
+                          <div>
+                            <div className="font-bold text-[#FF7A36] text-xs">{learner.submissionCount ?? '—'}</div>
+                            <div className="text-[10px] text-slate-400">Exam Attempts</div>
+                          </div>
+                          <div>
+                            <div className="font-bold text-slate-200 text-xs">{learner.topicsTracked ?? '—'}</div>
+                            <div className="text-[10px] text-slate-400">Topics Mastered</div>
+                          </div>
+                          <div>
+                            <div className="font-bold text-amber-300 text-xs">{learner.totalXp ?? '—'}</div>
+                            <div className="text-[10px] text-slate-400">Total XP</div>
+                          </div>
                         </div>
-                        <div>
-                          <div className="font-bold text-slate-200 text-xs">{learner.topicsTracked || 0}</div>
-                          <div className="text-[10px] text-slate-400">Topics Mastered</div>
-                        </div>
-                        <div>
-                          <div className="font-bold text-amber-300 text-xs">{learner.totalXp || 0}</div>
-                          <div className="text-[10px] text-slate-400">Total XP</div>
-                        </div>
-                      </div>
+                      )}
                     </td>
                     <td className="px-5 py-4 text-right">
                       <button
