@@ -194,7 +194,7 @@ function PortalAccessPicker({
   );
 }
 
-export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
+export function StaffDirectory({ currentEmail, currentUserId }: { currentEmail: string; currentUserId?: string }) {
   const [staff, setStaff] = useState<StaffDirectoryEntry[]>([]);
   const [drafts, setDrafts] = useState<Record<string, EditDraft>>({});
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -309,10 +309,11 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
         access: accessToSend,
         active: draft.isActive,
       });
+      const label = member.email || member.fullName || member.id.slice(0, 8);
       if (result.requiresReauthentication) {
-        setNotice(`Access updated for ${member.email}; their existing sessions have been invalidated.`);
+        setNotice(`Access updated for ${label}; their existing sessions have been invalidated.`);
       } else {
-        setNotice(`Updated ${member.email}.`);
+        setNotice(`Updated ${label}.`);
       }
       setExpandedId(null);
       await loadStaff();
@@ -501,13 +502,18 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
           <div className="divide-y divide-white/[0.06]">
             {filteredStaff.map((member) => {
               const draft = drafts[member.id] ?? initialDraftForMember(member);
-              const isCurrent = member.email.toLowerCase() === currentEmail.toLowerCase();
+              const isCurrent = Boolean(
+                (currentUserId && member.id === currentUserId) ||
+                (member.email && currentEmail && member.email.toLowerCase() === currentEmail.toLowerCase()),
+              );
               const isWaiting = isMemberWaiting(member);
               const isLegacyRole = member.access == null && member.role !== 'super_admin';
               const isExpanded = expandedId === member.id;
               const pills = portalSummaryPills(member);
+              const hasEmail = Boolean(member.email.trim());
               const hasDisplayName = Boolean(member.fullName && member.fullName.toLowerCase() !== member.email.toLowerCase());
-              const titleText = hasDisplayName ? member.fullName : member.email;
+              const titleText = hasDisplayName ? member.fullName : (hasEmail ? member.email : 'Unnamed staff account');
+              const memberLabel = member.email || member.fullName || member.id.slice(0, 8);
 
               return (
                 <article key={member.id} className="space-y-3 p-4 sm:p-5">
@@ -558,8 +564,11 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300">
-                          {hasDisplayName && <span className="truncate">{member.email}</span>}
-                          {!hasDisplayName && <span className="text-slate-400">Profile name not set yet</span>}
+                          {hasEmail ? (
+                            hasDisplayName ? <span className="truncate">{member.email}</span> : <span className="text-slate-400">Profile name not set yet</span>
+                          ) : (
+                            <span className="text-slate-400">No email on file</span>
+                          )}
                           {member.university && (
                             <span className="inline-flex items-center gap-1 text-slate-200">
                               <span className="text-slate-400">·</span>
@@ -635,7 +644,7 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
                       {!isCurrent && (
                         <button
                           type="button"
-                          onClick={() => void resync(member.id, member.email)}
+                          onClick={() => void resync(member.id, memberLabel)}
                           disabled={busyId === member.id}
                           title="Use when they are refused on portal pages although their access is right: writes their current access to their sign-in and to the server's check."
                           className="min-h-11 rounded-lg border border-white/[0.1] px-3 text-sm font-semibold text-slate-200 hover:bg-white/[0.04] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
@@ -680,7 +689,7 @@ export function StaffDirectory({ currentEmail }: { currentEmail: string }) {
                         </label>
 
                         <div className="flex flex-wrap items-center gap-2">
-                          {!isWaiting && (
+                          {!isWaiting && hasEmail && (
                             <button
                               type="button"
                               onClick={() => setResetConfirmId(resetConfirmId === member.id ? null : member.id)}
