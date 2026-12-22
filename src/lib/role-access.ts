@@ -334,7 +334,7 @@ export function canScheduleExams(user: Pick<StaffUser, 'role' | 'access'>): bool
 export function canViewExamResults(user: Pick<StaffUser, 'role' | 'access'>): boolean {
   if (user.role === 'super_admin') return true;
   if (user.access != null) {
-    return Boolean(user.access.admin?.some((t) => t === 'exams' || t === 'telemetry'));
+    return Boolean(user.access.admin?.includes('telemetry'));
   }
   return EXAM_SCHEDULER_ROLES.has(user.role);
 }

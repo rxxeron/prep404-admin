@@ -53,6 +53,7 @@ test('action capability helpers respect access over legacy role lists', () => {
   assert.equal(canScheduleExams({ role: 'analyst', access: { admin: ['overview'] } }), false);
   assert.equal(canScheduleExams({ role: 'analyst', access: { admin: ['exams'] } }), true);
   assert.equal(canViewExamResults({ role: 'analyst', access: { admin: ['telemetry'] } }), true);
+  assert.equal(canViewExamResults({ role: 'analyst', access: { admin: ['exams'] } }), false);
   assert.equal(canViewExamResults({ role: 'analyst', access: { admin: ['overview'] } }), false);
   // Legacy (access: null) falls back to role sets
   assert.equal(canScheduleExams({ role: 'analyst', access: null }), true);
