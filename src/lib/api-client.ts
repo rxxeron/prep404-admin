@@ -1842,6 +1842,9 @@ export class AdminApiClient {
               id: String(t.id),
               slug: t.code,
               name: t.name,
+              chapterId: ch.id != null ? String(ch.id) : undefined,
+              chapterName: ch.name || undefined,
+              paper: typeof ch.paper === 'number' ? ch.paper : null,
             })),
           );
           return { id: String(s.id), slug: s.code, name: s.name, topics };
@@ -2587,7 +2590,11 @@ export class AdminApiClient {
       const topics = (data.topics || []).map((t: any) => ({
         topicId: String(t.topic_id),
         topicName: t.topic_name,
-        subjectName: t.subject_code,
+        subjectName: [
+          t.subject_name || t.subject_code,
+          t.paper === 1 ? '1st Paper' : t.paper === 2 ? '2nd Paper' : null,
+          t.chapter_name || t.chapter_code || null,
+        ].filter(Boolean).join(' · '),
         approvedQuestions: Number(t.approved || 0),
         inReview: Number(t.in_review || 0),
       }));

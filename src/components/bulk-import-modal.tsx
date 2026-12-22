@@ -329,7 +329,9 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
               className="mt-1 h-11 w-full rounded-lg border border-white/[0.1] bg-[#111827] px-2.5 text-xs text-white outline-none focus:border-[#FF7A36]"
             >
               {(curriculum.find((s) => s.id === defaultSubjectId)?.topics || []).map((top) => (
-                <option key={top.id} value={top.id}>{top.name}</option>
+                <option key={top.id} value={top.id}>
+                  {[top.paper === 1 ? '1st Paper' : top.paper === 2 ? '2nd Paper' : null, top.chapterName, top.name].filter(Boolean).join(' · ')}
+                </option>
               ))}
             </select>
           </div>

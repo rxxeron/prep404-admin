@@ -16,6 +16,8 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
   const [curriculumLoading, setCurriculumLoading] = useState(true);
   const [curriculumError, setCurriculumError] = useState<string | null>(null);
   const [subjectId, setSubjectId] = useState(initialDraft?.subjectId || '');
+  const [paperFilter, setPaperFilter] = useState<'all' | '1' | '2'>('all');
+  const [chapterFilter, setChapterFilter] = useState<string>('all');
   const [topicId, setTopicId] = useState(initialDraft?.topicId || '');
   // Bilingual stems: with language "mixed" the Bangla and English stems are stored together in
   // questionText, separated by a blank line (Bangla first), so existing drafts and the API stay free of markup markers.
@@ -68,7 +70,33 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
     return () => { mounted = false; };
   }, [initialDraft]);
 
-  const topics = useMemo(() => subjects.find((subject) => subject.id === subjectId)?.topics || [], [subjects, subjectId]);
+  const allSubjectTopics = useMemo(() => subjects.find((subject) => subject.id === subjectId)?.topics || [], [subjects, subjectId]);
+  const availablePapers = useMemo(
+    () => Array.from(new Set(allSubjectTopics.map((t) => t.paper).filter((p): p is number => p === 1 || p === 2))).sort((a, b) => a - b),
+    [allSubjectTopics],
+  );
+  const availableChapters = useMemo(() => {
+    const map = new Map<string, { id: string; label: string }>();
+    for (const t of allSubjectTopics) {
+      if (paperFilter !== 'all' && String(t.paper ?? '') !== paperFilter) continue;
+      if (!t.chapterName) continue;
+      const key = t.chapterId || t.chapterName;
+      if (!map.has(key)) {
+        const paperPrefix = t.paper === 1 ? '1st Paper · ' : t.paper === 2 ? '2nd Paper · ' : '';
+        map.set(key, { id: key, label: `${paperPrefix}${t.chapterName}` });
+      }
+    }
+    return Array.from(map.values());
+  }, [allSubjectTopics, paperFilter]);
+  const topics = useMemo(
+    () =>
+      allSubjectTopics.filter((t) => {
+        if (paperFilter !== 'all' && String(t.paper ?? '') !== paperFilter) return false;
+        if (chapterFilter !== 'all' && (t.chapterId || t.chapterName || '') !== chapterFilter) return false;
+        return true;
+      }),
+    [allSubjectTopics, paperFilter, chapterFilter],
+  );
 
   const handleOptionChange = (index: number, text: string) => {
     const updated = [...options];
@@ -136,7 +164,7 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
             <select
               id="question-subject"
               value={subjectId}
-              onChange={(e) => { setSubjectId(e.target.value); setTopicId(''); }}
+              onChange={(e) => { setSubjectId(e.target.value); setPaperFilter('all'); setChapterFilter('all'); setTopicId(''); }}
               disabled={curriculumLoading || !subjects.length}
               className="h-11 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none transition-colors focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36] disabled:opacity-50"
               required
@@ -145,6 +173,34 @@ export const QuestionBuilderForm: React.FC<QuestionBuilderFormProps> = ({ onSave
               {subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
             </select>
           </div>
+          {availablePapers.length > 1 && (
+            <div>
+              <label htmlFor="question-paper" className="mb-1.5 block text-xs font-semibold text-slate-300">HSC Paper</label>
+              <select
+                id="question-paper"
+                value={paperFilter}
+                onChange={(e) => { setPaperFilter(e.target.value as 'all' | '1' | '2'); setChapterFilter('all'); setTopicId(''); }}
+                className="h-11 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none transition-colors focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+              >
+                <option value="all">All Papers</option>
+                {availablePapers.map((p) => <option key={p} value={String(p)}>{p === 1 ? '1st Paper' : '2nd Paper'}</option>)}
+              </select>
+            </div>
+          )}
+          {availableChapters.length > 0 && (
+            <div>
+              <label htmlFor="question-chapter" className="mb-1.5 block text-xs font-semibold text-slate-300">Chapter</label>
+              <select
+                id="question-chapter"
+                value={chapterFilter}
+                onChange={(e) => { setChapterFilter(e.target.value); setTopicId(''); }}
+                className="h-11 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none transition-colors focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+              >
+                <option value="all">All Chapters</option>
+                {availableChapters.map((ch) => <option key={ch.id} value={ch.id}>{ch.label}</option>)}
+              </select>
+            </div>
+          )}
           <div>
             <label htmlFor="question-institution" className="mb-1.5 block text-xs font-semibold text-slate-300">Institution target</label>
             <select id="question-institution" value={targetUniversityId} onChange={(e) => setTargetUniversityId(e.target.value)} className="h-11 w-full rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-sm text-white outline-none focus:border-[#FF7A36] focus-visible:ring-2 focus-visible:ring-[#FF7A36]">
