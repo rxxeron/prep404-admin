@@ -1544,6 +1544,15 @@ export class AdminApiClient {
 
   // ---------- Learners ----------
 
+  static async setLearnerStatus(id: string, status: 'active' | 'suspended', reason: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/learners/${encodeURIComponent(id)}/status`, {
+      method: 'POST',
+      headers: { ...this.getHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status, reason }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to change this learner'));
+  }
+
   static async fetchLearners(
     params: { search?: string; medium?: string; limit?: number; offset?: number } = {},
   ): Promise<{ total: number; learners: any[] }> {
