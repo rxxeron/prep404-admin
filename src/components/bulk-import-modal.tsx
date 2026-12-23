@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { CurriculumSubject, QuestionDraft, QuestionTargetOption } from '../types/admin';
 import { AdminApiClient } from '../lib/api-client';
+import { parseCsvQuestions, parseJsonQuestions } from '../lib/bulk-import';
 import { KaTeXPreview } from './katex-preview';
 
 interface BulkImportModalProps {
@@ -10,24 +11,6 @@ interface BulkImportModalProps {
   targets: QuestionTargetOption[];
   onClose: () => void;
   onSuccess: (summary: { successful: number; failed: number }) => void;
-}
-
-/**
- * Sanitizes Bengali unicode characters located within LaTeX math delimiters ($...$),
- * wrapping them with \text{...} to prevent KaTeX rendering parse errors.
- */
-function sanitizeBengaliLatex(text: string): string {
-  if (!text || !text.includes('$')) return text;
-  // Match text inside dollar delimiters
-  return text.replace(/\$([^$]+)\$/g, (match, formula) => {
-    // Check if there are Bengali unicode characters in the formula (\u0980-\u09FF)
-    if (/[\u0980-\u09FF]/.test(formula)) {
-      // Wrap contiguous Bengali character blocks with \text{...}
-      const fixed = formula.replace(/([\u0980-\u09FF\s]+)/g, (bengaliPart: string) => `\\text{${bengaliPart}}`);
-      return `$${fixed}$`;
-    }
-    return match;
-  });
 }
 
 export const BulkImportModal: React.FC<BulkImportModalProps> = ({
@@ -38,167 +21,44 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
 }) => {
   const [format, setFormat] = useState<'csv' | 'json'>('csv');
   const [rawText, setRawText] = useState('');
-  const [defaultSubjectId, setDefaultSubjectId] = useState(curriculum[0]?.id || '');
-  const [defaultTopicId, setDefaultTopicId] = useState(curriculum[0]?.topics[0]?.id || '');
-  const [defaultDifficulty, setDefaultDifficulty] = useState(1.0);
-  const [defaultUniversityId, setDefaultUniversityId] = useState<string | null>(null);
+  const [defaultSubjectId, setDefaultSubjectId] = useState('');
+  const [defaultTopicId, setDefaultTopicId] = useState('');
+    const [defaultUniversityId, setDefaultUniversityId] = useState<string | null>(null);
   const [parsedDrafts, setParsedDrafts] = useState<QuestionDraft[]>([]);
   const [parseErrors, setParseErrors] = useState<string[]>([]);
   const [isImporting, setIsImporting] = useState(false);
   const [importProgress, setImportProgress] = useState<{ current: number; total: number; successful: number; failed: number } | null>(null);
 
-  // Update default topic when default subject changes
+  /** Any change makes the last preview out of date, so it can no longer be imported. */
+  const clearPreview = () => {
+    setParsedDrafts([]);
+    setParseErrors([]);
+    setImportProgress(null);
+  };
+
   const handleSubjectChange = (newSubjectId: string) => {
     setDefaultSubjectId(newSubjectId);
-    const sub = curriculum.find((s) => s.id === newSubjectId);
-    if (sub && sub.topics.length > 0) {
-      setDefaultTopicId(sub.topics[0].id);
-    } else {
-      setDefaultTopicId('');
-    }
+    setDefaultTopicId('');
+    clearPreview();
   };
 
   const handleParse = () => {
-    setParseErrors([]);
-    setParsedDrafts([]);
-
+    clearPreview();
     if (!rawText.trim()) {
       setParseErrors(['Input data cannot be empty. Please paste CSV or JSON content.']);
       return;
     }
-
     if (!defaultSubjectId || !defaultTopicId) {
-      setParseErrors(['Please select a default subject and topic before parsing.']);
+      setParseErrors(['Choose the subject and topic these questions belong to before parsing.']);
       return;
     }
-
-    const errors: string[] = [];
-    const drafts: QuestionDraft[] = [];
-
-    if (format === 'json') {
-      try {
-        const parsed = JSON.parse(rawText);
-        const items = Array.isArray(parsed) ? parsed : [parsed];
-
-        items.forEach((item: any, idx: number) => {
-          const itemNum = idx + 1;
-          const qText = sanitizeBengaliLatex(item.questionText || item.question || item.stem || '');
-          if (!qText || qText.length < 5) {
-            errors.push(`Item #${itemNum}: Question text must be at least 5 characters.`);
-            return;
-          }
-
-          let options = item.options;
-          if (Array.isArray(options)) {
-            options = options.map((opt: any, optIdx: number) => ({
-              id: opt.id || String.fromCharCode(65 + optIdx),
-              text: sanitizeBengaliLatex(typeof opt === 'string' ? opt : opt.text || ''),
-            }));
-          } else if (item.optionA && item.optionB) {
-            options = [
-              { id: 'A', text: sanitizeBengaliLatex(item.optionA) },
-              { id: 'B', text: sanitizeBengaliLatex(item.optionB) },
-              { id: 'C', text: sanitizeBengaliLatex(item.optionC || '') },
-              { id: 'D', text: sanitizeBengaliLatex(item.optionD || '') },
-            ].filter((o) => o.text.trim().length > 0);
-          } else {
-            errors.push(`Item #${itemNum}: Options must be an array of at least 2 choices.`);
-            return;
-          }
-
-          const correct = String(item.correctOption || item.answer || 'A').toUpperCase().trim();
-          const explanation = sanitizeBengaliLatex(item.explanation || item.solution || 'No explanation provided.');
-
-          drafts.push({
-            subjectId: item.subjectId || defaultSubjectId,
-            topicId: item.topicId || defaultTopicId,
-            questionText: qText,
-            hasMath: qText.includes('$') || explanation.includes('$'),
-            options,
-            correctOption: correct,
-            explanation: explanation.length >= 3 ? explanation : 'No explanation provided.',
-            hints: Array.isArray(item.hints) ? item.hints : [],
-            difficulty: Number(item.difficulty) || defaultDifficulty,
-            targetUniversityId: item.targetUniversityId || defaultUniversityId,
-            targetTrack: item.targetTrack || null,
-            language: item.language || (/[\u0980-\u09FF]/.test(qText) ? 'bangla' : 'english'),
-            setterName: item.setterName || 'Batch Ingestion',
-          });
-        });
-      } catch (err: any) {
-        errors.push(`JSON Parse Error: ${err.message}`);
-      }
-    } else {
-      // CSV / TSV parser
-      const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      if (lines.length === 0) {
-        errors.push('No lines found in CSV input.');
-      } else {
-        // Detect delimiter (tab or comma)
-        const firstLine = lines[0];
-        const isTab = firstLine.includes('\t');
-        const delimiter = isTab ? '\t' : ',';
-
-        // Check if first line is a header
-        const isHeader = /question|stem|option/i.test(firstLine);
-        const dataLines = isHeader ? lines.slice(1) : lines;
-
-        dataLines.forEach((line, idx) => {
-          const itemNum = idx + (isHeader ? 2 : 1);
-          // Simple split (handles non-quoted and quoted tokens)
-          let tokens: string[] = [];
-          if (delimiter === '\t') {
-            tokens = line.split('\t').map((t) => t.trim().replace(/^"|"$/g, ''));
-          } else {
-            // Regex for CSV split handling quotes
-            const matched = line.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g);
-            tokens = matched ? matched.map((t) => t.trim().replace(/^"|"$/g, '')) : line.split(',').map((t) => t.trim());
-          }
-
-          if (tokens.length < 4) {
-            errors.push(`Line ${itemNum}: Insufficient columns. Minimum required: Question, Option A, Option B, Correct Answer.`);
-            return;
-          }
-
-          const qText = sanitizeBengaliLatex(tokens[0]);
-          const optA = sanitizeBengaliLatex(tokens[1]);
-          const optB = sanitizeBengaliLatex(tokens[2]);
-          const optC = tokens[3] ? sanitizeBengaliLatex(tokens[3]) : '';
-          const optD = tokens[4] ? sanitizeBengaliLatex(tokens[4]) : '';
-          const answer = tokens[5] ? tokens[5].toUpperCase().trim() : 'A';
-          const explanation = tokens[6] ? sanitizeBengaliLatex(tokens[6]) : 'Solution available in question explanation.';
-
-          const options = [
-            { id: 'A', text: optA },
-            { id: 'B', text: optB },
-            ...(optC ? [{ id: 'C', text: optC }] : []),
-            ...(optD ? [{ id: 'D', text: optD }] : []),
-          ];
-
-          if (qText.length < 5) {
-            errors.push(`Line ${itemNum}: Question text too short (< 5 characters).`);
-            return;
-          }
-
-          drafts.push({
-            subjectId: defaultSubjectId,
-            topicId: defaultTopicId,
-            questionText: qText,
-            hasMath: qText.includes('$') || explanation.includes('$'),
-            options,
-            correctOption: ['A', 'B', 'C', 'D'].includes(answer) ? answer : 'A',
-            explanation: explanation.length >= 3 ? explanation : 'Solution available in question explanation.',
-            hints: [],
-            difficulty: defaultDifficulty,
-            targetUniversityId: defaultUniversityId,
-            targetTrack: null,
-            language: /[\u0980-\u09FF]/.test(qText) ? 'bangla' : 'english',
-            setterName: 'Batch Ingestion',
-          });
-        });
-      }
-    }
-
+    const parse = format === 'json' ? parseJsonQuestions : parseCsvQuestions;
+    const { drafts, errors } = parse(rawText, {
+      subjectId: defaultSubjectId,
+      topicId: defaultTopicId,
+      difficulty: 1.0,
+      universityId: defaultUniversityId,
+    });
     setParseErrors(errors);
     setParsedDrafts(drafts);
   };
@@ -274,7 +134,7 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
               {format === 'csv' ? (
                 <button
                   type="button"
-                  onClick={() => setFormat('csv')}
+                  onClick={() => { setFormat('csv'); clearPreview(); }}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-lg border border-[#FF7A36] bg-[#FF7A36]/10 text-xs font-semibold text-[#FF7A36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                 >
                   CSV / TSV
@@ -282,7 +142,7 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setFormat('csv')}
+                  onClick={() => { setFormat('csv'); clearPreview(); }}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-lg border border-white/[0.1] bg-[#111827] text-xs font-semibold text-slate-300 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                 >
                   CSV / TSV
@@ -291,7 +151,7 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
               {format === 'json' ? (
                 <button
                   type="button"
-                  onClick={() => setFormat('json')}
+                  onClick={() => { setFormat('json'); clearPreview(); }}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-lg border border-[#FF7A36] bg-[#FF7A36]/10 text-xs font-semibold text-[#FF7A36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                 >
                   JSON Array
@@ -299,7 +159,7 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setFormat('json')}
+                  onClick={() => { setFormat('json'); clearPreview(); }}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-lg border border-white/[0.1] bg-[#111827] text-xs font-semibold text-slate-300 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
                 >
                   JSON Array
@@ -315,6 +175,7 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
               onChange={(e) => handleSubjectChange(e.target.value)}
               className="mt-1 h-11 w-full rounded-lg border border-white/[0.1] bg-[#111827] px-2.5 text-xs text-white outline-none focus:border-[#FF7A36]"
             >
+              <option value="">Choose a subject</option>
               {curriculum.map((sub) => (
                 <option key={sub.id} value={sub.id}>{sub.name}</option>
               ))}
@@ -325,9 +186,10 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
             <label className="block text-[11px] font-semibold text-slate-300">Default Topic</label>
             <select
               value={defaultTopicId}
-              onChange={(e) => setDefaultTopicId(e.target.value)}
+              onChange={(e) => { setDefaultTopicId(e.target.value); clearPreview(); }}
               className="mt-1 h-11 w-full rounded-lg border border-white/[0.1] bg-[#111827] px-2.5 text-xs text-white outline-none focus:border-[#FF7A36]"
             >
+              <option value="">Choose a topic</option>
               {(curriculum.find((s) => s.id === defaultSubjectId)?.topics || []).map((top) => (
                 <option key={top.id} value={top.id}>
                   {[top.paper === 1 ? '1st Paper' : top.paper === 2 ? '2nd Paper' : null, top.chapterName, top.name].filter(Boolean).join(' · ')}
@@ -340,7 +202,7 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
             <label className="block text-[11px] font-semibold text-slate-300">Default Target University</label>
             <select
               value={defaultUniversityId || ''}
-              onChange={(e) => setDefaultUniversityId(e.target.value || null)}
+              onChange={(e) => { setDefaultUniversityId(e.target.value || null); clearPreview(); }}
               className="mt-1 h-11 w-full rounded-lg border border-white/[0.1] bg-[#111827] px-2.5 text-xs text-white outline-none focus:border-[#FF7A36]"
             >
               <option value="">General / None</option>
@@ -358,17 +220,17 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
               {format === 'csv' ? 'Paste CSV or Tab-Separated Values' : 'Paste JSON Array'}
             </label>
             <span className="text-[11px] text-slate-400">
-              {format === 'csv' ? 'Format: Question, OptA, OptB, OptC, OptD, Answer(A-D), Explanation' : '[ { "questionText": "...", "options": [...] } ]'}
+              {format === 'csv' ? 'Question, A, B, C, D, Answer (A–D), Explanation. Put "quotes" around text with a comma.' : '[ { "questionText": "...", "options": [...] } ]'}
             </span>
           </div>
           <textarea
             value={rawText}
-            onChange={(e) => setRawText(e.target.value)}
+            onChange={(e) => { setRawText(e.target.value); clearPreview(); }}
             disabled={isImporting}
             rows={7}
             placeholder={
               format === 'csv'
-                ? 'একটি গতিশীল বস্তুর বেগ $v = 3t^2 + 2t$ হলে, $t = 2$ সেকেন্ডে ত্বরণ কত?, 14 m/s^2, 10 m/s^2, 12 m/s^2, 8 m/s^2, A, $a = dv/dt = 6t + 2 = 14$'
+                ? '"একটি গতিশীল বস্তুর বেগ $v = 3t^2 + 2t$ হলে, $t = 2$ সেকেন্ডে ত্বরণ কত?", 14 m/s^2, 10 m/s^2, 12 m/s^2, 8 m/s^2, A, $a = dv/dt = 6t + 2 = 14$'
                 : '[\n  {\n    "questionText": "What is the unit of electric field?",\n    "options": ["N/C", "J/C", "V/m^2", "Tesla"],\n    "correctOption": "A",\n    "explanation": "Electric field E = F/q (N/C)"\n  }\n]'
             }
             className="mt-1 w-full rounded-xl border border-white/[0.1] bg-[#111827] p-3 font-mono text-xs text-slate-200 outline-none focus:border-[#FF7A36]"
@@ -424,7 +286,7 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
         {/* Errors list */}
         {parseErrors.length > 0 && (
           <div className="mt-4 max-h-36 overflow-y-auto rounded-xl border border-rose-300/20 bg-rose-300/[0.06] p-3 text-xs text-rose-200">
-            <p className="font-bold">Validation Warnings:</p>
+            <p className="font-bold">{parseErrors.length} not ready to import:</p>
             <ul className="mt-1 list-disc pl-4 space-y-0.5">
               {parseErrors.map((err, i) => (
                 <li key={i}>{err}</li>
