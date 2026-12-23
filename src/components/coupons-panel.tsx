@@ -8,6 +8,8 @@ export function CouponsPanel() {
   const [coupons, setCoupons] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** A refused create or switch-off: shown above the form, so the list stays on screen. */
+  const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const [code, setCode] = useState('');
@@ -43,9 +45,13 @@ export function CouponsPanel() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    setCreating(true);
-    setError(null);
+    setActionError(null);
     setNotice(null);
+    if (!(new Date(endsAt).getTime() > Date.now())) {
+      setActionError('Choose an end date in the future. The coupon was not created.');
+      return;
+    }
+    setCreating(true);
     try {
       const numVal = Number(value);
       const rawValue = kind === 'fixed' ? Math.round(numVal * 100) : Math.round(numVal);
@@ -61,7 +67,7 @@ export function CouponsPanel() {
       setCode('');
       await loadCoupons();
     } catch (err: any) {
-      setError(err?.message || 'Unable to create coupon');
+      setActionError(err?.message || 'Unable to create coupon');
     } finally {
       setCreating(false);
     }
@@ -70,7 +76,7 @@ export function CouponsPanel() {
   const confirmDeactivate = async () => {
     if (!deactivateTarget) return;
     setDeactivating(true);
-    setError(null);
+    setActionError(null);
     setNotice(null);
     try {
       await AdminApiClient.deactivateCoupon(deactivateTarget);
@@ -78,7 +84,8 @@ export function CouponsPanel() {
       setDeactivateTarget(null);
       await loadCoupons();
     } catch (err: any) {
-      setError(err?.message || 'Unable to deactivate coupon');
+      setActionError(err?.message || 'Unable to deactivate coupon');
+      setDeactivateTarget(null);
     } finally {
       setDeactivating(false);
     }
@@ -97,6 +104,11 @@ export function CouponsPanel() {
         onCancel={() => setDeactivateTarget(null)}
       />
 
+      {actionError && (
+        <div role="alert" className="rounded-xl border border-rose-400/30 bg-rose-400/[0.08] p-3.5 text-xs text-rose-200">
+          {actionError}
+        </div>
+      )}
       {notice && (
         <div role="status" className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-3.5 text-xs text-emerald-200">
           {notice}

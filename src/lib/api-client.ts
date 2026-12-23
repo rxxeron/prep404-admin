@@ -27,9 +27,10 @@ import {
   QuestionSetInput,
   PassageKind,
 } from '../types/admin';
-import { errorMessageForStaffCode, mapUiRoleToV2, mapV2StaffRole } from './role-access';
+import { errorMessageForStaffCode, mapUiRoleToV2, mapV2StaffRole, withoutCheckedAccess } from './role-access';
 import { getSupabaseBrowserClient } from './supabase-client';
 import { ensureStaffAccessInSync } from './access-sync.ts';
+import { marksPerQuestion } from './exam-marks';
 
 const BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/+$/, '');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -148,7 +149,9 @@ async function parseError(res: Response, fallback: string): Promise<string> {
   const code = data?.code || data?.error;
   const mapped = errorMessageForStaffCode(code, '');
   if (mapped) return mapped;
-  return data.message || data.error || fallback;
+  // a refused field comes back as a list of issues; the first one says what to fix
+  const issue = Array.isArray(data?.issues) ? data.issues.find((i: any) => typeof i?.message === 'string') : null;
+  return data.message || issue?.message || data.error || fallback;
 }
 
 /** Thrown when the user signed out while their staff access was being checked. */
@@ -296,7 +299,7 @@ export class AdminApiClient {
           access: access.access ?? null,
         };
       }
-      return user;
+      return withoutCheckedAccess(user);
     } catch (roleError) {
       if (!(roleError instanceof SignedOutDuringSync)) await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
       throw roleError;
@@ -512,6 +515,8 @@ export class AdminApiClient {
       track?: string;
       language?: string;
       readiness?: string;
+      /** Filtered by the server, so totals and pages stay right. */
+      status?: 'approved';
       limit?: number;
       offset?: number;
     } = {},
@@ -525,7 +530,7 @@ export class AdminApiClient {
       if (params.difficulty && params.difficulty !== 'all') {
         url.searchParams.set('difficulty', toV2Difficulty(params.difficulty));
       }
-      if (params.readiness === 'ready' || params.readiness === 'exam_ready') url.searchParams.set('status', 'approved');
+      if (params.readiness === 'ready' || params.readiness === 'exam_ready' || params.status === 'approved') url.searchParams.set('status', 'approved');
       url.searchParams.set('limit', String(limit));
       url.searchParams.set('offset', String(offset));
       return url.toString();
@@ -646,10 +651,7 @@ export class AdminApiClient {
       throw new Error('Select at least one approved question to create an exam.');
     }
 
-    const marksPerCorrect =
-      examPayload.totalMarks > 0 && questionIds.length > 0
-        ? Math.max(0.25, Number((examPayload.totalMarks / questionIds.length).toFixed(2)))
-        : 1;
+    const marksPerCorrect = marksPerQuestion(examPayload.totalMarks, questionIds.length);
 
     const res = await fetch(`${BASE_URL}/api/v2/management/exams`, {
       method: 'POST',
@@ -738,7 +740,11 @@ export class AdminApiClient {
     if (payload.endsAt) body.closesAt = new Date(payload.endsAt).toISOString();
     if (payload.durationMinutes) body.durationSec = Math.max(60, Math.round(Number(payload.durationMinutes) * 60));
     if (payload.negativeMark != null) body.negativeMark = Number(payload.negativeMark);
-    if (Array.isArray(payload.questionIds) && payload.questionIds.length > 0) body.questionIds = payload.questionIds;
+    if (Array.isArray(payload.questionIds) && payload.questionIds.length > 0) {
+      body.questionIds = payload.questionIds;
+      // the server stores marks per question, so a new total or a new question count both change it
+      if (payload.totalMarks) body.marksPerCorrect = marksPerQuestion(Number(payload.totalMarks), payload.questionIds.length);
+    }
 
     const res = await fetch(`${BASE_URL}/api/v2/management/exams/${encodeURIComponent(id)}`, {
       method: 'PUT',
@@ -1559,6 +1565,8 @@ export class AdminApiClient {
     const url = new URL(`${BASE_URL}/api/v2/management/learners`);
     url.searchParams.set('limit', String(Math.min(100, params.limit || 30)));
     url.searchParams.set('offset', String(params.offset || 0));
+    if (params.search) url.searchParams.set('q', params.search);
+    if (params.medium) url.searchParams.set('curriculum', params.medium);
     const res = await fetch(url.toString(), { headers: this.getHeaders() });
     if (!res.ok) throw new Error(await parseError(res, 'Failed to fetch learners'));
     const data = await res.json();
@@ -1895,7 +1903,9 @@ export class AdminApiClient {
       body.externalUrl = payload.externalUrl.trim();
     }
 
-    if (payload.audience === 'university' && payload.universityCode?.trim()) {
+    // a narrower audience without its target must never fall through to everyone
+    if (payload.audience === 'university') {
+      if (!payload.universityCode?.trim()) throw new Error('Choose the university to send this to. Nothing was sent.');
       const code = payload.universityCode.trim().toUpperCase();
       const targetRes = await fetch(
         `${BASE_URL}/api/v2/management/targets/learners?institutionCode=${encodeURIComponent(code)}`,
@@ -1908,7 +1918,8 @@ export class AdminApiClient {
       body.audience = 'users';
       body.userIds = userIds;
       body.audienceLabel = `Targeting ${code}`;
-    } else if (payload.audience === 'user' && payload.userId?.trim()) {
+    } else if (payload.audience === 'user') {
+      if (!payload.userId?.trim()) throw new Error('Choose the student to send this to. Nothing was sent.');
       body.audience = 'users';
       body.userIds = [payload.userId.trim()];
       body.audienceLabel = 'Single learner';
@@ -2536,7 +2547,9 @@ export class AdminApiClient {
           action: e.action,
           entityType: e.target_type || '',
           entityId: e.target_id || '',
-          actorEmail: e.actor_id ? String(e.actor_id).slice(0, 8) : 'system',
+          // no name: a server that does not send it yet, or an account that was deleted
+          actorName: e.actor_name || (e.actor_id ? `account ${String(e.actor_id).slice(0, 8)}` : 'the system'),
+          actorRole: e.actor_role || null,
           createdAt: e.at,
           metadata: e.after || {},
         })),

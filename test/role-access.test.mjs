@@ -73,3 +73,14 @@ test('custom staff module permissions override role defaults for tab access and 
   assert.equal(defaultWorkspaceTab('support', ['blueprints', 'stats']), 'overview');
   assert.deepEqual(defaultModulesForRole('setter'), ['questions', 'blueprints', 'exams', 'stats']);
 });
+
+test('when the access check fails nobody but a super admin sees a section', async () => {
+  const { withoutCheckedAccess } = await import('../src/lib/role-access.ts');
+  for (const role of ['admin', 'moderator', 'support', 'analyst']) {
+    const user = withoutCheckedAccess({ role });
+    assert.equal(user.accessUnchecked, true);
+    for (const tab of ['overview', 'pool', 'learners', 'billing', 'audit', 'staff']) assert.equal(canAccessAdminTab(role, tab, user.permissions, user.access), false, `${role} ${tab}`);
+    assert.equal(canAccessAdminTab(role, 'profile', user.permissions, user.access), true);
+  }
+  assert.deepEqual(withoutCheckedAccess({ role: 'super_admin' }), { role: 'super_admin' });
+});

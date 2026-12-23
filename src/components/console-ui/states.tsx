@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ConsoleButton } from './primitives';
 
 export function LoadingRows({ count = 4 }: { count?: number }) {
@@ -87,6 +87,7 @@ export function ConfirmDialog({
   open,
   title,
   description,
+  typeToConfirm,
   confirmLabel,
   cancelLabel = 'Cancel',
   danger = false,
@@ -96,7 +97,9 @@ export function ConfirmDialog({
 }: {
   open: boolean;
   title: string;
-  description: string;
+  description: React.ReactNode;
+  /** For actions that reach every learner: the button stays off until this word is typed. */
+  typeToConfirm?: string;
   confirmLabel: string;
   cancelLabel?: string;
   danger?: boolean;
@@ -104,6 +107,10 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const [typed, setTyped] = useState('');
+  useEffect(() => {
+    if (!open) setTyped('');
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -126,7 +133,20 @@ export function ConfirmDialog({
         <h3 id="console-confirm-title" className="text-base font-extrabold text-[#1A1715] dark:text-white">
           {title}
         </h3>
-        <p className="text-xs leading-relaxed text-[#5C5650] dark:text-slate-300">{description}</p>
+        <div className="space-y-2 text-xs leading-relaxed text-[#5C5650] dark:text-slate-300">{description}</div>
+        {typeToConfirm && (
+          <label className="block text-xs text-[#5C5650] dark:text-slate-300">
+            Type <strong>{typeToConfirm}</strong> to confirm
+            <input
+              autoFocus
+              autoComplete="off"
+              value={typed}
+              disabled={busy}
+              onChange={(e) => setTyped(e.target.value)}
+              className="mt-1 h-11 w-full rounded-xl border border-[#E2DED8] bg-white px-3 text-sm text-[#1A1715] focus:border-[#FF7A36] focus:outline-none dark:border-white/[0.1] dark:bg-[#111827] dark:text-white"
+            />
+          </label>
+        )}
         <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
           <ConsoleButton variant="ghost" disabled={busy} onClick={onCancel}>
             {cancelLabel}
@@ -134,6 +154,7 @@ export function ConfirmDialog({
           <ConsoleButton
             variant={danger ? 'danger' : 'primary'}
             loading={busy}
+            disabled={Boolean(typeToConfirm) && typed.trim().toUpperCase() !== typeToConfirm}
             onClick={onConfirm}
           >
             {confirmLabel}
