@@ -63,6 +63,8 @@ export interface StaffUser {
   permissions?: StaffModulePermission[] | null;
   effectivePermissions?: StaffModulePermission[];
   access?: PortalAccess | null;
+  /** Set when the access could not be read, so no section is shown. */
+  accessUnchecked?: boolean;
   token?: string;
 }
 

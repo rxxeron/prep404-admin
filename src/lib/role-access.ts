@@ -299,6 +299,12 @@ export function canAccessAdminTab(
   return ROLE_TABS[role].has(tab as AdminTab);
 }
 
+/** For a signed-in person whose access could not be read: no section is shown, because the usual ones for the role may
+ *  be more than a super admin granted. A super admin has every section. */
+export function withoutCheckedAccess<U extends { role: string }>(user: U) {
+  return user.role === 'super_admin' ? user : { ...user, permissions: [], access: { admin: [] }, accessUnchecked: true };
+}
+
 export function defaultWorkspaceTab(
   role: string,
   customPermissions?: readonly StaffModulePermission[] | null,

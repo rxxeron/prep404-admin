@@ -27,7 +27,7 @@ import {
   QuestionSetInput,
   PassageKind,
 } from '../types/admin';
-import { errorMessageForStaffCode, mapUiRoleToV2, mapV2StaffRole } from './role-access';
+import { errorMessageForStaffCode, mapUiRoleToV2, mapV2StaffRole, withoutCheckedAccess } from './role-access';
 import { getSupabaseBrowserClient } from './supabase-client';
 import { ensureStaffAccessInSync } from './access-sync.ts';
 import { marksPerQuestion } from './exam-marks';
@@ -299,7 +299,7 @@ export class AdminApiClient {
           access: access.access ?? null,
         };
       }
-      return user;
+      return withoutCheckedAccess(user);
     } catch (roleError) {
       if (!(roleError instanceof SignedOutDuringSync)) await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
       throw roleError;
@@ -2538,7 +2538,9 @@ export class AdminApiClient {
           action: e.action,
           entityType: e.target_type || '',
           entityId: e.target_id || '',
-          actorEmail: e.actor_id ? String(e.actor_id).slice(0, 8) : 'system',
+          // no name: a server that does not send it yet, or an account that was deleted
+          actorName: e.actor_name || (e.actor_id ? `account ${String(e.actor_id).slice(0, 8)}` : 'the system'),
+          actorRole: e.actor_role || null,
           createdAt: e.at,
           metadata: e.after || {},
         })),

@@ -10,6 +10,7 @@ import { LiveLeaderboardTable } from '../components/live-leaderboard-table';
 import { QuestionBuilderForm } from '../components/question-builder-form';
 import { StaffLoginForm } from '../components/staff-login-form';
 import { StaffDirectory } from '../components/staff-directory';
+import { AuditList } from '../components/audit-list';
 import { StatCard } from '../components/stat-card';
 import { afterFailure, type LoadState } from '../lib/load-state';
 import { ReviewQuestionBody, approvalProblem } from '../components/review-question-body';
@@ -42,6 +43,7 @@ import {
   canScheduleExams as checkCanScheduleExams,
   canViewExamResults as checkCanViewExamResults,
   defaultWorkspaceTab,
+  withoutCheckedAccess,
   type AdminTab,
 } from '../lib/role-access';
 
@@ -377,14 +379,14 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
       let userWithPerms = restored;
       if (restored) {
         const access = await AdminApiClient.fetchMyStaffAccess().catch(() => null);
-        if (access && active) {
-          userWithPerms = {
-            ...restored,
-            permissions: access.customPermissions ?? null,
-            effectivePermissions: access.permissions,
-            access: access.access ?? null,
-          };
-        }
+        userWithPerms = access
+          ? {
+              ...restored,
+              permissions: access.customPermissions ?? null,
+              effectivePermissions: access.permissions,
+              access: access.access ?? null,
+            }
+          : withoutCheckedAccess(restored);
       }
       if (!active) return;
       setStaffUser(userWithPerms);
@@ -410,6 +412,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             permissions: prev.permissions,
             effectivePermissions: prev.effectivePermissions,
             access: prev.access,
+            accessUnchecked: prev.accessUnchecked,
           };
         }
         return nextUser;
@@ -739,10 +742,12 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
               </svg>
             </div>
             <h1 id="restricted-heading" className="mt-5 text-xl font-semibold tracking-tight text-white">
-              {hasAnyTab ? 'This section isn’t available to your role' : 'No Admin sections granted'}
+              {staffUser.accessUnchecked ? 'Couldn’t check your access' : hasAnyTab ? 'This section isn’t available to your role' : 'No Admin sections granted'}
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              {hasAnyTab
+              {staffUser.accessUnchecked
+                ? 'We could not load the sections you were given, so none are shown. Check your connection and reload the page.'
+                : hasAnyTab
                 ? `Your ${staffUser.role.replace('_', ' ')} account doesn’t have access to ${pageHeading?.label.toLowerCase() || 'this section'}. Choose a section available in your workspace to continue.`
                 : 'No admin modules are currently assigned to this account. Ask a Super Admin to grant portal access, or open staff.prep404.app.'}
             </p>
@@ -752,7 +757,12 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                   Return to {destination === 'support' ? 'learner support' : destination}
                 </button>
               )}
-              {!hasAnyTab && (
+              {staffUser.accessUnchecked && (
+                <button type="button" onClick={() => window.location.reload()} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#FF7A36] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#E85D14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                  Reload
+                </button>
+              )}
+              {!hasAnyTab && !staffUser.accessUnchecked && (
                 <button type="button" onClick={() => navigateToTab('profile')} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#FF7A36] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#E85D14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
                   Your profile
                 </button>
@@ -1297,7 +1307,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                 </article>
                 <p className="text-xs leading-relaxed text-slate-400">{opsData.caveat}</p>
               </div>}
-              {activeTab === 'audit' && opsData && <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#1F2937]">{opsData.entries?.length ? opsData.entries.map((e: any) => <div key={e.id} className="flex flex-wrap justify-between gap-3 border-b border-white/[0.05] px-5 py-4 text-sm"><span className="text-slate-200">{e.action} · {e.entityType} {e.entityId}</span><span className="text-xs text-slate-400">{e.actorEmail} · {formatDate(e.createdAt)}</span>{e.metadata?.reason && <span className="text-xs text-amber-100">Reason: {String(e.metadata.reason).replaceAll('_' , ' ')}</span>}</div>) : <EmptyState title="No audit entries" detail="Staff changes will be recorded here after the migration is applied." />}</div>}
+              {activeTab === 'audit' && opsData && <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#1F2937]">{opsData.entries?.length ? <AuditList entries={opsData.entries} /> : <EmptyState title="No audit entries" detail="Staff changes will be recorded here after the migration is applied." />}</div>}
             {activeTab === 'staff' && isSuperAdmin && <StaffDirectory currentEmail={staffUser.email} currentUserId={staffUser.userId} />}
               {activeTab === 'health' && <ObservabilityPanel opsData={opsData} />}
               {activeTab === 'incidents' && <section aria-labelledby="session-alert-heading" className="mb-5 rounded-2xl border border-amber-300/15 bg-amber-300/[0.035] p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 id="session-alert-heading" className="text-sm font-semibold text-amber-100">Automated exam signals</h3><p className="mt-1 text-xs text-slate-400">Rule-based checks for live exams over the last 15 minutes. Signals are advisory and do not open incidents automatically.</p></div><span className="rounded-full border border-amber-200/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-100">15 min window</span></div>{opsData?.signalsAvailable === false ? <p role="status" className="mt-4 text-xs text-amber-100">Session signal data is unavailable. Check the telemetry migration and database connection.</p> : opsData?.signalsAvailable ? opsData.detectedSignals?.length ? <div className="mt-4 grid gap-3 md:grid-cols-2">{opsData.detectedSignals.map((signal: any) => <article key={signal.examId} className="rounded-xl border border-rose-300/15 bg-rose-300/[0.04] p-4"><div className="flex items-start justify-between gap-3"><div className="text-sm font-semibold text-slate-100">{signal.examTitle}</div><span className="shrink-0 rounded-md bg-rose-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-rose-200">Review</span></div><div className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><div className="text-[10px] uppercase text-slate-400">Starts</div><div className="mt-1 font-semibold text-slate-200">{signal.starts}</div></div><div><div className="text-[10px] uppercase text-slate-400">Failures</div><div className="mt-1 font-semibold text-slate-200">{signal.failureAttempts}</div></div><div><div className="text-[10px] uppercase text-slate-400">Failures/start</div><div className="mt-1 font-semibold text-slate-200">{Number(signal.failureAttemptsPerStart).toFixed(2)}</div></div></div><p className="mt-3 text-[11px] leading-relaxed text-slate-400">Triggered at 10 or more starts, 3 or more failed submissions, and at least 0.20 failure attempts per start. Repeated retries may push the ratio above 1.</p></article>)}</div> : <p className="mt-4 text-xs text-slate-400">No elevated submission failure signals for live exams in this window.</p> : <p role="status" className="mt-4 text-xs text-slate-400">Loading live exam signals…</p>}</section>}
