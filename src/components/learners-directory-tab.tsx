@@ -1,5 +1,6 @@
 import { emptyMessage, shown, type LoadState } from '../lib/load-state';
 import React, { useState, useEffect } from 'react';
+import { BlockLearnerDialog } from './block-learner-dialog';
 import { AdminApiClient } from '../lib/api-client';
 
 /** Split instead of one pattern, so a long pasted text cannot stall the page. */
@@ -27,6 +28,7 @@ export const LearnersDirectoryTab: React.FC = () => {
   // Drilldown modal state
   const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
   const [learnerHistory, setLearnerHistory] = useState<any | null>(null);
+  const [blockTarget, setBlockTarget] = useState<any | null>(null);
   const [learnerBehavior, setLearnerBehavior] = useState<any | null>(null);
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
   const [historyTab, setHistoryTab] = useState<'exams' | 'practice' | 'behavior' | 'profile'>('exams');
@@ -184,6 +186,7 @@ export const LearnersDirectoryTab: React.FC = () => {
                   <tr key={learner.id} className="hover:bg-white/[0.02] transition-colors">
                     <td className="px-5 py-4">
                       <div className="font-bold text-white text-sm">{learner.fullName || 'Candidate'}</div>
+                      {learner.status === 'suspended' && <span className="mt-1 inline-block rounded-md bg-rose-400/15 px-2 py-0.5 text-[10px] font-bold text-rose-200">Blocked</span>}
                       <div className="text-[11px] text-slate-400 mt-0.5">{learner.email || learner.phone || '—'}</div>
                       <div className="font-mono text-[10px] text-slate-400 mt-0.5">ID: {learner.id.slice(0, 8)}...</div>
                     </td>
@@ -233,6 +236,12 @@ export const LearnersDirectoryTab: React.FC = () => {
                       >
                         Whole History →
                       </button>
+                      <button
+                        onClick={() => setBlockTarget(learner)}
+                        className="ml-2 min-h-11 rounded-xl border border-white/[0.12] px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+                      >
+                        {learner.status === 'suspended' ? 'Unblock' : 'Block'}
+                      </button>
                     </td>
                   </tr>
                 );
@@ -268,6 +277,14 @@ export const LearnersDirectoryTab: React.FC = () => {
       {/* ========================================================================= */}
       {/* WHOLE HISTORY DRILLDOWN MODAL */}
       {/* ========================================================================= */}
+      {blockTarget && (
+        <BlockLearnerDialog
+          learner={blockTarget}
+          onClose={() => setBlockTarget(null)}
+          onDone={() => { setBlockTarget(null); void loadLearners(); }}
+        />
+      )}
+
       {selectedLearnerId && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 backdrop-blur-md sm:p-6"
