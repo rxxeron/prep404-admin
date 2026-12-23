@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
-import { ConsoleBadge, ConsoleButton, EmptyState, ErrorState, LoadingRows } from './console-ui';
+import { ConfirmDialog, ConsoleBadge, ConsoleButton, EmptyState, ErrorState, LoadingRows } from './console-ui';
 
 const TRACKS = ['engineering', 'medical', 'du_science', 'du_business', 'du_arts', 'private_university', 'hsc'] as const;
 
@@ -65,6 +65,43 @@ const FEATURE_META: Array<{ key: keyof FeatureFlagsConfig; label: string; descri
   { key: 'community', label: 'Community & Circles', description: 'Study circles and peer discussion boards' },
 ];
 
+type PendingChange =
+  | { kind: 'maintenance'; next: MaintenanceConfig }
+  | { kind: 'feature'; key: keyof FeatureFlagsConfig; turnOn: boolean }
+  | { kind: 'config'; key: string };
+
+/** What the admin is asked before a change goes live for everyone. */
+function questionFor(change: PendingChange | null) {
+  if (change?.kind === 'maintenance') {
+    return change.next.enabled
+      ? {
+          title: 'Close Prep404 for every student?',
+          description: `Students on the web and in the apps will see only “${change.next.title}” until you turn it off. Anyone in the middle of an exam is interrupted.`,
+          confirmLabel: 'Turn on maintenance',
+          typeToConfirm: 'MAINTENANCE',
+          danger: true,
+        }
+      : {
+          title: 'Open Prep404 again?',
+          description: 'Every student gets the app back right away.',
+          confirmLabel: 'Turn off maintenance',
+        };
+  }
+  if (change?.kind === 'feature') {
+    const { label, description } = FEATURE_META.find((m) => m.key === change.key)!;
+    return change.turnOn
+      ? { title: `Turn on ${label}?`, description: `Every student gets it right away: ${description}.`, confirmLabel: 'Turn on' }
+      : { title: `Turn off ${label} for every student?`, description: `They lose it right away: ${description}.`, confirmLabel: 'Turn off', danger: true };
+  }
+  return {
+    title: `Overwrite “${change?.key ?? ''}” for every student?`,
+    description: `This key runs the ${change?.key === 'features' ? 'feature switches' : 'maintenance screen'}. A wrong value can close the app or its features. The Kill-Switches & Maintenance tab is the safer place to change it.`,
+    confirmLabel: 'Overwrite',
+    typeToConfirm: 'OVERWRITE',
+    danger: true,
+  };
+}
+
 export function SettingsAndCirclesTab() {
   const [section, setSection] = useState<'flags' | 'config' | 'circles'>('flags');
   const [configs, setConfigs] = useState<any[]>([]);
@@ -78,6 +115,9 @@ export function SettingsAndCirclesTab() {
   const [features, setFeatures] = useState<FeatureFlagsConfig>(DEFAULT_FEATURES);
   const [savingMaintenance, setSavingMaintenance] = useState(false);
   const [savingFeatureKey, setSavingFeatureKey] = useState<string | null>(null);
+
+  /** A change that reaches every learner, waiting for the admin's confirmation. */
+  const [pending, setPending] = useState<PendingChange | null>(null);
 
   // Raw config state
   const [configKey, setConfigKey] = useState('');
@@ -163,8 +203,22 @@ export function SettingsAndCirclesTab() {
     }
   };
 
-  const handleSaveConfig = async (e: React.FormEvent) => {
+  const confirmPending = async () => {
+    if (!pending) return;
+    if (pending.kind === 'maintenance') await handleSaveMaintenance(undefined, pending.next);
+    else if (pending.kind === 'feature') await handleToggleFeature(pending.key);
+    else await handleSaveConfig();
+    setPending(null);
+  };
+
+  const submitConfig = (e: React.FormEvent) => {
     e.preventDefault();
+    const key = configKey.trim();
+    if (key === 'maintenance' || key === 'features') setPending({ kind: 'config', key });
+    else void handleSaveConfig();
+  };
+
+  const handleSaveConfig = async () => {
     setSavingConfig(true);
     setError(null);
     setNotice(null);
@@ -215,6 +269,14 @@ export function SettingsAndCirclesTab() {
 
   return (
     <section className="space-y-6 pb-20">
+      <ConfirmDialog
+        open={pending !== null}
+        {...questionFor(pending)}
+        busy={savingMaintenance || savingFeatureKey !== null || savingConfig}
+        onConfirm={() => void confirmPending()}
+        onCancel={() => setPending(null)}
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-white">App Controls, Feature Flags &amp; Circles</h2>
@@ -289,7 +351,7 @@ export function SettingsAndCirclesTab() {
               <button
                 type="button"
                 disabled={savingMaintenance}
-                onClick={() => void handleSaveMaintenance(undefined, { ...maintenance, enabled: !maintenance.enabled })}
+                onClick={() => setPending({ kind: 'maintenance', next: { ...maintenance, enabled: !maintenance.enabled } })}
                 className={`min-h-11 rounded-xl px-4 text-xs font-bold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
                   maintenance.enabled ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-rose-600 hover:bg-rose-500'
                 }`}
@@ -369,7 +431,7 @@ export function SettingsAndCirclesTab() {
                       aria-checked={enabled}
                       aria-label={feat.label}
                       disabled={savingFeatureKey !== null}
-                      onClick={() => void handleToggleFeature(feat.key)}
+                      onClick={() => setPending({ kind: 'feature', key: feat.key, turnOn: !enabled })}
                       className={`shrink-0 min-h-11 rounded-full px-3.5 text-[11px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
                         enabled
                           ? 'bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
@@ -386,7 +448,7 @@ export function SettingsAndCirclesTab() {
         </div>
       ) : section === 'config' ? (
         <div className="space-y-5">
-          <form onSubmit={handleSaveConfig} className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#1F2937] p-5">
+          <form onSubmit={submitConfig} className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#1F2937] p-5">
             <h3 className="text-sm font-bold text-white">Set Configuration Key</h3>
             <div className="grid gap-3 sm:grid-cols-3">
               <input

@@ -30,6 +30,7 @@ import {
 import { errorMessageForStaffCode, mapUiRoleToV2, mapV2StaffRole } from './role-access';
 import { getSupabaseBrowserClient } from './supabase-client';
 import { ensureStaffAccessInSync } from './access-sync.ts';
+import { marksPerQuestion } from './exam-marks';
 
 const BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/+$/, '');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -650,10 +651,7 @@ export class AdminApiClient {
       throw new Error('Select at least one approved question to create an exam.');
     }
 
-    const marksPerCorrect =
-      examPayload.totalMarks > 0 && questionIds.length > 0
-        ? Math.max(0.25, Number((examPayload.totalMarks / questionIds.length).toFixed(2)))
-        : 1;
+    const marksPerCorrect = marksPerQuestion(examPayload.totalMarks, questionIds.length);
 
     const res = await fetch(`${BASE_URL}/api/v2/management/exams`, {
       method: 'POST',
@@ -742,7 +740,11 @@ export class AdminApiClient {
     if (payload.endsAt) body.closesAt = new Date(payload.endsAt).toISOString();
     if (payload.durationMinutes) body.durationSec = Math.max(60, Math.round(Number(payload.durationMinutes) * 60));
     if (payload.negativeMark != null) body.negativeMark = Number(payload.negativeMark);
-    if (Array.isArray(payload.questionIds) && payload.questionIds.length > 0) body.questionIds = payload.questionIds;
+    if (Array.isArray(payload.questionIds) && payload.questionIds.length > 0) {
+      body.questionIds = payload.questionIds;
+      // the server stores marks per question, so a new total or a new question count both change it
+      if (payload.totalMarks) body.marksPerCorrect = marksPerQuestion(Number(payload.totalMarks), payload.questionIds.length);
+    }
 
     const res = await fetch(`${BASE_URL}/api/v2/management/exams/${encodeURIComponent(id)}`, {
       method: 'PUT',
@@ -1890,7 +1892,9 @@ export class AdminApiClient {
       body.externalUrl = payload.externalUrl.trim();
     }
 
-    if (payload.audience === 'university' && payload.universityCode?.trim()) {
+    // a narrower audience without its target must never fall through to everyone
+    if (payload.audience === 'university') {
+      if (!payload.universityCode?.trim()) throw new Error('Choose the university to send this to. Nothing was sent.');
       const code = payload.universityCode.trim().toUpperCase();
       const targetRes = await fetch(
         `${BASE_URL}/api/v2/management/targets/learners?institutionCode=${encodeURIComponent(code)}`,
@@ -1903,7 +1907,8 @@ export class AdminApiClient {
       body.audience = 'users';
       body.userIds = userIds;
       body.audienceLabel = `Targeting ${code}`;
-    } else if (payload.audience === 'user' && payload.userId?.trim()) {
+    } else if (payload.audience === 'user') {
+      if (!payload.userId?.trim()) throw new Error('Choose the student to send this to. Nothing was sent.');
       body.audience = 'users';
       body.userIds = [payload.userId.trim()];
       body.audienceLabel = 'Single learner';

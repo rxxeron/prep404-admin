@@ -4,6 +4,9 @@ import { emptyMessage, shown, type LoadState } from '../lib/load-state';
 import { useState, useEffect } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 import { BroadcastNotificationPayload, NotificationHistoryResponse } from '../types/admin';
+import { ConfirmDialog } from './console-ui';
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function NotificationStudio() {
   const [loading, setLoading] = useState(false);
@@ -22,6 +25,8 @@ export function NotificationStudio() {
   const [actionType, setActionType] = useState<'deep_link' | 'web_link' | 'app_open'>('deep_link');
   const [targetRoute, setTargetRoute] = useState('/exams/daily');
   const [externalUrl, setExternalUrl] = useState('');
+  /** The message waiting for the admin's confirmation, exactly as it will be sent. */
+  const [pending, setPending] = useState<BroadcastNotificationPayload | null>(null);
 
   const loadHistory = async () => {
     try {
@@ -40,32 +45,37 @@ export function NotificationStudio() {
     loadHistory();
   }, []);
 
-  const handleSend = async (e: React.FormEvent) => {
+  const handleReview = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !body.trim()) {
       setError('Title and Body are required.');
       return;
     }
+    if (audience === 'user' && !UUID.test(userId.trim())) {
+      setError('Enter the student’s full user ID. Nothing was sent.');
+      return;
+    }
+    setError(null);
+    setSuccessMsg(null);
+    setPending({
+      audience,
+      universityCode: audience === 'university' ? universityCode : undefined,
+      userId: audience === 'user' ? userId.trim() : undefined,
+      title: title.trim(),
+      body: body.trim(),
+      imageUrl: imageUrl.trim() || undefined,
+      eventType,
+      actionType,
+      targetRoute: actionType === 'deep_link' ? targetRoute.trim() : undefined,
+      externalUrl: actionType === 'web_link' ? externalUrl.trim() : undefined,
+    });
+  };
 
+  const handleSend = async () => {
+    if (!pending) return;
     try {
       setLoading(true);
-      setError(null);
-      setSuccessMsg(null);
-
-      const payload: BroadcastNotificationPayload = {
-        audience,
-        universityCode: audience === 'university' ? universityCode : undefined,
-        userId: audience === 'user' ? userId.trim() : undefined,
-        title: title.trim(),
-        body: body.trim(),
-        imageUrl: imageUrl.trim() || undefined,
-        eventType,
-        actionType,
-        targetRoute: actionType === 'deep_link' ? targetRoute.trim() : undefined,
-        externalUrl: actionType === 'web_link' ? externalUrl.trim() : undefined,
-      };
-
-      const res = await AdminApiClient.broadcastNotification(payload);
+      const res = await AdminApiClient.broadcastNotification(pending);
       setSuccessMsg(`Notification successfully dispatched to ${res.dispatchedCount} learner(s)!`);
       
       // Reset text fields
@@ -76,10 +86,16 @@ export function NotificationStudio() {
     } catch (err: any) {
       setError(err?.message || 'Failed to send notification');
     } finally {
+      setPending(null);
       setLoading(false);
     }
   };
 
+  const recipients = pending?.audience === 'user'
+    ? `the student with ID ${pending.userId}`
+    : pending?.audience === 'university'
+    ? `every learner targeting ${pending.universityCode}`
+    : 'every Prep404 learner';
   const dataState: LoadState = data ? 'ready' : loading ? 'loading' : error ? 'failed' : 'loading';
   const totalOpened = data?.telemetry?.find(t => t.event === 'opened')?.count || 0;
   const androidDevices = data?.activeDevices?.find(d => d.platform === 'android')?.count || 0;
@@ -87,11 +103,29 @@ export function NotificationStudio() {
 
   return (
     <div className="space-y-6">
+      <ConfirmDialog
+        open={pending !== null}
+        title={pending?.audience === 'user' ? 'Send this message to one student?' : 'Send this message to many learners?'}
+        description={
+          <>
+            <p>It goes to <strong>{recipients}</strong> right away and cannot be taken back.</p>
+            <p><strong>{pending?.title}</strong></p>
+            <p className="whitespace-pre-wrap break-words">{pending?.body}</p>
+          </>
+        }
+        typeToConfirm={pending?.audience === 'user' ? undefined : 'SEND'}
+        confirmLabel="Send message"
+        danger
+        busy={loading}
+        onConfirm={() => void handleSend()}
+        onCancel={() => setPending(null)}
+      />
+
       {/* Header */}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Push Notifications & Learner Broadcast Studio</h1>
-          <p className="text-sm text-gray-500">
+          <h1 className="text-xl font-bold text-white">Push Notifications & Learner Broadcast Studio</h1>
+          <p className="text-sm text-slate-400">
             Dispatch real-time FCM notifications and in-app inbox alerts to all candidates or targeted cohorts.
           </p>
         </div>
@@ -147,7 +181,7 @@ export function NotificationStudio() {
           <h2 className="text-base font-semibold text-gray-900">Compose Push Notification</h2>
           <p className="mt-0.5 text-xs text-gray-500">Delivered via FCM to active system trays and in-app notification center.</p>
 
-          <form onSubmit={handleSend} className="mt-5 space-y-4">
+          <form onSubmit={handleReview} className="mt-5 space-y-4">
             {/* Audience Segment */}
             <div>
               <label className="block text-xs font-semibold text-gray-700">Target Audience Cohort</label>
@@ -335,7 +369,7 @@ export function NotificationStudio() {
                 disabled={loading}
                 className="w-full min-h-11 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-orange-700 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
               >
-                {loading ? 'Dispatching Push Notification...' : '🚀 Dispatch Push Notification Now'}
+                {loading ? 'Dispatching Push Notification...' : 'Review & send'}
               </button>
             </div>
           </form>
