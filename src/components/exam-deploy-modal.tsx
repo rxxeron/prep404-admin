@@ -304,6 +304,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
       track: trackFilter !== 'all' ? trackFilter : undefined,
       difficulty: difficultyFilter !== 'all' ? difficultyFilter : undefined,
       search: searchQueryCommitted.trim() || undefined,
+      status: 'approved', // the server refuses to publish a paper with any other question
       limit: pageSize,
       offset: page * pageSize,
     })
@@ -641,7 +642,7 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                 <h3 className="text-sm font-bold uppercase tracking-wider text-white">Question Database</h3>
               </div>
               <p className="mt-0.5 text-xs text-slate-400">
-                {totalQuestionsInDb.toLocaleString()} questions available in database
+                {totalQuestionsInDb.toLocaleString()} approved questions available
               </p>
             </div>
             <div className="flex items-center gap-2">
