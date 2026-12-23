@@ -24,7 +24,8 @@ export function AuditList({ entries }: { entries: AuditEntry[] }) {
   return (
     <ul className="divide-y divide-white/[0.05]">
       {entries.map((e) => {
-        const reason = e.metadata?.note || e.metadata?.reason;
+        // a note is the reviewer's own words; a reason can be a code such as wrong_answer
+        const reason = e.metadata?.note || String(e.metadata?.reason ?? '').replaceAll('_', ' ');
         return (
           <li key={e.id} className="px-5 py-4 text-sm">
             <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
@@ -35,7 +36,7 @@ export function AuditList({ entries }: { entries: AuditEntry[] }) {
               By {e.actorName}{e.actorRole && ` (${e.actorRole.replaceAll('_', ' ')})`}
               {e.entityType && <> · {auditWords(e.entityType)} <span className="font-mono" title={e.entityId}>{e.entityId.length > 24 ? e.entityId.slice(0, 8) : e.entityId}</span></>}
             </p>
-            {Boolean(reason) && <p className="mt-1 text-xs text-amber-100">Reason: {String(reason).replaceAll('_', ' ')}</p>}
+            {Boolean(reason) && <p className="mt-1 text-xs text-amber-100">Reason: {String(reason)}</p>}
           </li>
         );
       })}
