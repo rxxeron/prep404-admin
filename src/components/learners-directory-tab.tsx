@@ -2,8 +2,14 @@ import { emptyMessage, shown, type LoadState } from '../lib/load-state';
 import React, { useState, useEffect } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 
+/** Split instead of one pattern, so a long pasted text cannot stall the page. */
+const isFullEmail = (text: string) => {
+  const [name, domain, ...rest] = text.split('@');
+  return !!name && !!domain && rest.length === 0 && !/\s/.test(text) && domain.slice(1, -1).includes('.');
+};
+
 export const isExactLearnerSearch = (text: string) =>
-  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)
+  isFullEmail(text)
   || /^(880?|0)1\d{9}$/.test(text.replace(/[\s()+-]/g, ''))
   || /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(text);
 
@@ -28,15 +34,15 @@ export const LearnersDirectoryTab: React.FC = () => {
   /** The server finds learners by exact match only, so nothing is sent until the text is complete. */
   const typed = search.trim();
   const searchIncomplete = typed !== '' && !isExactLearnerSearch(typed);
+  const query = searchIncomplete ? '' : typed;
 
   const loadLearners = async () => {
-    if (searchIncomplete) return;
     const reqId = ++listReqRef.current;
     setIsLoading(true);
     setError(null);
     try {
       const res = await AdminApiClient.fetchLearners({
-        search: search.trim() || undefined,
+        search: query || undefined,
         medium: mediumFilter !== 'all' ? mediumFilter : undefined,
         limit: 30,
         offset: page * 30,
@@ -60,7 +66,7 @@ export const LearnersDirectoryTab: React.FC = () => {
       void loadLearners();
     }, 250);
     return () => clearTimeout(timer);
-  }, [search, mediumFilter, page]);
+  }, [query, mediumFilter, page]);
 
   const openLearnerHistory = async (id: string) => {
     setSelectedLearnerId(id);
