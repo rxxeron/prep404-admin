@@ -12,7 +12,7 @@ import { StaffLoginForm } from '../components/staff-login-form';
 import { StaffDirectory } from '../components/staff-directory';
 import { AuditList } from '../components/audit-list';
 import { StatCard } from '../components/stat-card';
-import { afterFailure, type LoadState } from '../lib/load-state';
+import { afterFailure, emptyMessage, type LoadState } from '../lib/load-state';
 import { ReviewQuestionBody, approvalProblem } from '../components/review-question-body';
 import { KaTeXPreview } from '../components/katex-preview';
 import { OMRPrintModal } from '../components/omr-print-modal';
@@ -978,7 +978,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                       <div className="min-w-0"><div className="truncate text-sm font-medium text-slate-200">{exam.title}</div><div className="mt-1 truncate font-mono text-[11px] text-slate-400">{exam.slug}</div></div>
                       <div className="shrink-0 text-right"><div className="text-xs text-slate-400">{formatDate(exam.deployedAt)}</div>{canViewExamResults && <button onClick={() => { activeExamSlugRef.current = exam.slug; setActiveExamSlug(exam.slug); void loadTelemetry(exam.slug); navigateToTab('telemetry'); }} className="min-h-11 mt-1 text-[11px] font-semibold text-[#FF7A36] hover:text-[#FF7A36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">View results</button>}</div>
                     </div>)}
-                  </div> : <EmptyState title="No exam activity yet" detail="New exams will appear here after they are created." />}
+                  </div> : <EmptyState state={overviewState} what="recent exams" title="No exam activity yet" detail="New exams will appear here after they are created." />}
                 </div>
 
                 <div className="rounded-2xl border border-white/[0.07] bg-[#1F2937]">
@@ -988,7 +988,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                       <div className="mb-2 flex items-center justify-between gap-4 text-xs"><span className="truncate text-slate-300">{subject}</span><span className="shrink-0 font-mono text-slate-400">{count.toLocaleString()}</span></div>
                       <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-gradient-to-r from-[#FF7A36] to-[#542747]" style={{ width: `${Math.max(3, (count / maxSubjectCount) * 100)}%` }} /></div>
                     </div>)}
-                  </div> : <EmptyState title="Coverage data unavailable" detail="Subject counts will appear when the metrics service returns them." />}
+                  </div> : <EmptyState state={overviewState} what="question coverage" title="Coverage data unavailable" detail="Subject counts will appear when the metrics service returns them." />}
                 </div>
               </section>
             </>}
@@ -1160,6 +1160,8 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                   ) : (
                     <div className="rounded-2xl border border-white/[0.07] bg-[#1F2937]">
                       <EmptyState
+                        state={examsState}
+                        what="exams"
                         title="No active exams"
                         detail={canScheduleExams ? 'Create an exam when the question bank is ready.' : 'Active exam links will appear here when scheduled.'}
                         action={canScheduleExams ? (
@@ -1180,7 +1182,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             {activeTab === 'telemetry' && <section>
               <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><SectionIntro title="Exam results" detail="Review submitted attempts and the current merit order." /><label className="text-xs font-medium text-slate-400">Exam<select value={activeExamSlug} onChange={(event) => { activeExamSlugRef.current = event.target.value; setActiveExamSlug(event.target.value); void loadTelemetry(event.target.value); }} className="mt-1 block h-10 min-w-72 rounded-xl border border-white/[0.09] bg-[#1F2937] px-3 text-sm text-slate-200 outline-none focus:border-[#FF7A36]"><option value="">Select an exam</option>{activeExams.map((exam) => <option key={exam.slug} value={exam.slug}>{exam.title} {exam.totalSubmissions ? `(${exam.totalSubmissions} attempts)` : '(0 attempts)'}</option>)}</select></label></div>
               {telemetryError && <div role="alert" className="mb-4 rounded-xl border border-rose-400/20 bg-rose-400/[0.06] p-4 text-sm text-rose-200">{telemetryError}<button onClick={() => void loadTelemetry(activeExamSlug)} className="min-h-11 ml-3 font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">Retry</button></div>}
-              {telemetryLoading ? <div className="rounded-2xl border border-white/[0.07] bg-[#1F2937] p-10 text-center text-sm text-slate-400">Loading exam results…</div> : telemetry ? <LiveLeaderboardTable entries={telemetry.leaderboard} summary={telemetry.summary} sessions={telemetry.sessions} totalMarks={telemetry.totalMarks} examTitle={activeExams.find((exam) => exam.slug === telemetry.slug)?.title || telemetry.slug} updatedAt={telemetry.generatedAt} onExport={() => AdminApiClient.exportExamResults(telemetry.slug)} /> : <div className="rounded-2xl border border-white/[0.07] bg-[#1F2937]"><EmptyState title={activeExams.length ? 'Select an exam' : 'No exams to review'} detail={activeExams.length ? 'Choose an exam above to load its submissions.' : 'Active exams will be available here when scheduled.'} /></div>}
+              {telemetryLoading ? <div className="rounded-2xl border border-white/[0.07] bg-[#1F2937] p-10 text-center text-sm text-slate-400">Loading exam results…</div> : telemetry ? <LiveLeaderboardTable entries={telemetry.leaderboard} summary={telemetry.summary} sessions={telemetry.sessions} totalMarks={telemetry.totalMarks} examTitle={activeExams.find((exam) => exam.slug === telemetry.slug)?.title || telemetry.slug} updatedAt={telemetry.generatedAt} onExport={() => AdminApiClient.exportExamResults(telemetry.slug)} /> : <div className="rounded-2xl border border-white/[0.07] bg-[#1F2937]"><EmptyState state={activeExams.length ? 'ready' : examsState} what="exams" title={activeExams.length ? 'Select an exam' : 'No exams to review'} detail={activeExams.length ? 'Choose an exam above to load its submissions.' : 'Active exams will be available here when scheduled.'} /></div>}
             </section>}
 
             {activeTab === 'universities' && <UniversityAcademicsTab />}
@@ -1883,6 +1885,8 @@ function Metric({ label, value }: { label: string; value: string }) {
   return <div><div className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-400">{label}</div><div className="mt-1.5 text-sm font-semibold text-slate-200">{value}</div></div>;
 }
 
-function EmptyState({ title, detail, action }: { title: string; detail: string; action?: ReactNode }) {
-  return <div className="px-6 py-12 text-center"><div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.025] text-slate-400"><Icon name="book" className="h-5 w-5" /></div><h3 className="mt-4 text-sm font-semibold text-slate-200">{title}</h3><p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-400">{detail}</p>{action}</div>;
+/** With `state`, the emptiness is only claimed once `what` has really loaded. */
+function EmptyState({ title, detail, action, state = 'ready', what = '' }: { title: string; detail: string; action?: ReactNode; state?: LoadState; what?: string }) {
+  const known = state === 'ready';
+  return <div className="px-6 py-12 text-center"><div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.025] text-slate-400"><Icon name="book" className="h-5 w-5" /></div><h3 className="mt-4 text-sm font-semibold text-slate-200">{emptyMessage(state, what, title)}</h3>{known && <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-400">{detail}</p>}{known && action}</div>;
 }

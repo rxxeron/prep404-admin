@@ -31,7 +31,7 @@ const { AppRouterContext } = await import('next/dist/shared/lib/app-router-conte
 const { default: AdminDashboardPage } = await import('../src/app/page.tsx');
 const { canAccessAdminTab, defaultWorkspaceTab, STAFF_ROLES } = await import('../src/lib/role-access.ts');
 
-async function open({ details = empty, tab = 'profile', permissions = null, hold, down = () => false } = {}) {
+async function open({ details = empty, tab = 'profile', permissions = null, hold, down = () => false, exams } = {}) {
   signIn('reviewer');
   const sent = []; const visited = [];
   const router = { push: (p) => visited.push(p), replace: (p) => visited.push(p), prefetch() {}, refresh() {}, back() {}, forward() {} };
@@ -42,6 +42,7 @@ async function open({ details = empty, tab = 'profile', permissions = null, hold
     if (path === '/api/v2/me/details' && init?.method === 'PUT') { await hold; const b = JSON.parse(init.body); sent.push(b); return answer({ ...empty, ...b, missing: ['avatarUrl'] }); }
     if (path === '/api/v2/me/details') return down() ? new Response('{"message":"service unavailable"}', { status: 503 }) : answer(details);
     if (path === '/api/v2/me/avatar') { sent.push('picture'); return answer({ avatarUrl: 'https://example.test/a.jpg' }); }
+    if (path === '/api/v2/management/exams' && exams) return exams();
     return new Response('{"message":"not in this test"}', { status: 404 });
   });
   await ui.settle();
@@ -63,6 +64,24 @@ test('an admin site user saves a complete profile', async () => {
   await save();
   assert.deepEqual(sent, [{ displayName: 'Mitu', email: 'mitu@example.com', university: 'BUET', subjects: ['Physics', 'Math'], phone: '01712345678', whatsapp: '01812345678', dateOfBirth: '2001-02-03', studentId: '1905001', address: 'Dhaka' }]);
   assert.match(ui.text(), /Saved\./);
+});
+
+// 23 Dec, live: "No active exams" was on screen for two seconds while today's exam was still being loaded.
+test('the exam pages only say there are no exams once the list has loaded', async () => {
+  let arrive;
+  const slow = new Promise((done) => { arrive = done; });
+  for (const [tab, none] of [['exams', /No active exams/], ['telemetry', /No exams to review/]]) {
+    const { ui } = await open({ tab, permissions: ['exams', 'results'], exams: () => slow.then(() => answer({ exams: [] })) });
+    if (tab === 'exams') { assert.match(ui.text(), /Loading exams…/); assert.doesNotMatch(ui.text(), none); }
+    arrive();
+    await ui.settle();
+    assert.match(ui.text(), none);
+    await ui.unmount();
+    const { ui: failed } = await open({ tab, permissions: ['exams', 'results'], exams: () => new Response('{}', { status: 503 }) });
+    assert.match(failed.text(), /Couldn’t load exams\. This doesn’t mean there are none\./);
+    assert.doesNotMatch(failed.text(), none);
+    await failed.unmount();
+  }
 });
 
 test('staff with no admin sections still see why, and can open their profile', async () => {

@@ -35,7 +35,8 @@ export function auditWords(code: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function auditActionLabel(action: string): string {
+export function auditActionLabel(code: string): string {
+  const action = code.replace(/^[a-z]+:/, ''); // "content:exam.draft_edit": the service in front says nothing to a reader
   if (SPECIAL[action]) return SPECIAL[action];
   const last = action.split(/[._]/).pop() ?? '';
   return auditWords(DONE[last] ? action.slice(0, -last.length) + DONE[last] : action);

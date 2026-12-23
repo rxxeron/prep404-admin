@@ -14,6 +14,9 @@ test('audit codes read as what happened', () => {
     ['learner.attempts_view', 'Learner attempts viewed'],
     ['payment.approve_proposed', 'Payment approve proposed'],
     ['something.new_here', 'Something new here'],
+    ['content:exam.draft_edit', 'Exam draft edited'],
+    ['content:exam.incident.status', 'Exam incident status changed'],
+    ['billing:cohort.member_revoke', 'Cohort member removed'],
   ]) assert.equal(auditActionLabel(code), words);
 });
 
