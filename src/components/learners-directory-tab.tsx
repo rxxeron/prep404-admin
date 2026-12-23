@@ -2,6 +2,11 @@ import { emptyMessage, shown, type LoadState } from '../lib/load-state';
 import React, { useState, useEffect } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 
+export const isExactLearnerSearch = (text: string) =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)
+  || /^(880?|0)1\d{9}$/.test(text.replace(/[\s()+-]/g, ''))
+  || /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(text);
+
 export const LearnersDirectoryTab: React.FC = () => {
   const [learners, setLearners] = useState<any[]>([]);
   const [totalLearners, setTotalLearners] = useState(0);
@@ -20,7 +25,12 @@ export const LearnersDirectoryTab: React.FC = () => {
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
   const [historyTab, setHistoryTab] = useState<'exams' | 'practice' | 'behavior' | 'profile'>('exams');
 
+  /** The server finds learners by exact match only, so nothing is sent until the text is complete. */
+  const typed = search.trim();
+  const searchIncomplete = typed !== '' && !isExactLearnerSearch(typed);
+
   const loadLearners = async () => {
+    if (searchIncomplete) return;
     const reqId = ++listReqRef.current;
     setIsLoading(true);
     setError(null);
@@ -112,7 +122,8 @@ export const LearnersDirectoryTab: React.FC = () => {
           <input
             value={search}
             onChange={(e) => { setPage(0); setSearch(e.target.value); }}
-            placeholder="Search name, phone, email, college..."
+            aria-label="Search learners"
+            placeholder="Full email, full phone or learner ID"
             className="h-10 w-64 sm:w-80 rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-xs text-slate-200 outline-none focus:border-[#FF7A36]"
           />
           <select
@@ -121,12 +132,21 @@ export const LearnersDirectoryTab: React.FC = () => {
             className="h-10 rounded-xl border border-white/[0.09] bg-[#111827] px-3 text-xs text-slate-300 outline-none focus:border-[#FF7A36]"
           >
             <option value="all">All Mediums</option>
-            <option value="bangla_medium">Bangla Medium</option>
-            <option value="english_version">English Version</option>
-            <option value="english_medium">English Medium</option>
+            <option value="nctb_bangla">Bangla Medium</option>
+            <option value="nctb_english_version">English Version</option>
+            <option value="cambridge">Cambridge</option>
+            <option value="edexcel">Edexcel</option>
+            <option value="ib">IB</option>
+            <option value="other">Other</option>
           </select>
         </div>
       </div>
+
+      {searchIncomplete && (
+        <p role="status" className="text-xs text-amber-100">
+          Type the full email, phone number or learner ID. Names can’t be searched, to protect learners. The list below is not filtered by this text.
+        </p>
+      )}
 
       {error && (
         <div role="alert" className="rounded-xl border border-rose-400/30 bg-rose-400/[0.08] p-4 text-xs text-rose-200">

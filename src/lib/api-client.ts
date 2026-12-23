@@ -1550,6 +1550,8 @@ export class AdminApiClient {
     const url = new URL(`${BASE_URL}/api/v2/management/learners`);
     url.searchParams.set('limit', String(Math.min(100, params.limit || 30)));
     url.searchParams.set('offset', String(params.offset || 0));
+    if (params.search) url.searchParams.set('q', params.search);
+    if (params.medium) url.searchParams.set('curriculum', params.medium);
     const res = await fetch(url.toString(), { headers: this.getHeaders() });
     if (!res.ok) throw new Error(await parseError(res, 'Failed to fetch learners'));
     const data = await res.json();
