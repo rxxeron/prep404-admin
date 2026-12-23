@@ -17,11 +17,10 @@ export const LearnersDirectoryTab: React.FC = () => {
   // Drilldown modal state
   const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
   const [learnerHistory, setLearnerHistory] = useState<any | null>(null);
+  const [blockTarget, setBlockTarget] = useState<any | null>(null);
   const [learnerBehavior, setLearnerBehavior] = useState<any | null>(null);
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
   const [historyTab, setHistoryTab] = useState<'exams' | 'practice' | 'behavior' | 'profile'>('exams');
-
-  const [blockTarget, setBlockTarget] = useState<any | null>(null);
 
   const loadLearners = async () => {
     const reqId = ++listReqRef.current;
