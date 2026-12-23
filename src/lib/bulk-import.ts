@@ -27,10 +27,27 @@ export function sanitizeBengaliLatex(text: string): string {
       : match);
 }
 
+/** Tab if the first row has one outside quotes, else comma. A quote only opens at the start of a cell. */
+function delimiterOf(text: string): string {
+  let quoted = false;
+  let cellStart = true;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') i++;
+      else if (c === '"') quoted = false;
+    } else if (c === '\t') return '\t';
+    else if (c === '\n') break;
+    else if (c === '"' && cellStart) { quoted = true; cellStart = false; }
+    else if (c !== ' ') cellStart = c === ',';
+  }
+  return ',';
+}
+
 /** Splits CSV or TSV into rows. Quoted cells may hold the delimiter, line breaks and "" for a quote. */
 export function parseRows(input: string): Array<{ line: number; cells: string[]; unclosed?: boolean }> {
   const text = input.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  const delimiter = text.trimStart().split('\n', 1)[0].includes('\t') ? '\t' : ',';
+  const delimiter = delimiterOf(text.trimStart());
   const rows: Array<{ line: number; cells: string[]; unclosed?: boolean }> = [];
   let i = 0;
   let line = 1;
@@ -72,6 +89,7 @@ function problem(stem: string, options: Array<{ id: string; text: string }>, ans
   if (options.length > LETTERS.length) return `At most ${LETTERS.length} options are allowed.`;
   const blank = options.find((o) => !o.text.trim());
   if (blank) return `Option ${blank.id} is empty.`;
+  if (new Set(options.map((o) => o.id)).size < options.length) return 'Two options have the same letter.';
   const texts = options.map((o) => o.text.replace(/\s+/g, ' ').trim());
   const repeated = options.find((_, i) => texts.indexOf(texts[i]) !== i);
   if (repeated) return `Option ${repeated.id} repeats an earlier option.`;
@@ -89,8 +107,8 @@ export function parseCsvQuestions(input: string, defaults: ImportDefaults): Impo
   const errors: string[] = [];
   parseRows(input).forEach(({ line, cells, unclosed }, index) => {
     const answer = (cells[5] ?? '').toUpperCase();
-    // A real first question can contain the word "question", but only a header has no A–D answer.
-    if (index === 0 && /question|stem|option/i.test(cells.join(' ')) && /answer|correct|option/i.test(answer)) return;
+    // Only a row whose cells are column names is a header; a first question may contain those words.
+    if (index === 0 && /^(question|stem)[ _]?(text|stem)?$/i.test(cells[0]) && /answer|correct/i.test(answer)) return;
     const fail = (reason: string) => errors.push(`Line ${line}: ${reason}`);
     if (unclosed) return fail('A quotation mark is never closed.');
     while (cells.length > COLUMNS && !cells[cells.length - 1]) cells.pop();
@@ -140,10 +158,17 @@ export function parseJsonQuestions(input: string, defaults: ImportDefaults): Imp
     const stem = text(item.questionText || item.question || item.stem);
     const raw: any[] = Array.isArray(item.options)
       ? item.options
-      : [item.optionA, item.optionB, item.optionC, item.optionD].filter((o) => o != null && o !== '');
+      : [item.optionA, item.optionB, item.optionC, item.optionD];
+    // Unused last options go; a gap stays, so the letters after it do not move
+    if (!Array.isArray(item.options)) while (raw.length && (raw[raw.length - 1] ?? '') === '') raw.pop();
+    const bodies = raw.map((opt) => (opt !== null && typeof opt === 'object' ? opt.text : opt));
+    if ([item.questionText || item.question || item.stem, item.explanation || item.solution, ...bodies]
+      .some((value) => value !== null && typeof value === 'object')) {
+      return fail('The question, options and explanation must be plain text.');
+    }
     const options = raw.map((opt, i) => ({
       id: String(opt?.id ?? LETTERS[i] ?? i + 1).toUpperCase().trim(),
-      text: text(opt !== null && typeof opt === 'object' ? opt.text : opt),
+      text: text(bodies[i]),
     }));
     const marked = raw.flatMap((opt, i) => (opt?.isCorrect === true ? [options[i].id] : []));
     const answer = String(item.correctOption ?? item.answer ?? (marked.length === 1 ? marked[0] : '')).toUpperCase().trim();

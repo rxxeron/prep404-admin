@@ -50,6 +50,12 @@ test('a bad row is refused with its reason, never guessed', () => {
   }
 });
 
+test('a tab inside a quoted cell does not turn a CSV into a TSV', () => {
+  const { drafts, errors } = csv('"What is\n2+2?","a\tb",1,2,3,A\nWhat is 3+3?,6,7,8,9,A');
+  assert.deepEqual(errors, []);
+  assert.deepEqual([drafts.length, drafts[0].options[0].text], [2, 'a\tb']);
+});
+
 test('a header is skipped, a first question that says "question" is not', () => {
   const row = 'Which question is first?, 1, 2, 3, 4, A';
   assert.equal(csv(row).drafts.length, 1);
@@ -57,6 +63,7 @@ test('a header is skipped, a first question that says "question" is not', () => 
     const { drafts, errors } = csv(`Question, A, B, C, D, ${last}, Explanation\n${row}`);
     assert.deepEqual([drafts.length, errors.length], [1, 0]);
   }
+  assert.match(csv('Which option is correct?,2,3,4,5,correct,Explanation').errors[0], /^Line 1: .*"CORRECT" is not one of/);
 });
 
 test('JSON answers are not guessed either', () => {
@@ -70,6 +77,22 @@ test('JSON answers are not guessed either', () => {
   assert.match(errors[1], /Item #3: .*"C" is not one of/);
   assert.match(errors[2], /Item #5/);
   assert.match(parseJsonQuestions('{', defaults).errors[0], /JSON Parse Error/);
+});
+
+test('JSON options keep their letters and must be plain text', () => {
+  const question = 'Which value is it?';
+  const { drafts, errors } = parseJsonQuestions(JSON.stringify([
+    { question, optionA: 'one', optionC: 'three', answer: 'B' },
+    { question, optionA: 'one', optionB: 'two', optionC: '', answer: 'B' },
+    { question, options: [{ id: 'a', text: 'one' }, { id: 'A', text: 'two' }], answer: 'A' },
+    { question, options: [{ text: {} }, 'two'], answer: 'B' },
+    { question: { en: question }, options: ['one', 'two'], answer: 'B' },
+  ]), defaults);
+  assert.deepEqual(drafts.map((d) => d.options.map((o) => o.text)), [['one', 'two']]);
+  assert.match(errors[0], /Item #1: Option B is empty/);
+  assert.match(errors[1], /Item #3: Two options have the same letter/);
+  assert.match(errors[2], /Item #4: .*plain text/);
+  assert.match(errors[3], /Item #5: .*plain text/);
 });
 
 test('the screen makes the admin choose a topic, and an edited text must be parsed again', async () => {
