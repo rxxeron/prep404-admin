@@ -1,6 +1,7 @@
 import React, { FormEvent, useEffect, useState, useMemo } from 'react';
 import { DeployedExamMetadata, CurriculumSubject, QuestionTargetOption, QuestionDraft, QuestionExamAppearance } from '../types/admin';
 import { AdminApiClient } from '../lib/api-client';
+import { savedTotalMarks } from '../lib/exam-marks';
 import { KaTeXPreview } from './katex-preview';
 
 interface ExamDeployModalProps {
@@ -96,6 +97,10 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
 
   // Pop-up modal for viewing full question setted
   const [fullViewQuestion, setFullViewQuestion] = useState<{ question: QuestionDraft; index: number } | null>(null);
+
+  // An edit replaces the whole paper, so it must not be saved before the current one is loaded
+  const [paperState, setPaperState] = useState<'loading' | 'ready' | 'failed'>(isEditing ? 'loading' : 'ready');
+  const [paperAttempt, setPaperAttempt] = useState(0);
 
   // Submission state
   const [isSaving, setIsSaving] = useState(false);
@@ -243,8 +248,12 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
   // Pre-load linked questions if editing existing exam
   useEffect(() => {
     if (isEditing && examId) {
+      let active = true;
+      setPaperState('loading');
       AdminApiClient.fetchExamQuestions(examId)
         .then((linked) => {
+          if (!active) return;
+          setPaperState('ready');
           if (linked && linked.length > 0) {
             const ids = linked.map((q: any) => q.id);
             setSelectedQuestionIds(ids);
@@ -278,9 +287,10 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
             setTargetQuestionCount(ids.length);
           }
         })
-        .catch(() => {});
+        .catch(() => { if (active) setPaperState('failed'); });
+      return () => { active = false; };
     }
-  }, [isEditing, examId]);
+  }, [isEditing, examId, paperAttempt]);
 
   // Load question database with pagination & filters
   useEffect(() => {
@@ -424,6 +434,10 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
       setError('Select at least 1 question from the Question Database on the left to set up this exam.');
       return;
     }
+    if (isEditing && (!startsAt || !endsAt)) {
+      setError('A saved exam needs both an opening and a closing time.');
+      return;
+    }
 
     setIsSaving(true);
     try {
@@ -442,18 +456,10 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
 
       if (isEditing) {
         if (onUpdate) {
-          await onUpdate(examId, {
-            ...payload,
-            isActive: mode === 'publish' ? true : undefined,
-            isDraft: mode === 'draft' ? true : false,
-          });
+          await onUpdate(examId, payload);
           onClose();
         } else {
-          await AdminApiClient.updateExam(examId, {
-            ...payload,
-            isActive: mode === 'publish' ? true : undefined,
-            isDraft: mode === 'draft' ? true : false,
-          });
+          await AdminApiClient.updateExam(examId, payload);
           onClose();
         }
       } else {
@@ -575,21 +581,23 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
           >
             Cancel
           </button>
+          {!isEditing && (
+            <button
+              type="button"
+              disabled={isSaving || selectedQuestionIds.length === 0}
+              onClick={() => void handleSubmit('draft')}
+              className="min-h-11 rounded-xl border border-amber-300/30 bg-amber-300/10 px-4 text-xs font-bold text-amber-200 hover:bg-amber-300/20 disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            >
+              {isSaving ? 'Saving…' : 'Save as Draft'}
+            </button>
+          )}
           <button
             type="button"
-            disabled={isSaving || selectedQuestionIds.length === 0}
-            onClick={() => void handleSubmit('draft')}
-            className="min-h-11 rounded-xl border border-amber-300/30 bg-amber-300/10 px-4 text-xs font-bold text-amber-200 hover:bg-amber-300/20 disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
-          >
-            {isSaving ? 'Saving…' : 'Save as Draft'}
-          </button>
-          <button
-            type="button"
-            disabled={isSaving || selectedQuestionIds.length === 0}
-            onClick={() => void handleSubmit('publish')}
+            disabled={isSaving || paperState !== 'ready' || selectedQuestionIds.length === 0}
+            onClick={() => void handleSubmit(isEditing ? 'draft' : 'publish')}
             className="min-h-11 rounded-xl bg-[#FF7A36] px-5 text-xs font-bold text-white shadow-lg shadow-[#FF7A36]/25 hover:bg-[#e66c2d] disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
           >
-            {isSaving ? 'Processing…' : isEditing ? 'Update Exam' : 'Publish Live Now'}
+            {isSaving ? 'Processing…' : isEditing ? 'Save changes' : 'Publish Live Now'}
           </button>
         </div>
       </div>
@@ -597,6 +605,25 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
       {error && (
         <div role="alert" className="rounded-xl border border-rose-400/30 bg-rose-400/[0.08] p-4 text-xs text-rose-200">
           {error}
+        </div>
+      )}
+
+      {paperState !== 'ready' && (
+        <div role={paperState === 'failed' ? 'alert' : 'status'} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300/30 bg-amber-300/10 p-4 text-xs text-amber-100">
+          <span>
+            {paperState === 'loading'
+              ? 'Loading this exam’s questions…'
+              : 'This exam’s questions did not load. Saving is off, because it would replace the whole paper.'}
+          </span>
+          {paperState === 'failed' && (
+            <button
+              type="button"
+              onClick={() => setPaperAttempt((n) => n + 1)}
+              className="min-h-11 rounded-xl border border-amber-300/30 px-4 font-bold hover:bg-amber-300/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]"
+            >
+              Try again
+            </button>
+          )}
         </div>
       )}
 
@@ -1162,8 +1189,9 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                 <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block mb-1">Target University (Optional)</label>
                 <select
                   value={targetUniId}
+                  disabled={isEditing}
                   onChange={(e) => setTargetUniId(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-white/[0.09] bg-[#1F2937] px-2.5 text-xs text-slate-200 outline-none focus:border-[#FF7A36]"
+                  className="h-9 w-full rounded-lg border border-white/[0.09] bg-[#1F2937] px-2.5 text-xs text-slate-200 outline-none focus:border-[#FF7A36] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <option value="">General (All Universities)</option>
                   {targets.map((t) => (
@@ -1176,8 +1204,9 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                 <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block mb-1">Target Track *</label>
                 <select
                   value={track}
+                  disabled={isEditing}
                   onChange={(e) => setTrack(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-white/[0.09] bg-[#1F2937] px-2.5 text-xs text-slate-200 outline-none focus:border-[#FF7A36]"
+                  className="h-9 w-full rounded-lg border border-white/[0.09] bg-[#1F2937] px-2.5 text-xs text-slate-200 outline-none focus:border-[#FF7A36] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {TRACK_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -1188,6 +1217,12 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                 </select>
               </div>
             </div>
+
+            {isEditing && (
+              <p className="text-[11px] leading-snug text-slate-400">
+                The university and track are fixed once an exam is created. To change them, create a new exam.
+              </p>
+            )}
 
             <div className="grid grid-cols-3 gap-2">
               <div>
@@ -1228,6 +1263,12 @@ export const ExamDeployModal: React.FC<ExamDeployModalProps> = ({
                 />
               </div>
             </div>
+
+            {selectedQuestionIds.length > 0 && savedTotalMarks(totalMarks, selectedQuestionIds.length) !== totalMarks && (
+              <p className="text-[11px] leading-snug text-amber-200">
+                {totalMarks} marks do not divide evenly over {selectedQuestionIds.length} questions. The exam will be out of {savedTotalMarks(totalMarks, selectedQuestionIds.length)}.
+              </p>
+            )}
 
             {/* Live Window Scheduling */}
             <div className="pt-2 border-t border-white/[0.06] space-y-2">

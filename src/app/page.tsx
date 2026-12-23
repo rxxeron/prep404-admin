@@ -1116,7 +1116,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                                 <svg className="h-3.5 w-3.5 text-[#FF7A36]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M6 14h12v8H6z" /></svg>
                                 Print OMR & Paper
                               </button>
-                              {canScheduleExams && (
+                              {canScheduleExams && exam.status === 'draft' && (
                                 <button onClick={() => { setEditingExam(exam); setShowDeployModal(true); }} className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.03] px-3 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]">
                                   <Icon name="edit" className="h-3.5 w-3.5 text-[#FF7A36]" />Edit exam
                                 </button>
