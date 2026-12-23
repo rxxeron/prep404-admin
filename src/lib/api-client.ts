@@ -27,7 +27,7 @@ import {
   QuestionSetInput,
   PassageKind,
 } from '../types/admin';
-import { errorMessageForStaffCode, mapUiRoleToV2, mapV2StaffRole } from './role-access';
+import { errorMessageForStaffCode, mapUiRoleToV2, mapV2StaffRole, withoutCheckedAccess } from './role-access';
 import { getSupabaseBrowserClient } from './supabase-client';
 import { ensureStaffAccessInSync } from './access-sync.ts';
 
@@ -296,7 +296,7 @@ export class AdminApiClient {
           access: access.access ?? null,
         };
       }
-      return user;
+      return withoutCheckedAccess(user);
     } catch (roleError) {
       if (!(roleError instanceof SignedOutDuringSync)) await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
       throw roleError;

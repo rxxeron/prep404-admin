@@ -42,6 +42,7 @@ import {
   canScheduleExams as checkCanScheduleExams,
   canViewExamResults as checkCanViewExamResults,
   defaultWorkspaceTab,
+  withoutCheckedAccess,
   type AdminTab,
 } from '../lib/role-access';
 
@@ -377,14 +378,14 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
       let userWithPerms = restored;
       if (restored) {
         const access = await AdminApiClient.fetchMyStaffAccess().catch(() => null);
-        if (access && active) {
-          userWithPerms = {
-            ...restored,
-            permissions: access.customPermissions ?? null,
-            effectivePermissions: access.permissions,
-            access: access.access ?? null,
-          };
-        }
+        userWithPerms = access
+          ? {
+              ...restored,
+              permissions: access.customPermissions ?? null,
+              effectivePermissions: access.permissions,
+              access: access.access ?? null,
+            }
+          : withoutCheckedAccess(restored);
       }
       if (!active) return;
       setStaffUser(userWithPerms);
@@ -410,6 +411,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             permissions: prev.permissions,
             effectivePermissions: prev.effectivePermissions,
             access: prev.access,
+            accessUnchecked: prev.accessUnchecked,
           };
         }
         return nextUser;
@@ -739,10 +741,12 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
               </svg>
             </div>
             <h1 id="restricted-heading" className="mt-5 text-xl font-semibold tracking-tight text-white">
-              {hasAnyTab ? 'This section isn’t available to your role' : 'No Admin sections granted'}
+              {staffUser.accessUnchecked ? 'Couldn’t check your access' : hasAnyTab ? 'This section isn’t available to your role' : 'No Admin sections granted'}
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              {hasAnyTab
+              {staffUser.accessUnchecked
+                ? 'We could not load the sections you were given, so none are shown. Check your connection and reload the page.'
+                : hasAnyTab
                 ? `Your ${staffUser.role.replace('_', ' ')} account doesn’t have access to ${pageHeading?.label.toLowerCase() || 'this section'}. Choose a section available in your workspace to continue.`
                 : 'No admin modules are currently assigned to this account. Ask a Super Admin to grant portal access, or open staff.prep404.app.'}
             </p>
@@ -752,7 +756,12 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
                   Return to {destination === 'support' ? 'learner support' : destination}
                 </button>
               )}
-              {!hasAnyTab && (
+              {staffUser.accessUnchecked && (
+                <button type="button" onClick={() => window.location.reload()} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#FF7A36] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#E85D14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                  Reload
+                </button>
+              )}
+              {!hasAnyTab && !staffUser.accessUnchecked && (
                 <button type="button" onClick={() => navigateToTab('profile')} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#FF7A36] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#E85D14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
                   Your profile
                 </button>
