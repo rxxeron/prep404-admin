@@ -52,7 +52,11 @@ test('a past end date is refused, and a server refusal keeps the coupon list on 
   assert.doesNotMatch(ui.text(), /Coupons didn't load/);
 });
 
-test('the accessibility button stays clear of the phone menu', () => {
+test('the accessibility button stays clear of the phone menu, and on screen when the screen is very short', () => {
   const bar = readFileSync(new URL('../src/components/access-bar.tsx', import.meta.url), 'utf8');
-  for (const [place] of bar.matchAll(/access-bar fixed [^"]*/g)) assert.match(place, /bottom-\[calc\(5rem\+env\(safe-area-inset-bottom\)\)\].*lg:bottom-4/);
+  const places = [...bar.matchAll(/className="([^"]*\baccess-bar\b[^"]*)"/g)].map((m) => m[1].split(' '));
+  assert.equal(places.length, 2, 'the closed button and the open toolbar');
+  for (const place of places) {
+    for (const rule of ['fixed', 'bottom-[min(calc(5rem+env(safe-area-inset-bottom)),calc(100dvh-4rem))]', 'lg:bottom-4']) assert.ok(place.includes(rule), rule);
+  }
 });
