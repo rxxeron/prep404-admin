@@ -63,7 +63,7 @@ export function AccessBar({ theme, onToggleTheme }: { theme: 'light' | 'dark'; o
 
   if (!open) {
     return (
-      <div className="access-bar fixed bottom-4 right-4 z-40">
+      <div className="access-bar fixed bottom-[min(calc(5rem+env(safe-area-inset-bottom)),calc(100dvh-4rem))] right-4 lg:bottom-4 z-40">
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -79,7 +79,7 @@ export function AccessBar({ theme, onToggleTheme }: { theme: 'light' | 'dark'; o
   }
 
   return (
-    <div role="toolbar" aria-label="Accessibility" className="access-bar fixed bottom-4 right-4 z-40 flex items-center gap-1 rounded-full bg-[#2A1225] p-1.5 text-white shadow-2xl shadow-[#2A1225]/40 ring-1 ring-white/10">
+    <div role="toolbar" aria-label="Accessibility" className="access-bar fixed bottom-[min(calc(5rem+env(safe-area-inset-bottom)),calc(100dvh-4rem))] right-4 lg:bottom-4 z-40 flex items-center gap-1 rounded-full bg-[#2A1225] p-1.5 text-white shadow-2xl shadow-[#2A1225]/40 ring-1 ring-white/10">
       <button type="button" onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')} aria-label={lang === 'bn' ? 'Switch to English' : 'বাংলায় দেখুন'}
         className={`${button} bg-[#FF7A36] px-4 min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36]`}>
         {lang === 'bn' ? 'EN' : 'বাংলা'}
