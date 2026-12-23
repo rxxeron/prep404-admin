@@ -148,7 +148,9 @@ async function parseError(res: Response, fallback: string): Promise<string> {
   const code = data?.code || data?.error;
   const mapped = errorMessageForStaffCode(code, '');
   if (mapped) return mapped;
-  return data.message || data.error || fallback;
+  // a refused field comes back as a list of issues; the first one says what to fix
+  const issue = Array.isArray(data?.issues) ? data.issues.find((i: any) => typeof i?.message === 'string') : null;
+  return data.message || issue?.message || data.error || fallback;
 }
 
 /** Thrown when the user signed out while their staff access was being checked. */
@@ -512,6 +514,8 @@ export class AdminApiClient {
       track?: string;
       language?: string;
       readiness?: string;
+      /** Filtered by the server, so totals and pages stay right. */
+      status?: 'approved';
       limit?: number;
       offset?: number;
     } = {},
@@ -525,7 +529,7 @@ export class AdminApiClient {
       if (params.difficulty && params.difficulty !== 'all') {
         url.searchParams.set('difficulty', toV2Difficulty(params.difficulty));
       }
-      if (params.readiness === 'ready' || params.readiness === 'exam_ready') url.searchParams.set('status', 'approved');
+      if (params.readiness === 'ready' || params.readiness === 'exam_ready' || params.status === 'approved') url.searchParams.set('status', 'approved');
       url.searchParams.set('limit', String(limit));
       url.searchParams.set('offset', String(offset));
       return url.toString();
