@@ -2527,7 +2527,9 @@ export class AdminApiClient {
           action: e.action,
           entityType: e.target_type || '',
           entityId: e.target_id || '',
-          actorEmail: e.actor_id ? String(e.actor_id).slice(0, 8) : 'system',
+          // no name: a server that does not send it yet, or an account that was deleted
+          actorName: e.actor_name || (e.actor_id ? `account ${String(e.actor_id).slice(0, 8)}` : 'the system'),
+          actorRole: e.actor_role || null,
           createdAt: e.at,
           metadata: e.after || {},
         })),
