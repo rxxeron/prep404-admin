@@ -12,6 +12,12 @@ export interface ImportResult {
   errors: string[];
 }
 
+interface Row {
+  line: number;
+  cells: string[];
+  unclosed?: boolean;
+}
+
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const COLUMNS = 7; // Question, A, B, C, D, Answer, Explanation
 
@@ -27,32 +33,47 @@ export function sanitizeBengaliLatex(text: string): string {
       : match);
 }
 
-/** Tab if the first row has one outside quotes, else comma. A quote only opens at the start of a cell. */
-function delimiterOf(text: string): string {
+/** True if the first row has `delimiter` outside quotes. A quote only opens at the start of a cell, and must close. */
+function splitsFirstRow(text: string, delimiter: string): boolean {
   let quoted = false;
   let cellStart = true;
+  let found = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (quoted) {
       if (c === '"' && text[i + 1] === '"') i++;
       else if (c === '"') quoted = false;
-    } else if (c === '\t') return '\t';
-    else if (c === '\n') break;
+    } else if (c === '\n') break;
+    else if (c === delimiter) { found = true; cellStart = true; }
     else if (c === '"' && cellStart) { quoted = true; cellStart = false; }
-    else if (c !== ' ') cellStart = c === ',';
+    else if (c !== ' ') cellStart = false;
   }
-  return ',';
+  return found && !quoted;
+}
+
+/**
+ * Tab or comma, whichever splits the first row. Each is tried with its own cell boundaries, because a comma inside a
+ * TSV cell and a tab inside a quoted CSV cell are both plain text. When both split it, the row has a tab outside
+ * quotes, which is TSV unless reading it as TSV gives too few columns.
+ */
+function delimiterOf(text: string): string {
+  if (!splitsFirstRow(text, '\t')) return ',';
+  if (!splitsFirstRow(text, ',')) return '\t';
+  return splitRows(text, '\t')[0].cells.length >= COLUMNS - 1 ? '\t' : ',';
 }
 
 /** Splits CSV or TSV into rows. Quoted cells may hold the delimiter, line breaks and "" for a quote. */
-export function parseRows(input: string): Array<{ line: number; cells: string[]; unclosed?: boolean }> {
+export function parseRows(input: string): Row[] {
   const text = input.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  const delimiter = delimiterOf(text.trimStart());
-  const rows: Array<{ line: number; cells: string[]; unclosed?: boolean }> = [];
+  return splitRows(text, delimiterOf(text.trimStart()));
+}
+
+function splitRows(text: string, delimiter: string): Row[] {
+  const rows: Row[] = [];
   let i = 0;
   let line = 1;
   while (i < text.length) {
-    const row: { line: number; cells: string[]; unclosed?: boolean } = { line, cells: [] };
+    const row: Row = { line, cells: [] };
     for (;;) {
       while (text[i] === ' ') i++;
       let cell = '';

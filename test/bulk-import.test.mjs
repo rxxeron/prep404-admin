@@ -79,6 +79,20 @@ test('JSON answers are not guessed either', () => {
   assert.match(parseJsonQuestions('{', defaults).errors[0], /JSON Parse Error/);
 });
 
+test('commas and quotes inside TSV cells, and tabs inside CSV cells, are plain text', () => {
+  for (const [text, stem, options] of [
+    ['In CSV, " opens a quoted field. What closes it?\tdouble quote\tcomma\tspace\ttab\tA', 'In CSV, " opens a quoted field. What closes it?', ['double quote', 'comma', 'space', 'tab']],
+    ['In CSV, "a" is a quoted field. What is b?\tone\ttwo\tthree\tfour\tA', 'In CSV, "a" is a quoted field. What is b?', ['one', 'two', 'three', 'four']],
+    ['"What is\n2+2?","a\tb",1,2,3,A', 'What is\n2+2?', ['a\tb', '1', '2', '3']],
+    ['What is\t2+2?,4,1,2,3,A', 'What is\t2+2?', ['4', '1', '2', '3']],
+  ]) {
+    const { drafts, errors } = parseCsvQuestions(text, defaults);
+    assert.deepEqual(errors, [], text);
+    assert.equal(drafts[0].questionText, stem);
+    assert.deepEqual(drafts[0].options.map((o) => o.text), options);
+  }
+});
+
 test('JSON options keep their letters and must be plain text', () => {
   const question = 'Which value is it?';
   const { drafts, errors } = parseJsonQuestions(JSON.stringify([
