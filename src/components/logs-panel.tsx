@@ -154,7 +154,7 @@ function Lines({ lines, onRequest, onPerson }: { lines: LogLine[]; onRequest: (i
         return (
           <li key={id}>
             <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : id)}
-              className="flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors hover:bg-[#FBFAF8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF7A36] dark:hover:bg-white/[0.03] lg:grid lg:grid-cols-[12rem_11rem_minmax(0,1fr)_auto] lg:items-center lg:gap-5">
+              className="flex min-h-11 w-full flex-col gap-2 px-5 py-4 text-left transition-colors hover:bg-[#FBFAF8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF7A36] dark:hover:bg-white/[0.03] lg:grid lg:grid-cols-[12rem_11rem_minmax(0,1fr)_auto] lg:items-center lg:gap-5">
               <span className="flex flex-wrap items-center justify-between gap-2 lg:contents">
                 <time dateTime={l.at} className="text-xs text-[#5C5650] dark:text-slate-400">{when(l.at)}</time>
                 <span className="lg:justify-self-start"><ConsoleBadge tone={TONES[l.level]}>{LEVELS[l.level] && <span className="sr-only">{LEVELS[l.level]}: </span>}{placeLabel(l.source)}</ConsoleBadge></span>
