@@ -20,6 +20,17 @@ const STATES: Record<EventState, { words: string; tone: BadgeTone }> = {
 };
 const message = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
+/** A message that is never missed: it comes into view, below the panel's top bar. */
+function Say({ tone, children }: { tone: 'problem' | 'done'; children: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { box.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }); }, [children]);
+  return (
+    <div ref={box} role={tone === 'problem' ? 'alert' : 'status'} className={`scroll-mb-24 scroll-mt-24 rounded-xl border p-3.5 text-xs ${tone === 'problem'
+      ? 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-200'
+      : 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-200'}`}>{children}</div>
+  );
+}
+
 function Picture({ thing, size }: { thing: Pick<PandaThing, 'id' | 'kind'>; size: string }) {
   const [missing, setMissing] = useState(false);
   useEffect(() => setMissing(false), [thing.id]);
@@ -123,9 +134,9 @@ export function PandaPanel() {
         confirmLabel={switching?.active ? 'Stop event' : 'Turn on'}
         danger={switching?.active} busy={saving} onConfirm={toggle} onCancel={() => setSwitching(null)}
       />
-      {problem && <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-xs text-rose-800 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-200">{problem}</div>}
+      {problem && !draft && <Say tone="problem">{problem}</Say>}
       {loadError && <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">The list may be old: {loadError}</div>}
-      {notice && <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 text-xs text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-200">{notice}</div>}
+      {notice && <Say tone="done">{notice}</Say>}
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -137,7 +148,7 @@ export function PandaPanel() {
         </div>
 
         {draft && (
-          <form ref={form} onSubmit={save} noValidate className={`space-y-4 p-5 ${card}`}>
+          <form ref={form} onSubmit={save} noValidate className={`scroll-mt-24 space-y-4 p-5 ${card}`}>
             <h3 className={`text-sm font-bold ${strong}`}>{draft.id ? `Change ${draft.nameEn || 'event'}` : 'New event'}</h3>
             {draft.winners > 0 && <p className={quiet}>{draft.winners} student{draft.winners === 1 ? ' has' : 's have'} won this already and keep{draft.winners === 1 ? 's' : ''} the prize whatever you change.</p>}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -169,6 +180,7 @@ export function PandaPanel() {
               <span className={label}>Prize</span>
               <ThingPicker name="Prize" things={things} value={draft.prize} onChange={(prize) => setDraft({ ...draft, prize })} />
             </div>
+            {problem && <Say tone="problem">{problem}</Say>}
             <div className="flex flex-wrap justify-end gap-2">
               <ConsoleButton variant="ghost" disabled={saving} onClick={() => edit(null)}>Cancel</ConsoleButton>
               <ConsoleButton type="submit" loading={saving}>{draft.id ? 'Save changes' : 'Make event'}</ConsoleButton>
@@ -257,8 +269,6 @@ function GiftForm({ things }: { things: PandaThing[] }) {
         <p className={quiet}>Something for the panda without an event, for example after a competition or a problem on our side.</p>
       </div>
       <form onSubmit={review} noValidate aria-label="Give a gift" className={`space-y-4 p-5 ${card}`}>
-        {problem && <div role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-200">{problem}</div>}
-        {notice && <div role="status" className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">{notice}</div>}
         <div><span className={label}>Gift</span><ThingPicker name="Gift" things={things} value={thing} onChange={setThing} /></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={label}>Who gets it
@@ -284,6 +294,8 @@ function GiftForm({ things }: { things: PandaThing[] }) {
           </ul>
         ))}
         <label className={label}>Message (empty: the usual one in Bangla)<input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="পান্ডার ঘরে গিয়ে নতুন জিনিসটা পরিয়ে দেখো।" className={field} /></label>
+        {problem && <Say tone="problem">{problem}</Say>}
+        {notice && <Say tone="done">{notice}</Say>}
         <div className="flex justify-end"><ConsoleButton type="submit">Give gift…</ConsoleButton></div>
       </form>
     </section>
