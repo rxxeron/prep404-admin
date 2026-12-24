@@ -51,18 +51,18 @@ const DEFAULT_FEATURES: FeatureFlagsConfig = {
 };
 
 const FEATURE_META: Array<{ key: keyof FeatureFlagsConfig; label: string; description: string }> = [
-  { key: 'exams', label: 'Live & Model Tests', description: 'Allow learners to start and submit timed admission exams' },
+  { key: 'exams', label: 'Live & Model Tests', description: 'Starting a timed exam. Who is in one already can finish and hand in' },
   { key: 'questionBank', label: 'Question Bank & Practice', description: 'University-wise and subject-wise practice sessions' },
-  { key: 'aiBhaiya', label: 'Ask Bhaiya AI Tutor', description: 'AI chat, instant explanations, and AI study coach' },
+  { key: 'aiBhaiya', label: 'Ask Bhaiya AI Tutor', description: 'New questions to the AI tutor. Old conversations stay readable' },
   { key: 'battles', label: '1v1 Quiz Battles', description: 'Real-time multiplayer duels and rematch rooms' },
   { key: 'leaderboard', label: 'Leaderboard & Leagues', description: 'Weekly rankings, XP leagues, and global leaderboards' },
   { key: 'mistakeVault', label: 'Mistake Vault', description: 'Personalized wrong-answer review and spaced repetition' },
   { key: 'studyPlan', label: 'Study Plan & Roadmap', description: 'Daily milestones and target university study schedules' },
-  { key: 'mentorSupport', label: 'Human Mentor Support', description: '1-on-1 doubt escalation and mentor inbox threads' },
-  { key: 'omrScanner', label: 'OMR QR Scanner', description: 'Offline printed OMR sheet scanning and grading' },
-  { key: 'billingCheckout', label: 'Billing & Checkout', description: 'Pro/Elite upgrades, bKash/Nagad verification, coupons' },
-  { key: 'registration', label: 'New User Sign-ups', description: 'Allow new student accounts to register on app.prep404.app' },
-  { key: 'community', label: 'Community & Circles', description: 'Study circles and peer discussion boards' },
+  { key: 'mentorSupport', label: 'Human Mentor Support', description: 'New requests to a mentor. Running conversations go on' },
+  { key: 'omrScanner', label: 'OMR QR Scanner', description: 'Making and scanning printed answer sheets' },
+  { key: 'billingCheckout', label: 'Billing & Checkout', description: 'New checkouts and coupons. A payment already begun can be finished' },
+  { key: 'registration', label: 'New User Sign-ups', description: 'Finishing the registration of a new account' },
+  { key: 'community', label: 'Community & Circles', description: 'Opening and joining study circles, and sending challenges' },
 ];
 
 type PendingChange =
@@ -91,7 +91,7 @@ function questionFor(change: PendingChange | null) {
     const { label, description } = FEATURE_META.find((m) => m.key === change.key)!;
     return change.turnOn
       ? { title: `Turn on ${label}?`, description: `Every student gets it right away: ${description}.`, confirmLabel: 'Turn on' }
-      : { title: `Turn off ${label} for every student?`, description: `They lose it right away: ${description}.`, confirmLabel: 'Turn off', danger: true };
+      : { title: `Turn off ${label} for every student?`, description: `Off within a few seconds, also in older apps: ${description}. Students see that it is switched off for a short while.`, confirmLabel: 'Turn off', danger: true };
   }
   return {
     title: `Overwrite “${change?.key ?? ''}” for every student?`,
