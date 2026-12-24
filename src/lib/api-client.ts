@@ -32,6 +32,7 @@ import { getSupabaseBrowserClient } from './supabase-client';
 import { ensureStaffAccessInSync } from './access-sync.ts';
 import { marksPerQuestion } from './exam-marks';
 import type { LogLine, LogQuery } from './log-lines';
+import type { PandaEvent, PandaEventInput, PandaGiftInput } from './panda';
 
 const BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/+$/, '');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1947,6 +1948,32 @@ export class AdminApiClient {
       telemetry: [],
       activeDevices: [],
     };
+  }
+
+  // ---------- Panda events and gifts ----------
+
+  static async fetchPandaEvents(): Promise<PandaEvent[]> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/panda/events`, { headers: this.getHeaders() });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to load the panda’s events'));
+    const data = await res.json();
+    return Array.isArray(data.events) ? data.events : [];
+  }
+
+  /** Makes the event, or changes the one that has this id. */
+  static async savePandaEvent(id: string, input: PandaEventInput): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/panda/events/${encodeURIComponent(id)}`, {
+      method: 'PUT', headers: this.getHeaders(true), body: JSON.stringify(input),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'The event was not saved'));
+  }
+
+  /** How many learners got it; those who had it already are not counted. */
+  static async givePandaGift(input: PandaGiftInput): Promise<number> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/panda/gifts`, {
+      method: 'POST', headers: this.getHeaders(true), body: JSON.stringify(input),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'The gift was not given'));
+    return Number((await res.json()).recipients || 0);
   }
 
   // ---------- Billing & App Config ----------
