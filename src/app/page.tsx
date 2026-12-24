@@ -321,7 +321,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
         setTelemetry(null);
       }
     } else errors.push('Active exams');
-    if (curriculumResult.status === 'fulfilled') setCurriculum(curriculumResult.value);
+    if (curriculumResult.status === 'fulfilled') setCurriculum(curriculumResult.value); else errors.push('Subjects and topics');
     if (errors.length) setLoadError(`Could not refresh: ${errors.join(', ')}. Retry to load the latest data.`);
     if (statsResult.status === 'fulfilled') setLastDataRefresh(new Date());
     setIsLoading(false);
