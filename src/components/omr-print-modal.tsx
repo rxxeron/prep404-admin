@@ -27,69 +27,31 @@ export const OMRPrintModal: React.FC<OMRPrintModalProps> = ({ exam, onClose }) =
 
   useEffect(() => {
     if (!exam) return;
+    let current = true;
     setLoading(true);
     setError(null);
-
-    // Try fetching the live questions for this exam (v2 management detail first, then public endpoint)
-    const BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/+$/, '');
+    setQuestions([]);
+    // only this exam's own questions: a booklet with any others is worse than none
     AdminApiClient.fetchExamQuestions(exam.id || exam.slug)
       .then((loaded) => {
-        if (loaded.length) {
-          setQuestions(loaded.map((q: any) => ({
-            id: q.id || '',
-            questionText: q.questionText || '',
-            hasMath: q.hasMath,
-            options: (q.options || []).map((o: any) => ({ id: o.id, text: o.text || '' })),
-          })));
-          setTotalQuestions(loaded.length);
-          return;
-        }
-        throw new Error('No linked exam questions');
-      })
-      .catch(async () => {
-        const res = await fetch(`${BASE_URL}/api/v2/public/exams/${encodeURIComponent(exam.slug)}`);
-        if (!res.ok) throw new Error('Could not load online exam questions');
-        const data = await res.json();
-        const loaded = (data.exam?.questions || []).map((q: any) => ({
-          id: q.id,
-          questionText: q.questionText || q.stem || '',
+        if (!current) return;
+        setQuestions(loaded.map((q: any) => ({
+          id: q.id || '',
+          questionText: q.questionText || '',
           hasMath: q.hasMath,
-          options: (q.options || []).map((o: any, idx: number) => ({ id: o.id || String.fromCharCode(65 + idx), text: o.text || o.body || '' })),
-        }));
-        if (loaded.length) {
-          setQuestions(loaded);
-          setTotalQuestions(loaded.length);
-        } else {
-          throw new Error('No public questions linked');
-        }
+          options: (q.options || []).map((o: any) => ({ id: o.id, text: o.text || '' })),
+        })));
+        if (loaded.length) setTotalQuestions(loaded.length);
+        else setMode('omr');
       })
-      .catch(async () => {
-        try {
-          const bank = await AdminApiClient.fetchQuestionBank({ limit: exam.questionCount || 50 });
-          setQuestions(bank.questions.map((q) => ({
-            id: q.id || '',
-            questionText: q.questionText,
-            hasMath: q.hasMath,
-            options: q.options,
-          })));
-          setTotalQuestions(bank.questions.length || 50);
-        } catch {
-          // Fallback placeholders
-          const dummy = Array.from({ length: totalQuestions }, (_, i) => ({
-            id: `q-${i + 1}`,
-            questionText: `Question ${i + 1} sample stem. Identify the correct answer option.`,
-            options: [
-              { id: 'A', text: 'Option A' },
-              { id: 'B', text: 'Option B' },
-              { id: 'C', text: 'Option C' },
-              { id: 'D', text: 'Option D' },
-            ],
-          }));
-          setQuestions(dummy);
-        }
+      .catch((e) => {
+        if (!current) return;
+        setError(e instanceof Error ? e.message : 'The questions did not load.');
+        setMode('omr');
       })
-      .finally(() => setLoading(false));
-  }, [exam, totalQuestions]);
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [exam]);
 
   const handlePrint = () => {
     window.print();
@@ -97,6 +59,7 @@ export const OMRPrintModal: React.FC<OMRPrintModalProps> = ({ exam, onClose }) =
 
   if (!exam) return null;
 
+  const noBooklet = !loading && !questions.length;
   const bubbleCount = totalQuestions || 50;
   const columns = bubbleCount <= 50 ? 2 : 4;
   const perColumn = Math.ceil(bubbleCount / columns);
@@ -143,9 +106,9 @@ export const OMRPrintModal: React.FC<OMRPrintModalProps> = ({ exam, onClose }) =
                 onChange={(e) => setMode(e.target.value as any)}
                 className="ml-1.5 h-10 rounded-lg border border-white/[0.1] bg-[#111827] px-2.5 text-xs font-semibold text-white outline-none focus:border-[#FF7A36]"
               >
-                <option value="both">OMR Sheet + Question Booklet</option>
+                <option value="both" disabled={noBooklet}>OMR Sheet + Question Booklet</option>
                 <option value="omr">OMR Answer Sheet Only</option>
-                <option value="booklet">Question Booklet Only</option>
+                <option value="booklet" disabled={noBooklet}>Question Booklet Only</option>
               </select>
             </label>
 
@@ -169,6 +132,16 @@ export const OMRPrintModal: React.FC<OMRPrintModalProps> = ({ exam, onClose }) =
             </button>
           </div>
         </div>
+
+        {noBooklet && (
+          <p role="status" className="mb-6 rounded-xl border border-[#FF7A36]/30 bg-[#FF7A36]/10 px-4 py-3 text-sm text-slate-200 print:hidden">
+            {error
+              ? `The question booklet can’t be printed: ${error} The answer sheet below still works.`
+              : exam.questionCount
+                ? 'Every learner gets a different set of questions in this exam, so there is no single booklet to print. The answer sheet below works for all of them.'
+                : 'This exam has no questions yet, so there is no booklet to print.'}
+          </p>
+        )}
 
         {loading ? (
           <div className="py-16 text-center text-sm text-slate-400 print:hidden">
