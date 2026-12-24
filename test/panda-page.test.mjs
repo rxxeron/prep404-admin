@@ -63,6 +63,7 @@ test('the list shows what runs, and a new event does not replace one with the sa
   await ui.click(ui.button('New event'));
   await ui.fill(box(ui, 'Name in English'), 'Language week');
   await ui.submit(eventForm(ui)); assert.match(ui.text(), /English and in Bangla/); assert.equal(sent.length, 0);
+  assert.match(eventForm(ui).querySelector('[role=alert]').textContent, /English and in Bangla/, 'beside the button: the top of the page is out of sight');
   await ui.fill(box(ui, 'Name in Bangla'), 'ভাষা সপ্তাহ'); await pick(ui, 'Prize', 'Party hat');
   await ui.click([...ui.host.querySelectorAll('input[type=checkbox]')][1]);
   state.events = [event(), event({ id: `language_week_${today.slice(0, 4)}` })];   // a colleague was faster
