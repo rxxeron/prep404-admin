@@ -31,6 +31,7 @@ import { errorMessageForStaffCode, mapUiRoleToV2, mapV2StaffRole, withoutChecked
 import { getSupabaseBrowserClient } from './supabase-client';
 import { ensureStaffAccessInSync } from './access-sync.ts';
 import { marksPerQuestion } from './exam-marks';
+import type { LogLine, LogQuery } from './log-lines';
 
 const BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/+$/, '');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -2567,6 +2568,7 @@ export class AdminApiClient {
         status: data.ok ? 'operational' : 'degraded',
         checkedAt: data.checkedAt || new Date().toISOString(),
         services: servicesMap,
+        probes: (data.services || []).map((s: any) => ({ service: s.name, ok: s.ok === true, latencyMs: s.ms, error: s.error })),
         submissionReadiness: {
           status: data.ok ? 'ready' : 'degraded',
           note: data.configured === false ? 'Service health targets are not configured on identity.' : 'Live service probes from v2 identity.',
@@ -2945,6 +2947,19 @@ export class AdminApiClient {
       body: JSON.stringify(input),
     });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to run mentor AI assistant'));
+    return res.json();
+  }
+
+  /** Newest first; `next` is where the following page starts. */
+  static async fetchLogs(query: LogQuery): Promise<{ items: LogLine[]; next: string | null; keptDays: number }> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value == null || value === '' || value === false || (Array.isArray(value) && value.length === 0)) continue;
+      params.set(key, value instanceof Date ? value.toISOString() : Array.isArray(value) ? value.join(',') : String(value));
+    }
+    const res = await fetch(`${BASE_URL}/api/v2/management/logs?${params}`, { headers: this.getHeaders() });
+    if (res.status === 404) throw new Error('The server does not keep a log yet. It starts with the next server update.');
+    if (!res.ok) throw new Error(await parseError(res, 'The log could not be read.'));
     return res.json();
   }
 

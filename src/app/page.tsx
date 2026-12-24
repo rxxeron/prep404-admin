@@ -30,6 +30,7 @@ import { AiStudioPanel } from '../components/ai-studio-panel';
 import { ProfileForm } from '../components/profile-form';
 import { AdminSidebar } from '../components/admin-sidebar';
 import { ObservabilityPanel } from '../components/observability-panel';
+import { LogsPanel } from '../components/logs-panel';
 import { EducatorApplicationsTab } from '../components/educator-applications-tab';
 import { NeedsPersonPanel } from '../components/needs-person-panel';
 import { SettingsAndCirclesTab } from '../components/settings-circles-tab';
@@ -74,6 +75,7 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: str
   { id: 'review', label: 'Review queue', caption: 'Quality decisions', icon: 'edit' },
   { id: 'analytics', label: 'Learning analytics', caption: 'Observed activity', icon: 'chart' },
   { id: 'audit', label: 'Audit history', caption: 'Staff actions', icon: 'clock' },
+  { id: 'logs', label: 'Logs', caption: 'Everything that happened, and why', icon: 'lines' },
   { id: 'health', label: 'Grafana & Prometheus', caption: 'Live AI telemetry & system health', icon: 'chart' },
   { id: 'incidents', label: 'Exam incidents', caption: 'Live issue log', icon: 'clock' },
   { id: 'coverage', label: 'Content coverage', caption: 'Topic gaps and quality', icon: 'book' },
@@ -95,6 +97,7 @@ function Icon({ name, className = 'h-5 w-5' }: { name: string; className?: strin
   const common = { className, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true as const };
   switch (name) {
     case 'grid': return <svg {...common}><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>;
+    case 'lines': return <svg {...common}><path d="M4 6h1.5M4 12h1.5M4 18h1.5M9 6h11M9 12h11M9 18h11"/></svg>;
     case 'bell': return <svg {...common}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>;
     case 'edit': return <svg {...common}><path d="m14 5 5 5M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z"/><path d="M12 20h8"/></svg>;
     case 'book': return <svg {...common}><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21V5.5Z"/><path d="M4 17a2.5 2.5 0 0 1 2.5-2.5H20M8 7h8M8 10h6"/></svg>;
@@ -896,7 +899,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             })()}
             groups={(() => {
               const groups: MobileNavGroup[] = [];
-              const pinned = visibleNavItems.filter((i) => i.id === 'overview' || i.id === 'health');
+              const pinned = visibleNavItems.filter((i) => i.id === 'overview' || i.id === 'logs' || i.id === 'health');
               if (pinned.length) {
                 groups.push({
                   id: 'pinned',
@@ -1333,6 +1336,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             )}
             {activeTab === 'roles' && <RolesPermissionsTab currentRole={staffUser.role} />}
             {activeTab === 'notifications' && <NotificationStudio />}
+            {activeTab === 'logs' && <LogsPanel />}
             {activeTab === 'profile' && <ProfileForm key={staffUser.email} email={staffUser.email} roleLabel={staffUser.role.replace('_', ' ')} suggested={{ name: staffUser.name === staffUser.email ? '' : staffUser.name }} />}
           </main>
         </div>

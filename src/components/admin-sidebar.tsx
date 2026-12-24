@@ -60,7 +60,7 @@ export function AdminSidebar({
   };
 
   const query = navSearch.trim().toLowerCase();
-  const pinnedOverview = visibleNavItems.find((i) => i.id === 'overview');
+  const pinned = visibleNavItems.filter((i) => i.id === 'overview' || i.id === 'logs');
   const pinnedHealth = visibleNavItems.find((i) => i.id === 'health');
 
   const filteredGroups = useMemo(() => {
@@ -140,31 +140,32 @@ export function AdminSidebar({
 
       {/* Pinned Command Center: Overview + Grafana & Prometheus */}
       <div className="mt-5 space-y-1.5 px-0.5">
-        {pinnedOverview && (
+        {pinned.map((item) => (
           <Link
-            href={adminPathForTab('overview')}
+            key={item.id}
+            href={adminPathForTab(item.id)}
             prefetch={false}
-            title={isSidebarCollapsed ? 'Overview — Platform snapshot' : undefined}
-            aria-current={activeTab === 'overview' ? 'page' : undefined}
+            title={isSidebarCollapsed ? `${item.label} — ${item.caption}` : undefined}
+            aria-current={activeTab === item.id ? 'page' : undefined}
             className={`group flex min-h-11 w-full items-center ${
               isSidebarCollapsed ? 'justify-center px-1' : 'gap-2.5 px-2.5'
             } rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A36] ${
-              activeTab === 'overview'
+              activeTab === item.id
                 ? 'bg-[#FF7A36] text-white shadow-md shadow-[#FF7A36]/20'
                 : 'text-white/75 hover:bg-white/[0.07] hover:text-white'
             }`}
           >
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
-              {renderIcon('grid', 'h-4 w-4')}
+              {renderIcon(item.icon, 'h-4 w-4')}
             </span>
             {!isSidebarCollapsed && (
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-semibold">Overview</span>
-                <span className="block truncate text-[10.5px] opacity-70">Platform snapshot</span>
+                <span className="block truncate text-[13px] font-semibold">{item.label}</span>
+                <span className="block truncate text-[10.5px] opacity-70">{item.caption}</span>
               </span>
             )}
           </Link>
-        )}
+        ))}
 
         {pinnedHealth && (
           <Link
