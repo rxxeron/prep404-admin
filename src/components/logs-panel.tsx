@@ -45,6 +45,8 @@ export function LogsPanel() {
   const list = useRef(0);
   /** Somebody asked for older lines, so a live update adds to the list and leaves them there. */
   const paged = useRef(false);
+  /** Requests still on their way. A live update waits for them, or a slow server would never get to answer one. */
+  const pending = useRef(0);
   const current = VIEWS.find((v) => v.id === view)!;
   const narrowed = Boolean(only.requestId || only.userId);
 
@@ -57,6 +59,8 @@ export function LogsPanel() {
   }, [current, minutes, narrowed, only, place, words]);
 
   const load = useCallback(async (again = false) => {
+    if (again && pending.current > 0) return;
+    pending.current += 1;
     const turn = ++asked.current;
     if (!again) { list.current += 1; paged.current = false; setState('loading'); setLines([]); setNext(null); setOlderError(''); }
     try {
@@ -67,7 +71,7 @@ export function LogsPanel() {
     } catch (e) {
       if (turn !== asked.current) return;
       setState(afterFailure); setError(e instanceof Error ? e.message : 'The log could not be read.');
-    }
+    } finally { pending.current -= 1; }
   }, [query]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (!live) return; const t = setInterval(() => void load(true), 10_000); return () => clearInterval(t); }, [live, load]);

@@ -128,6 +128,22 @@ test('older lines stay while the page is live, and a failed request for them is 
   await ui.unmount();
 });
 
+test('an answer slower than the live timer still counts', async () => {
+  const held = []; let slow = false; const { api, asked } = server(() => (slow ? new Promise((done) => held.push(done)) : page([failed])));
+  const ui = await mount(LogsPanel, {}, api);
+  const real = globalThis.setInterval; let tick; globalThis.setInterval = (f, ms) => (ms === 10_000 ? (tick = f, 0) : real(f, ms));
+  try { await ui.click(ui.button('Live: off')); } finally { globalThis.setInterval = real; }
+  slow = true; const before = asked.length; tick(); tick(); tick(); assert.equal(asked.length, before + 1, 'one request at a time');
+  held[0](page([phone, failed])); await ui.settle(); assert.equal(ui.host.querySelectorAll('li').length, 2);
+  tick(); assert.equal(asked.length, before + 2); await ui.unmount();
+
+  let checks = 0, reply; const health = (url) => (url.endsWith('/management/health') ? (checks += 1, new Promise((done) => { reply = done; })) : answer({}));
+  const services = await mount(ObservabilityPanel, {}, health);
+  await services.click(services.button('Refresh All')); assert.equal(checks, 1);
+  reply(answer({ ok: true, services: [{ name: 'identity', ok: true, ms: 20_000 }] })); await services.settle(); assert.match(services.text(), /1 services checked/);
+  await services.unmount();
+});
+
 test('an empty list whose live update fails no longer says that nothing broke', async () => {
   let down = false; const { api } = server(() => (down ? json(503, {}) : page([])));
   const ui = await mount(LogsPanel, {}, api); assert.match(ui.text(), /No errors/);

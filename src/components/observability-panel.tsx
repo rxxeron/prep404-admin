@@ -78,13 +78,14 @@ export function ObservabilityPanel() {
   // The services that were checked, with their own load state: this check can take longer than the rest of the page
   const [probes, setProbes] = useState<any[]>([]);
   const [probesState, setProbesState] = useState<LoadState>('loading');
-  const probesAsked = useRef(0);
+  const probing = useRef(false);
   const loadProbes = useCallback(async () => {
-    const turn = ++probesAsked.current;
+    if (probing.current) return; // one at a time, or a check slower than the timer would never count
+    probing.current = true;
     try {
       const health: any = await AdminApiClient.fetchOpsTab('health', {});
-      if (turn === probesAsked.current) { setProbes(health.probes); setProbesState('ready'); }
-    } catch { if (turn === probesAsked.current) setProbesState(afterFailure); }
+      setProbes(health.probes); setProbesState('ready');
+    } catch { setProbesState(afterFailure); } finally { probing.current = false; }
   }, []);
 
   const ensureGrafanaSession = useCallback(async () => {
