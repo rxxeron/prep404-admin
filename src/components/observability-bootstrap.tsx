@@ -3,6 +3,8 @@
 import { useEffect } from 'react';
 import * as Sentry from '@sentry/browser';
 import posthog from 'posthog-js';
+import { AdminApiClient } from '../lib/api-client';
+import { startClientLog } from '../lib/client-log';
 
 let initialized = false;
 
@@ -10,6 +12,7 @@ export function ObservabilityBootstrap() {
   useEffect(() => {
     if (initialized || typeof window === 'undefined') return;
     initialized = true;
+    startClientLog({ app: 'admin', api: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140', token: () => AdminApiClient.getHeaders().Authorization?.replace(/^Bearer /, '') ?? null });
 
     const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN?.trim();
     if (sentryDsn) {
