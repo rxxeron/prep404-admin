@@ -150,6 +150,8 @@ export interface QuestionDraft {
   status?: 'draft' | 'under_review' | 'approved' | 'rejected';
   examAppearances?: QuestionExamAppearance[];
   createdAt?: string;
+  /** The last note a reviewer or a clean-up left on it. */
+  reviewNotes?: string;
 }
 
 export interface QuestionExamAppearance {

@@ -364,6 +364,8 @@ export class AdminApiClient {
       options,
       correctOption: correct?.id || 'A',
       explanation: q.explanation || '',
+      // why it is in the review list: "The book prints A as the answer, the bank marks D"
+      reviewNotes: q.review_note || undefined,
       hints: Array.isArray(q.hints) ? q.hints : [],
       difficulty: fromV2Difficulty(q.difficulty),
       passageId: q.passage_id ?? q.passageId ?? null,
@@ -621,6 +623,18 @@ export class AdminApiClient {
       }),
     });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to save review decision'));
+  }
+
+  /** Sets the right option of a question in the review list and publishes it, in one step on the server. */
+  static async settleKey(id: string, letter: string, version?: number): Promise<void> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/questions/${encodeURIComponent(id)}/key`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({ correct: letter.charCodeAt(0) - 64, version: version ?? this.questionVersionCache.get(id) ?? 1 }),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Unable to save the answer key'));
+    const data = await res.json().catch(() => ({}));
+    if (data.version) this.questionVersionCache.set(id, Number(data.version));
   }
 
   // ---------- Exams & Telemetry ----------

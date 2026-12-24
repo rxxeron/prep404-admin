@@ -17,6 +17,7 @@ const SPECIAL: Record<string, string> = {
   'question.approve': 'Question approved',
   'question.reject': 'Question rejected',
   'question.request_changes': 'Changes asked for on a question',
+  'question.key': 'Answer key of a question settled',
   'question_set.create_exam': 'Exam made from a question set',
   'sms_device.reset_key': 'SMS phone key reset',
   'staff.reset_password': 'Staff password reset',
