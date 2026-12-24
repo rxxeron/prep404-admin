@@ -1,7 +1,7 @@
 'use client';
 
-import { emptyMessage, shown, type LoadState } from '../lib/load-state';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { afterFailure, emptyMessage, shown, type LoadState } from '../lib/load-state';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 
 type ObsTab = 'compiled' | 'grafana' | 'prometheus' | 'sentry' | 'posthog';
@@ -42,7 +42,7 @@ const formatSec = (ms?: number | null) => {
   return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`;
 };
 
-export function ObservabilityPanel({ opsData }: { opsData: any }) {
+export function ObservabilityPanel() {
   const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'https://api.prep404.app').replace(/\/$/, '');
   const grafanaEmbedUrl =
     process.env.NEXT_PUBLIC_GRAFANA_URL ||
@@ -75,6 +75,18 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
   const [sentryData, setSentryData] = useState<Awaited<ReturnType<typeof AdminApiClient.fetchObservabilitySentry>> | null>(null);
   const [posthogData, setPosthogData] = useState<Awaited<ReturnType<typeof AdminApiClient.fetchObservabilityPosthog>> | null>(null);
 
+  // The services that were checked, with their own load state: this check can take longer than the rest of the page
+  const [probes, setProbes] = useState<any[]>([]);
+  const [probesState, setProbesState] = useState<LoadState>('loading');
+  const probesAsked = useRef(0);
+  const loadProbes = useCallback(async () => {
+    const turn = ++probesAsked.current;
+    try {
+      const health: any = await AdminApiClient.fetchOpsTab('health', {});
+      if (turn === probesAsked.current) { setProbes(health.probes); setProbesState('ready'); }
+    } catch { if (turn === probesAsked.current) setProbesState(afterFailure); }
+  }, []);
+
   const ensureGrafanaSession = useCallback(async () => {
     try {
       const sess = await AdminApiClient.createObservabilitySession();
@@ -90,6 +102,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
   const loadAll = useCallback(async () => {
     setLoading(true);
     setPromError(null);
+    void loadProbes();
     try {
       const [promTextRes, promApiRes, fleetRes, sentryRes, posthogRes] = await Promise.allSettled([
         AdminApiClient.fetchPrometheusMetrics(),
@@ -110,7 +123,7 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadProbes]);
 
   useEffect(() => {
     void ensureGrafanaSession();
@@ -176,8 +189,6 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
       badge: posthogData?.summary?.active_learners_24h != null ? `${posthogData.summary.active_learners_24h} / 24h` : undefined,
     },
   ];
-
-  const probes = opsData?.probes || [];
 
   return (
     <div className="space-y-6 pb-16">
@@ -324,10 +335,10 @@ export function ObservabilityPanel({ opsData }: { opsData: any }) {
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-white/[0.08] dark:bg-[#1F2937]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3 dark:border-white/[0.08]">
               <h3 className="text-sm font-bold text-[#2A1225] dark:text-white">Microservices &amp; Gateway Readiness</h3>
-              <span className="text-xs text-slate-400 dark:text-slate-400">{shown(stateOf(opsData), probes.length)} services checked</span>
+              <span className="text-xs text-slate-400 dark:text-slate-400">{shown(probesState, probes.length)} services checked{probesState === 'stale' && ' · the last check failed, these are from before'}</span>
             </div>
             {probes.length === 0 ? (
-              <p className="py-4 text-xs text-slate-400 dark:text-slate-400">{emptyMessage(stateOf(opsData), 'service probes', 'No service probes returned yet.')}</p>
+              <p className="py-4 text-xs text-slate-400 dark:text-slate-400">{emptyMessage(probesState, 'service probes', 'No service probes returned yet.')}</p>
             ) : (
               <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                 {probes.map((probe: any) => {

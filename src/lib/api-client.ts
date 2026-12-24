@@ -2559,6 +2559,7 @@ export class AdminApiClient {
 
     if (tab === 'health') {
       const res = await fetch(`${BASE_URL}/api/v2/management/health`, { headers: this.getHeaders() });
+      if (!res.ok) throw new Error(await parseError(res, 'The services could not be checked'));
       const data = await res.json().catch(() => ({}));
       const servicesMap: Record<string, string> = {};
       for (const s of data.services || []) {

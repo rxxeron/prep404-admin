@@ -39,7 +39,12 @@ export function LogsPanel() {
   const [state, setState] = useState<LoadState>('loading');
   const [error, setError] = useState('');
   const [older, setOlder] = useState(false);
+  const [olderError, setOlderError] = useState('');
   const asked = useRef(0);
+  /** Which list is on screen: it changes with the filters and with Refresh, not with a live update. */
+  const list = useRef(0);
+  /** Somebody asked for older lines, so a live update adds to the list and leaves them there. */
+  const paged = useRef(false);
   const current = VIEWS.find((v) => v.id === view)!;
   const narrowed = Boolean(only.requestId || only.userId);
 
@@ -53,11 +58,12 @@ export function LogsPanel() {
 
   const load = useCallback(async (again = false) => {
     const turn = ++asked.current;
-    if (!again) { setState('loading'); setLines([]); setNext(null); }
+    if (!again) { list.current += 1; paged.current = false; setState('loading'); setLines([]); setNext(null); setOlderError(''); }
     try {
       const got = await AdminApiClient.fetchLogs(query({ again }));
       if (turn !== asked.current) return;
-      setLines(got.items); setNext(got.next); setState('ready'); setError('');
+      if (paged.current) setLines((l) => addOlder(got.items, l)); else { setLines(got.items); setNext(got.next); }
+      setState('ready'); setError('');
     } catch (e) {
       if (turn !== asked.current) return;
       setState(afterFailure); setError(e instanceof Error ? e.message : 'The log could not be read.');
@@ -68,11 +74,11 @@ export function LogsPanel() {
 
   const loadOlder = async () => {
     if (!next) return;
-    const turn = asked.current; setOlder(true);
+    const turn = list.current; paged.current = true; setOlder(true); setOlderError('');
     try {
       const got = await AdminApiClient.fetchLogs(query({ to: new Date(new Date(next).getTime() + 1), again: true }));
-      if (turn === asked.current) { setLines((l) => addOlder(l, got.items)); setNext(got.next); }
-    } catch (e) { if (turn === asked.current) setError(e instanceof Error ? e.message : 'Older lines could not be read.'); } finally { setOlder(false); }
+      if (turn === list.current) { setLines((l) => addOlder(l, got.items)); setNext(got.next); }
+    } catch (e) { if (turn === list.current) setOlderError(e instanceof Error ? e.message : 'Older lines could not be read.'); } finally { setOlder(false); }
   };
 
   const show = (filter: { requestId?: string; userId?: string }) => { setOnly(filter); setView('all'); setPlace(''); setText(''); setWords(''); };
@@ -133,13 +139,14 @@ export function LogsPanel() {
         </div>
       </section>
 
-      {error && state === 'stale' && <p role="alert" className="rounded-xl border border-amber-300/40 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-200">{error} The lines below are from before.</p>}
+      {error && state === 'stale' && <p role="alert" className="rounded-xl border border-amber-300/40 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-200">{error}{lines.length > 0 && ' The lines below are from before.'}</p>}
       {view === 'ai' && !narrowed
         ? <AiQuestions lines={lines} state={state} more={next !== null} error={error} retry={() => void load()} onPerson={(userId) => show({ userId })} />
         : state === 'loading' ? <LoadingRows count={6} />
           : state === 'failed' ? <ErrorState title="The log could not be read" description={`${error} This does not mean that nothing happened.`} onRetry={() => void load()} />
-            : lines.length === 0 ? <EmptyState title={view === 'errors' && !narrowed && !words && !place ? 'No errors' : 'Nothing found'} description={words || place || narrowed ? 'Try a longer time, or fewer filters.' : 'Nothing of this kind happened in this time.'} />
+            : lines.length === 0 ? <EmptyState title={state !== 'ready' ? 'Not known right now' : view === 'errors' && !narrowed && !words && !place ? 'No errors' : 'Nothing found'} description={state !== 'ready' ? emptyMessage(state, 'the lines', '') : words || place || narrowed ? 'Try a longer time, or fewer filters.' : 'Nothing of this kind happened in this time.'} />
               : <Lines lines={lines} onRequest={(requestId) => show({ requestId })} onPerson={(userId) => show({ userId })} />}
+      {olderError && <p role="alert" className="text-center text-sm text-rose-700 dark:text-rose-300">{olderError} The older lines are not shown; try again.</p>}
       {next && view !== 'ai' && state !== 'loading' && <div className="flex justify-center"><ConsoleButton variant="secondary" loading={older} loadingLabel="Loading…" onClick={() => void loadOlder()}>Show older lines</ConsoleButton></div>}
     </div>
   );

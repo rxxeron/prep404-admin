@@ -91,11 +91,49 @@ test('admins have the page; support and learners’ teachers do not', () => {
 });
 
 test('the monitoring page shows the slowest answers and every service that was checked', async () => {
+  let health = () => answer({ ok: false, services: [{ name: 'identity', ok: true, ms: 4 }, { name: 'battle', ok: false, ms: 2000, error: 'timeout' }] });
   const api = (url) => {
+    if (url.endsWith('/management/health')) return health();
     if (url.endsWith('/management/ai/prometheus')) return new Response('prep404_ai_requests_total 10\nprep404_ai_latency_p50_ms 57200\nprep404_ai_latency_p95_ms 60006\n');
     return answer({ reachable: true, targets: [], summary: { targetsUp: 2, targetsTotal: 2 } });
   };
-  const ui = await mount(ObservabilityPanel, { opsData: { probes: [{ service: 'identity', ok: true, latencyMs: 4 }, { service: 'battle', ok: false, latencyMs: 2000, error: 'timeout' }] } }, api);
+  const ui = await mount(ObservabilityPanel, {}, api);
   assert.match(ui.text(), /P95 60\.0s/); assert.match(ui.text(), /2 services checked/); assert.match(ui.text(), /identity4ms.*UP.*battletimeout.*DEGRADED/);
+  health = () => answer({ ok: true, services: [{ name: 'identity', ok: true, ms: 4 }] });
+  await ui.click(ui.button('Refresh All')); assert.match(ui.text(), /1 services checked/, 'a refresh checks the services again');
+  health = () => json(502, {});
+  await ui.click(ui.button('Refresh All')); assert.match(ui.text(), /1 services checked · the last check failed/);
+  await ui.unmount();
+});
+
+test('a check of the services that is still running is not a failed one, and an empty reply with an error is', async () => {
+  const waiting = await mount(ObservabilityPanel, {}, (url) => (url.endsWith('/management/health') ? new Promise(() => {}) : answer({})));
+  assert.match(waiting.text(), /Loading service probes/); await waiting.unmount();
+  const broken = await mount(ObservabilityPanel, {}, (url) => (url.endsWith('/management/health') ? json(502, {}) : answer({})));
+  assert.match(broken.text(), /— services checked.*Couldn’t load service probes/); await broken.unmount();
+});
+
+test('older lines stay while the page is live, and a failed request for them is told', async () => {
+  let down = false; const old = { ...phone, at: '2026-12-24T01:07:20.000Z', message: 'an older one' }; const fresh = { ...failed, at: '2026-12-24T01:08:00.000Z', message: 'a new one' };
+  let newest = [failed, phone];
+  const { api } = server((q) => (q.to ? (down ? json(503, {}) : page([old])) : page(newest, phone.at)));
+  const ui = await mount(LogsPanel, {}, api); const count = () => ui.host.querySelectorAll('li').length;
+  down = true; await ui.click(ui.button('Show older lines')); assert.match(ui.text(), /The older lines are not shown; try again/); assert.equal(count(), 2);
+  down = false; await ui.click(ui.button('Show older lines')); assert.doesNotMatch(ui.text(), /not shown; try again/); assert.equal(count(), 3);
+  const real = globalThis.setInterval; let tick; globalThis.setInterval = (f, ms) => (ms === 10_000 ? (tick = f, 0) : real(f, ms));
+  try { await ui.click(ui.button('Live: off')); } finally { globalThis.setInterval = real; }
+  newest = [fresh, failed, phone]; tick(); await ui.settle();
+  assert.equal(count(), 4, 'the new line is added and the older one is still there'); assert.equal(ui.button('Show older lines'), undefined, 'and it goes on where it was');
+  await ui.click(ui.button('Refresh')); assert.equal(count(), 3, 'Refresh starts again');
+  await ui.unmount();
+});
+
+test('an empty list whose live update fails no longer says that nothing broke', async () => {
+  let down = false; const { api } = server(() => (down ? json(503, {}) : page([])));
+  const ui = await mount(LogsPanel, {}, api); assert.match(ui.text(), /No errors/);
+  const real = globalThis.setInterval; let tick; globalThis.setInterval = (f, ms) => (ms === 10_000 ? (tick = f, 0) : real(f, ms));
+  try { await ui.click(ui.button('Live: off')); } finally { globalThis.setInterval = real; }
+  down = true; tick(); await ui.settle();
+  assert.doesNotMatch(ui.text(), /No errors|Nothing of this kind happened/); assert.match(ui.text(), /Not known right now/);
   await ui.unmount();
 });
