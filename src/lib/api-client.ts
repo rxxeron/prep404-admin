@@ -1841,37 +1841,25 @@ export class AdminApiClient {
   }
 
   static async fetchCurriculum(): Promise<CurriculumSubject[]> {
-    const res = await fetch(`${BASE_URL}/api/v2/curriculum/subjects`, {
-      headers: this.getHeaders(),
-    });
+    // one request for everything: asking subject by subject took one for each, and one that failed looked like a subject without topics
+    const res = await fetch(`${BASE_URL}/api/v2/curriculum/tree`, { headers: this.getHeaders() });
     if (!res.ok) throw new Error('Unable to load subjects and topics');
     const data = await res.json();
-    const subjects = Array.isArray(data.subjects) ? data.subjects : [];
-    const hydrated = await Promise.all(
-      subjects.map(async (s: any): Promise<CurriculumSubject> => {
-        try {
-          const chRes = await fetch(`${BASE_URL}/api/v2/curriculum/subjects/${s.id}/chapters`, {
-            headers: this.getHeaders(),
-          });
-          if (!chRes.ok) return { id: String(s.id), slug: s.code, name: s.name, topics: [] };
-          const chData = await chRes.json();
-          const topics = (chData.chapters || []).flatMap((ch: any) =>
-            (ch.topics || []).map((t: any) => ({
-              id: String(t.id),
-              slug: t.code,
-              name: t.name,
-              chapterId: ch.id != null ? String(ch.id) : undefined,
-              chapterName: ch.name || undefined,
-              paper: typeof ch.paper === 'number' ? ch.paper : null,
-            })),
-          );
-          return { id: String(s.id), slug: s.code, name: s.name, topics };
-        } catch {
-          return { id: String(s.id), slug: s.code, name: s.name, topics: [] };
-        }
-      }),
-    );
-    return hydrated;
+    return (Array.isArray(data.tree) ? data.tree : []).map((s: any) => ({
+      id: String(s.id),
+      slug: s.code,
+      name: s.name,
+      topics: (s.chapters || []).flatMap((ch: any) =>
+        (ch.topics || []).map((t: any) => ({
+          id: String(t.id),
+          slug: t.code,
+          name: t.name,
+          chapterId: ch.id != null ? String(ch.id) : undefined,
+          chapterName: ch.name || undefined,
+          paper: typeof ch.paper === 'number' ? ch.paper : null,
+        })),
+      ),
+    }));
   }
 
   static async fetchQuestionTargets(): Promise<QuestionTargetOption[]> {
