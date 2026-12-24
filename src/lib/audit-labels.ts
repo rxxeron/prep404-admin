@@ -10,6 +10,8 @@ const SPECIAL: Record<string, string> = {
   'db_portal.login': 'Signed in to the database page',
   'exam.incident.status': 'Exam incident status changed',
   'notification.broadcast': 'Message sent to learners',
+  'panda.event_save': 'Panda event saved',
+  'panda.gift': 'Panda gift given',
   'payment.link_sms': 'SMS linked to a payment',
   'payment.verify_sms': 'Payment approved from an SMS',
   'question.approve': 'Question approved',

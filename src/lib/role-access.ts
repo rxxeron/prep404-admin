@@ -15,6 +15,7 @@ export const PORTAL_TAB_CATALOG: Record<Portal, ReadonlyArray<{ id: string; labe
     { id: 'exams', label: 'Exams & Deploy' },
     { id: 'telemetry', label: 'Live Telemetry' },
     { id: 'notifications', label: 'Notifications' },
+    { id: 'panda', label: 'Panda Events & Gifts' },
     { id: 'learners', label: 'Learners' },
     { id: 'mentoring', label: 'Mentoring' },
     { id: 'support', label: 'Support Desk' },
@@ -121,6 +122,7 @@ const TAB_MODULE_REQUIREMENT: Partial<Record<AdminTab, StaffModulePermission>> =
   exams: 'exams',
   telemetry: 'exams',
   notifications: 'exams',
+  panda: 'exams',
   learners: 'learners',
   mentoring: 'support',
   support: 'support',
@@ -140,7 +142,7 @@ const TAB_MODULE_REQUIREMENT: Partial<Record<AdminTab, StaffModulePermission>> =
 
 export const ADMIN_TAB_IDS = [
   'overview', 'authoring', 'pool', 'exams', 'telemetry', 'review', 'analytics', 'audit', 'logs',
-  'health', 'incidents', 'coverage', 'support', 'reports', 'aiReports', 'battleReports', 'staff', 'notifications',
+  'health', 'incidents', 'coverage', 'support', 'reports', 'aiReports', 'battleReports', 'staff', 'notifications', 'panda',
   'universities', 'learners', 'billing', 'ingestion', 'roles', 'mentoring', 'questionSets', 'applications', 'settings', 'profile',
 ] as const;
 
@@ -165,6 +167,7 @@ const TAB_PATHS: Record<AdminTab, string> = {
   battleReports: '/battle-reports',
   staff: '/staff',
   notifications: '/notifications',
+  panda: '/panda',
   universities: '/universities',
   learners: '/learners',
   billing: '/billing',

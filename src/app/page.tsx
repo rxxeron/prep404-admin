@@ -21,6 +21,7 @@ import { AccessBar } from '../components/access-bar';
 import { DataIngestionTab } from '../components/data-ingestion-tab';
 import { RolesPermissionsTab } from '../components/roles-permissions-tab';
 import { NotificationStudio } from '../components/notification-studio';
+import { PandaPanel } from '../components/panda-panel';
 import { UniversityAcademicsTab } from '../components/university-academics-tab';
 import { LearnersDirectoryTab } from '../components/learners-directory-tab';
 import { BillingVerificationTab } from '../components/billing-verification-tab';
@@ -58,13 +59,14 @@ interface NavGroup {
 
 const NAV_GROUPS: NavGroup[] = [
   { id: 'people', label: 'Billing & people', items: ['billing', 'learners', 'applications', 'mentoring', 'support', 'staff', 'roles'] },
-  { id: 'exams', label: 'Exams & alerts', items: ['exams', 'telemetry', 'incidents', 'notifications'] },
+  { id: 'exams', label: 'Exams & alerts', items: ['exams', 'telemetry', 'incidents', 'notifications', 'panda'] },
   { id: 'quality', label: 'Moderation & system', items: ['review', 'ingestion', 'analytics', 'reports', 'aiReports', 'battleReports', 'audit', 'settings'] },
 ];
 
 const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: string }> = [
   { id: 'overview', label: 'Overview', caption: 'Platform snapshot', icon: 'grid' },
   { id: 'notifications', label: 'Push notifications', caption: 'Broadcasts & alerts', icon: 'bell' },
+  { id: 'panda', label: 'Panda events', caption: 'Study events, prizes and gifts', icon: 'grid' },
   { id: 'authoring', label: 'Question setter', caption: 'Bangla + English stems, learner preview', icon: 'edit' },
   { id: 'ingestion', label: 'Data ingestion', caption: 'Papers, scans and spreadsheets into the bank', icon: 'book' },
   { id: 'roles', label: 'Roles & permissions', caption: '14 roles, 4 groups, scoped access', icon: 'grid' },
@@ -1337,6 +1339,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             )}
             {activeTab === 'roles' && <RolesPermissionsTab currentRole={staffUser.role} />}
             {activeTab === 'notifications' && <NotificationStudio />}
+            {activeTab === 'panda' && <PandaPanel />}
             {activeTab === 'logs' && <LogsPanel />}
             {activeTab === 'profile' && <ProfileForm key={staffUser.email} email={staffUser.email} roleLabel={staffUser.role.replace('_', ' ')} suggested={{ name: staffUser.name === staffUser.email ? '' : staffUser.name }} />}
           </main>
