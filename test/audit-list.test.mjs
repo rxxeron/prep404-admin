@@ -46,6 +46,13 @@ test('a change says who, what, where and what it was before; older ones are adde
   await ui.unmount();
 });
 
+test('looking something up is no change: it is left out until asked for, and older pages are read until there is one', async () => {
+  const look = (id) => row({ id, action: 'logs.search', actor_name: 'Omar', target_type: 'log', target_id: null, before: null, after: { text: 'x' } }); const asked = [];
+  const ui = await mount(ChangesPanel, {}, (url) => { const before = new URL(url, 'http://x').searchParams.get('before'); asked.push(before); return before === '8' ? page([row()], '3') : before === '9' ? page([look('8')], '8') : page([look('9')], '9'); });
+  assert.deepEqual(asked, [null, '9', '8']); assert.match(ui.text(), /Exam reschedule/); assert.doesNotMatch(ui.text(), /Logs search/);
+  await ui.click(ui.host.querySelector('input[type=checkbox]')); assert.match(ui.text(), /Logs search/); await ui.unmount();
+});
+
 test('no changes, and no answer, are two different things', async () => {
   let ui = await mount(ChangesPanel, {}, () => page([])); assert.match(ui.text(), /No changes yet/); await ui.unmount();
   ui = await mount(ChangesPanel, {}, refused); assert.match(ui.text(), /could not be read/); assert.doesNotMatch(ui.text(), /No changes yet/); await ui.unmount();
