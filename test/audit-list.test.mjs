@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { answer, mount } from './helpers/render.mjs';
+import { answer, mount, refused } from './helpers/render.mjs';
 
 const { auditActionLabel } = await import('../src/lib/audit-labels.ts');
-const { AuditList } = await import('../src/components/audit-list.tsx');
+const { ChangesPanel } = await import('../src/components/changes-panel.tsx');
+const { OwnErrors } = await import('../src/components/own-errors.tsx');
+const { changesOf, whereOf } = await import('../src/lib/audit-changes.ts');
+const { groupErrors } = await import('../src/lib/log-lines.ts');
 
 test('audit codes read as what happened', () => {
   for (const [code, words] of [
@@ -20,11 +23,38 @@ test('audit codes read as what happened', () => {
   ]) assert.equal(auditActionLabel(code), words);
 });
 
-test('an audit row says who, what, on what and why', async () => {
-  const row = { id: '1', action: 'question.reject', entityType: 'question', entityId: '9ce46237-0000-4000-8000-000000000000', actorName: 'Nadia', actorRole: 'content_lead', createdAt: '2026-12-22T09:30:00Z', metadata: { note: 'Two right answers in set_2027' } };
-  const ui = await mount(AuditList, { entries: [row, { ...row, id: '2', entityType: '', entityId: '', actorName: 'the system', actorRole: null, metadata: { reason: 'wrong_answer' } }] }, () => answer({}));
-  assert.match(ui.text(), /Question rejected.*By Nadia \(content lead\) · Question 9ce46237Reason: Two right answers in set_2027/);
-  assert.match(ui.text(), /By the systemReason: wrong answer/);
-  assert.equal(ui.host.querySelector('time').dateTime, '2026-12-22T09:30:00Z');
+const id = '9ce46237-0000-4000-8000-000000000000';
+const row = (over = {}) => ({ id: '9', action: 'content:exam.reschedule', actor_id: 'a1', actor_name: 'Nadia', actor_role: 'content_lead', target_type: 'exam', target_id: id, before: { title: 'Daily 12', opensAt: '2026-12-22T09:30:00Z', isRanked: true }, after: { title: 'Daily 12', opensAt: '2026-12-23T09:30:00Z', isRanked: false }, ip: '10.0.0.7', at: '2026-12-22T09:30:00Z', ...over });
+const page = (items, next = null) => answer({ items, next });
+
+test('only what is different counts as a change, and nothing secret is shown', () => {
+  assert.deepEqual(changesOf(row()).map((c) => [c.field, c.before === null]), [['Opens at', false], ['Is ranked', false]]); assert.deepEqual(changesOf(row()).at(-1), { field: 'Is ranked', before: 'yes', after: 'no' });
+  assert.deepEqual(changesOf(row({ before: null, after: { status: 'rejected', note: 'Two right answers', tags: ['a', 'b'] } })), [{ field: 'Status', before: null, after: 'rejected' }, { field: 'Note', before: null, after: 'Two right answers' }, { field: 'Tags', before: null, after: 'a, b' }]);
+  assert.deepEqual(changesOf(row({ before: { name: 'Old', price: 5 }, after: { name: 'New' } })), [{ field: 'Name', before: 'Old', after: 'New' }], 'what is not mentioned was not touched');
+  assert.deepEqual(changesOf(row({ before: { deviceKey: 1, apiKey: 'abc' }, after: { apiKey: 'xyz' } })), [{ field: 'Api key', before: null, after: 'changed (not shown)' }]);
+  assert.deepEqual(changesOf(row({ before: { name: 'Gone' }, after: null })), [{ field: 'Name', before: 'Gone', after: 'removed' }]); assert.deepEqual(changesOf(row({ before: null, after: null })), []);
+  assert.deepEqual([whereOf('content:exam.publish'), whereOf('staff.upsert'), whereOf('ai:ai_report.review')], ['Questions & exams', 'Accounts & staff', 'AI tutor']);
+});
+
+test('a change says who, what, where and what it was before; older ones are added; one person can be followed', async () => {
+  const asked = []; const ui = await mount(ChangesPanel, {}, (url) => { const q = Object.fromEntries(new URL(url, 'http://x').searchParams); asked.push(q); return q.before ? page([row({ id: '3', action: 'billing:coupon.create', actor_id: 'a2', actor_name: 'Omar', actor_role: 'admin', target_type: 'coupon', target_id: 'EID', before: null, after: { percent: 20 } })]) : page([row()], '9'); });
+  assert.match(ui.text(), /Exam reschedule[d]?.*Nadia \(content lead\) in Questions & exams, exam Daily 12, from 10\.0\.0\.7.*Is rankedyes →became no/);
+  await ui.click(ui.button('Show older changes')); assert.equal(asked.at(-1).before, '9'); assert.match(ui.text(), /Coupon created.*Omar \(admin\) in Payments, coupon EID.*Percent20/); assert.equal(ui.button('Show older changes'), undefined);
+  const [who, where] = ui.host.querySelectorAll('select'); await ui.fill(where, 'Payments'); assert.doesNotMatch(ui.text(), /Exam reschedule/); await ui.fill(where, '');
+  await ui.fill(ui.host.querySelector('input[type=search]'), 'daily 12'); assert.doesNotMatch(ui.text(), /Coupon created/); await ui.fill(ui.host.querySelector('input[type=search]'), '');
+  await ui.fill(who, 'a1'); await ui.settle(); assert.equal(asked.at(-1).actorId, 'a1'); assert.ok([...ui.host.querySelectorAll('select')[0].options].some((o) => o.textContent === 'Omar'), 'the others can still be chosen');
   await ui.unmount();
+});
+
+test('no changes, and no answer, are two different things', async () => {
+  let ui = await mount(ChangesPanel, {}, () => page([])); assert.match(ui.text(), /No changes yet/); await ui.unmount();
+  ui = await mount(ChangesPanel, {}, refused); assert.match(ui.text(), /could not be read/); assert.doesNotMatch(ui.text(), /No changes yet/); await ui.unmount();
+});
+
+test('our own errors are put together and counted', async () => {
+  const l = (message, over = {}) => ({ at: '2026-12-25T10:00:00Z', source: 'gateway', level: 'error', event: null, message, data: {}, ...over });
+  const nginx = (n, t) => l(`2026/12/25 18:45:5${n} [error] 503#503: *61${n} connect() failed (111), client: 1.2.3.${n}, server: , request: "GET /me"`, { at: t });
+  assert.deepEqual(groupErrors([nginx(1, '2026-12-25T10:00:00Z'), nginx(2, '2026-12-25T11:00:00Z'), l('disk full', { source: 'ai' })]).map((g) => [g.title, g.source, g.count, g.lastAt]), [['connect() failed (111), request: "GET /me"', 'gateway', 2, '2026-12-25T11:00:00Z'], ['disk full', 'ai', 1, '2026-12-25T10:00:00Z']]);
+  let ui = await mount(OwnErrors, {}, () => page([l('disk full'), l('disk full')])); assert.match(ui.text(), /disk fullGateway, last on .*2×/); await ui.unmount();
+  ui = await mount(OwnErrors, {}, refused); assert.match(ui.text(), /could not be read/); assert.doesNotMatch(ui.text(), /No errors/); await ui.unmount();
 });

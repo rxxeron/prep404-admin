@@ -33,6 +33,7 @@ import { ensureStaffAccessInSync } from './access-sync.ts';
 import { marksPerQuestion } from './exam-marks';
 import type { LogLine, LogQuery } from './log-lines';
 import type { AiWork } from './ai-work';
+import type { AuditRow } from './audit-changes';
 import type { PandaEvent, PandaEventInput, PandaGiftInput } from './panda';
 
 const BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/+$/, '');
@@ -2965,6 +2966,14 @@ export class AdminApiClient {
     });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to run mentor AI assistant'));
     return res.json();
+  }
+
+  /** Who changed what, newest first; `next` is the id to go on from. */
+  static async fetchChanges(q: { before?: string; actorId?: string } = {}): Promise<{ items: AuditRow[]; next: string | number | null }> {
+    const params = new URLSearchParams({ limit: '100', ...(q.before ? { before: q.before } : {}), ...(q.actorId ? { actorId: q.actorId } : {}) });
+    const res = await fetch(`${BASE_URL}/api/v2/management/audit-log?${params}`, { headers: this.getHeaders(), signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw new Error(await parseError(res, 'The changes could not be read.'));
+    const j = await res.json(); return { items: j.items ?? [], next: j.next ?? null };
   }
 
   /** What the AI did with learners' mistakes, newest first. */

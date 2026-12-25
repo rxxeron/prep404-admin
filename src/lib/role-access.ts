@@ -24,7 +24,7 @@ export const PORTAL_TAB_CATALOG: Record<Portal, ReadonlyArray<{ id: string; labe
     { id: 'battleReports', label: 'Battle Reports' },
     { id: 'applications', label: 'Applications' },
     { id: 'billing', label: 'Billing & Payments' },
-    { id: 'audit', label: 'Audit Log' },
+    { id: 'audit', label: 'Changes' },
     { id: 'logs', label: 'Logs' },
     { id: 'aiWork', label: 'AI at work' },
     { id: 'health', label: 'System Health' },

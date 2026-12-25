@@ -122,3 +122,16 @@ export function aiSummary(lines: LogLine[]): AiSummary {
   return { asked: asked.length, answered: ok.length, typicalMs: at(0.5), slowMs: at(0.95), woke: asked.filter((l) => l.data.woke === true).length,
     reasons: [...reasons].map(([words, count]) => ({ words, count })).sort((a, b) => b.count - a.count) };
 }
+
+export interface ErrorGroup { key: string; title: string; source: string; count: number; lastAt: string }
+/** The same error, whatever its numbers, times and ids: counted once with how often it came. Most often first. */
+export function groupErrors(lines: LogLine[]): ErrorGroup[] {
+  const groups = new Map<string, ErrorGroup>();
+  for (const l of lines) {
+    // nginx writes time, process and client in front of what happened
+    const title = lineTitle(l).replace(/^\d{4}\/\d\d\/\d\d [\d:]+ \[\w+\] \d+#\d+: (\*\d+ )?/, '').replace(/, client: .*?(?=, request: |$)/, '').slice(0, 220);
+    const key = `${l.source}|${title.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '#').replace(/\d+/g, '#')}`; const g = groups.get(key);
+    if (g) { g.count += 1; if (l.at > g.lastAt) g.lastAt = l.at; } else groups.set(key, { key, title, source: l.source, count: 1, lastAt: l.at });
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count || b.lastAt.localeCompare(a.lastAt));
+}
