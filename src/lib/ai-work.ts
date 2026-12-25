@@ -1,7 +1,7 @@
 /** The AI's work on learners' mistakes, step by step, in plain words. */
 import { reasonWords, seconds } from './log-lines';
 
-export interface AiStep { what: string; at: string; ms?: number; model?: string; said?: string; problem?: string; mistakes?: number; closed?: number; of?: number; reason?: string }
+export interface AiStep { what: string; at: string; ms?: number; model?: string; said?: string; problem?: string; mistakes?: number; closed?: number; of?: number; right?: number; reason?: string }
 export interface AiCheck {
   id: string; topicId: number; subjectCode: string; status: 'waiting' | 'working' | 'found' | 'unsure' | 'failed'; cause: string | null; text: { en: string; bn: string } | null;
   evidence: string[]; closed: string[]; questions: Array<{ questionId: string; stem: string; options: string[]; correct: number; chosen: number }>;
@@ -19,9 +19,9 @@ export function stepWords(s: AiStep): { who: Doer; text: string; time: string | 
   switch (s.what) {
     case 'grouped': return { who: 'Calculated', text: `${s.mistakes ?? 'Several'} wrong answers in this topic were put together`, time };
     case 'asked': return { who: 'AI', text: `Read them with the options the student chose. It says: ${said(s)}`, time };
-    case 'asked_again': return { who: 'AI', text: `Asked again from the start, without seeing its first answer. It says: ${said(s)}`, time };
-    case 'agreed': return { who: 'Calculated', text: 'Both answers agree, so the student sees the cause', time };
-    case 'not_shown': return { who: 'Calculated', text: 'No cause both answers agree on, so the student is told nothing', time };
+    case 'predicted': return { who: 'AI', text: `Tested: from the reason alone, without seeing the student’s choices, it worked out ${s.right ?? 0} of ${s.of ?? 0} of them`, time };
+    case 'proven': return { who: 'Calculated', text: 'The reason passed the test, so the student sees it', time };
+    case 'not_shown': return { who: 'Calculated', text: 'No reason passed the test, so the student is told nothing', time };
     case 'no_answer': return { who: 'AI', text: `Gave no answer: ${reasonWords(s.reason)}`, time };
     case 'closed': return { who: 'Student', text: `Got a new question right: ${s.closed} of ${s.of} mistakes closed`, time };
     case 'fixed': return { who: 'Student', text: `Got new questions right: all ${s.of} mistakes closed`, time };

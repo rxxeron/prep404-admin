@@ -67,7 +67,7 @@ export function AiWorkPanel() {
             <>
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <ConsoleStatCard label="Topics checked" value={String(t.checks)} caption={t.waiting ? `${t.waiting} waiting now` : 'Nothing is waiting'} />
-                <ConsoleStatCard label="Cause found" value={String(t.found)} caption="Both answers agreed" />
+                <ConsoleStatCard label="Cause found" value={String(t.found)} caption="Passed the prediction test" />
                 <ConsoleStatCard label="Nothing claimed" value={String(t.unsure)} caption="No clear cause" />
                 <ConsoleStatCard label="Fixed by students" value={String(t.fixed)} caption="Proved with new questions" />
               </div>

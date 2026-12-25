@@ -10,14 +10,14 @@ const at = '2026-12-26T04:00:00.000Z';
 const q = (n) => ({ questionId: `q${n}`, version: 1, stem: `Box ${n}, $F = ma$`, options: ['4', '6', '8', '9'], correct: 1, chosen: 2 });
 const check = (over = {}) => ({ id: 'c1', topicId: 7, subjectCode: 'physics', status: 'found', cause: 'formula', text: { en: 'You leave out friction.', bn: 'তুমি ঘর্ষণ বাদ দিচ্ছ।' }, evidence: ['q1', 'q2'], closed: ['q1'],
   questions: [q(1), q(2), q(3)], model: 'v4', tokens: 900, ms: 9000, createdAt: at, finishedAt: at, fixedAt: null, deniedAt: null, replaced: false,
-  steps: [{ what: 'grouped', at, mistakes: 3 }, { what: 'asked', at, ms: 6200, said: 'formula' }, { what: 'asked_again', at, ms: 4100, said: 'formula' }, { what: 'agreed', at }, { what: 'closed', at, closed: 1, of: 2 }], ...over });
+  steps: [{ what: 'grouped', at, mistakes: 3 }, { what: 'asked', at, ms: 6200, said: 'formula' }, { what: 'predicted', at, ms: 1100, right: 2, of: 3 }, { what: 'proven', at }, { what: 'closed', at, closed: 1, of: 2 }], ...over });
 const totals = { checks: 1, found: 1, unsure: 0, failed: 0, waiting: 0, fixed: 0, denied: 0 };
 const tree = { tree: [{ id: 1, code: 'physics', name: 'Physics', chapters: [{ id: 1, name: 'Dynamics', topics: [{ id: 7, code: 'n', name: 'Newton’s laws' }] }] }] };
 const api = (work) => (url) => (url.includes('/management/ai/mistake-checks') ? work() : url.includes('/curriculum/tree') ? answer(tree) : answer({}));
 
 test('a check reads as a story, and every step says who did it', async () => {
   const ui = await mount(AiWorkPanel, {}, api(() => answer({ totals, items: [check()] }))); const text = ui.text();
-  for (const words of [/Newton’s laws/, /Calculated3 wrong answers in this topic were put together/, /AIRead them with the options the student chose\. It says: wrong or incomplete formula \(6\.2 s\)/, /AIAsked again from the start/, /CalculatedBoth answers agree/, /StudentGot a new question right: 1 of 2/,
+  for (const words of [/Newton’s laws/, /Calculated3 wrong answers in this topic were put together/, /AIRead them with the options the student chose\. It says: wrong or incomplete formula \(6\.2 s\)/, /AITested: from the reason alone, .* 2 of 3 of them \(1\.1 s\)/, /CalculatedThe reason passed the test/, /StudentGot a new question right: 1 of 2/,
     /You leave out friction\./, /তুমি ঘর্ষণ/, /Chose B: 6/, /Right answer A: 4/, /Shows the cause, closed since/, /Cause found/]) assert.match(text, words);
   await ui.unmount();
 });
