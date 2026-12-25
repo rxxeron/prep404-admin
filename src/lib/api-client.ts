@@ -2969,7 +2969,7 @@ export class AdminApiClient {
 
   /** What the AI did with learners' mistakes, newest first. */
   static async fetchAiWork(): Promise<AiWork> {
-    const res = await fetch(`${BASE_URL}/api/v2/management/ai/mistake-checks?limit=30`, { headers: this.getHeaders() });
+    const res = await fetch(`${BASE_URL}/api/v2/management/ai/mistake-checks?limit=30`, { headers: this.getHeaders(), signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw new Error(await parseError(res, 'The AI’s work could not be read.'));
     return res.json();
   }
