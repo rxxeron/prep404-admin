@@ -60,7 +60,7 @@ export function AdminSidebar({
   };
 
   const query = navSearch.trim().toLowerCase();
-  const pinned = visibleNavItems.filter((i) => i.id === 'overview' || i.id === 'logs');
+  const pinned = visibleNavItems.filter((i) => i.id === 'overview' || i.id === 'logs' || i.id === 'aiWork');
   const pinnedHealth = visibleNavItems.find((i) => i.id === 'health');
 
   const filteredGroups = useMemo(() => {

@@ -69,7 +69,7 @@ export const reasonWords = (code: unknown): string => {
   return status ? `the AI server had an error (${status})` : 'something broke while it was answering';
 };
 
-const KINDS: Record<string, string> = { chat: 'Learner chat', solve: 'Explain a question', questions: 'Make or check questions', mentor: 'Help for a mentor' };
+const KINDS: Record<string, string> = { chat: 'Learner chat', solve: 'Explain a question', questions: 'Make or check questions', mentor: 'Help for a mentor', hint: 'Hint', translate: 'Translate', mistakes: 'Read a student’s mistakes' };
 export const kindWords = (kind: unknown) => KINDS[String(kind ?? '')] ?? auditWords(String(kind ?? 'question'));
 
 /** What happened, in one line. */
