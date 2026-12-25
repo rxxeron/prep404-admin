@@ -48,12 +48,14 @@ export const actorOf = (row: AuditRow) => row.actor_name || (row.actor_id ? `acc
 /** Everything a person may look for in a row. */
 export const searchText = (row: AuditRow) => [auditActionLabel(row.action), row.action, actorOf(row), whereOf(row.action), targetName(row), row.target_type, row.target_id, ...changesOf(row).flatMap((c) => [c.field, c.before, c.after])].join(' ').toLowerCase();
 /** Somebody looked something up, nothing was changed. Kept in the list, but it hides the changes. */
-export const onlyLooked = (action: string) => /(?:^|[:.])logs?[._]|[._](?:search(?:ed)?|view(?:ed)?|read|export(?:ed)?|download(?:ed)?)$/.test(action);
+export const onlyLooked = (action: string) => /(?:^|[:.])logs?[._]|(?:^|:)targets\.learner_ids$|[._](?:search(?:ed)?|lookup|view(?:ed)?|read|export(?:ed)?|download(?:ed)?)$/.test(action);
 /** Asks for older pages until there is something to see: a page can hold nothing but searches. */
 export async function pageWithChanges<T extends { items: AuditRow[]; next: unknown }>(ask: (before?: string) => Promise<T>, before?: string, most = 5): Promise<{ items: AuditRow[]; next: string | null }> {
   const items: AuditRow[] = []; let from = before;
   for (let i = 0; i < most; i++) {
-    const got = await ask(from); items.push(...got.items); from = got.next == null ? undefined : String(got.next);
+    let got: T;
+    try { got = await ask(from); } catch (e) { if (i === 0) throw e; break; }        // what was read already is shown; the button asks again from here
+    items.push(...got.items); from = got.next == null ? undefined : String(got.next);
     if (!from || items.some((r) => !onlyLooked(r.action))) break;
   }
   return { items, next: from ?? null };
