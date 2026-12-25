@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 import { auditActionLabel, auditWords } from '../lib/audit-labels';
-import { actorOf, changesOf, searchText, targetName, whereOf, type AuditRow } from '../lib/audit-changes';
+import { actorOf, changesOf, onlyLooked, pageWithChanges, searchText, targetName, whereOf, type AuditRow } from '../lib/audit-changes';
 import { ConsoleButton, EmptyState, ErrorState, LoadingRows } from './console-ui';
 
 const card = 'rounded-2xl border border-[#E2DED8] bg-white dark:border-white/[0.08] dark:bg-[#1F2937]';
@@ -22,6 +22,7 @@ export function ChangesPanel() {
   const [person, setPerson] = useState('');
   const [place, setPlace] = useState('');
   const [text, setText] = useState('');
+  const [looks, setLooks] = useState(false);
   const turn = useRef(0);
   // a person can be picked from everybody seen so far, also after the list was narrowed to one
   const [people, setPeople] = useState<Map<string, string>>(new Map());
@@ -29,9 +30,9 @@ export function ChangesPanel() {
   const load = useCallback(async (before?: string) => {
     const mine = ++turn.current; if (before) setMore(true); else setState('loading');
     try {
-      const got = await AdminApiClient.fetchChanges({ before, actorId: person || undefined });
+      const got = await pageWithChanges((from) => AdminApiClient.fetchChanges({ before: from, actorId: person || undefined }), before);
       if (mine !== turn.current) return;
-      setRows((r) => (before ? [...r, ...got.items] : got.items)); setNext(got.next == null ? null : String(got.next)); setState('ready'); setError('');
+      setRows((r) => (before ? [...r, ...got.items] : got.items)); setNext(got.next); setState('ready'); setError('');
       setPeople((p) => { const m = new Map(p); for (const r of got.items) if (r.actor_id) m.set(r.actor_id, actorOf(r)); return m; });
     } catch (e) {
       if (mine !== turn.current) return;
@@ -42,7 +43,7 @@ export function ChangesPanel() {
 
   const places = useMemo(() => [...new Set(rows.map((r) => whereOf(r.action)))].sort(), [rows]);
   const words = text.trim().toLowerCase();
-  const shown = rows.filter((r) => (!place || whereOf(r.action) === place) && (!words || searchText(r).includes(words)));
+  const shown = rows.filter((r) => (looks || !onlyLooked(r.action)) && (!place || whereOf(r.action) === place) && (!words || searchText(r).includes(words)));
 
   return (
     <div className="space-y-6">
@@ -65,6 +66,7 @@ export function ChangesPanel() {
             <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="A name, an exam, a value" className={field} />
           </label>
         </div>
+        <label className={`mt-4 inline-flex min-h-11 cursor-pointer items-center gap-3 text-sm ${quiet}`}><input type="checkbox" checked={looks} onChange={(e) => setLooks(e.target.checked)} className="h-5 w-5 accent-[#FF7A36]" />Also show when somebody only looked, like a search in the logs</label>
       </section>
 
       {error && state === 'ready' && <p role="alert" className="rounded-xl border border-amber-300/40 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-200">{error}</p>}

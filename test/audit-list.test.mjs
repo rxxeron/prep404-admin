@@ -5,7 +5,7 @@ import { answer, mount, refused } from './helpers/render.mjs';
 const { auditActionLabel } = await import('../src/lib/audit-labels.ts');
 const { ChangesPanel } = await import('../src/components/changes-panel.tsx');
 const { OwnErrors } = await import('../src/components/own-errors.tsx');
-const { changesOf, whereOf } = await import('../src/lib/audit-changes.ts');
+const { changesOf, onlyLooked, pageWithChanges, whereOf } = await import('../src/lib/audit-changes.ts');
 const { groupErrors } = await import('../src/lib/log-lines.ts');
 
 test('audit codes read as what happened', () => {
@@ -44,6 +44,19 @@ test('a change says who, what, where and what it was before; older ones are adde
   await ui.fill(ui.host.querySelector('input[type=search]'), 'daily 12'); assert.doesNotMatch(ui.text(), /Coupon created/); await ui.fill(ui.host.querySelector('input[type=search]'), '');
   await ui.fill(who, 'a1'); await ui.settle(); assert.equal(asked.at(-1).actorId, 'a1'); assert.ok([...ui.host.querySelectorAll('select')[0].options].some((o) => o.textContent === 'Omar'), 'the others can still be chosen');
   await ui.unmount();
+});
+
+test('looking something up is no change: it is left out until asked for, and older pages are read until there is one', async () => {
+  const look = (id) => row({ id, action: 'logs.search', actor_name: 'Omar', target_type: 'log', target_id: null, before: null, after: { text: 'x' } }); const asked = [];
+  const ui = await mount(ChangesPanel, {}, (url) => { const before = new URL(url, 'http://x').searchParams.get('before'); asked.push(before); return before === '8' ? page([row()], '3') : before === '9' ? page([look('8')], '8') : page([look('9')], '9'); });
+  assert.deepEqual(asked, [null, '9', '8']); assert.match(ui.text(), /Exam reschedule/); assert.doesNotMatch(ui.text(), /Logs search/);
+  await ui.click(ui.host.querySelector('input[type=checkbox]')); assert.match(ui.text(), /Logs search/); await ui.unmount();
+});
+
+test('an older page that fails does not hide what was read, and learner ids are a look too', async () => {
+  const look = (action) => row({ action, before: null, after: null }); assert.deepEqual(['targets.learner_ids', 'content:targets.learner_ids', 'learner.attempts_view', 'logs.search', 'exam.export', 'exam.publish', 'targets.update'].map(onlyLooked), [true, true, true, true, true, false, false]);
+  const got = await pageWithChanges(async (from) => { if (from) throw new Error('gone'); return { items: [look('logs.search')], next: '9' }; }); assert.deepEqual([got.items.length, got.next], [1, '9']);
+  await assert.rejects(pageWithChanges(async () => { throw new Error('gone'); }), /gone/);
 });
 
 test('no changes, and no answer, are two different things', async () => {
