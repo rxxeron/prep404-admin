@@ -1,6 +1,7 @@
 'use client';
 
 import { afterFailure, emptyMessage, shown, type LoadState } from '../lib/load-state';
+import { OwnErrors } from './own-errors';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminApiClient } from '../lib/api-client';
 
@@ -420,7 +421,7 @@ export function ObservabilityPanel() {
                 ))}
                 {(!sentryData?.issues || sentryData.issues.length === 0) && (
                   <p className="py-3 text-xs text-emerald-700 dark:text-emerald-300">
-                    {sentryData?.apiConnected ? '0 unresolved issues in Sentry.' : 'Sentry DSN configured — connect SENTRY_AUTH_TOKEN on Lightsail to stream issues inline.'}
+                    {sentryData?.apiConnected ? '0 unresolved issues in Sentry.' : 'Not connected to this page yet. The Sentry tab shows the errors from our own log.'}
                   </p>
                 )}
               </div>
@@ -575,7 +576,7 @@ export function ObservabilityPanel() {
             <div>
               <h3 className="text-sm font-bold text-[#2A1225] dark:text-white">Sentry Crashes &amp; Exceptions</h3>
               <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-400">
-                Org: <span className="font-mono">{sentryData?.org || 'prep404'}</span> · DSN: {sentryData?.dsnConfigured ? 'Configured' : 'Missing'} · API: {sentryData?.apiConnected ? 'Connected' : 'Token not set'}
+                Org: <span className="font-mono">{sentryData?.org || 'prep404'}</span> · DSN: {sentryData?.dsnConfigured ? 'Configured' : 'Missing'} · List: {sentryData?.apiConnected ? 'Connected' : 'Not connected'}
               </p>
             </div>
             <a
@@ -595,8 +596,8 @@ export function ObservabilityPanel() {
           )}
 
           {!sentryData?.apiConnected ? (
-            <p className="mt-4 text-xs text-slate-400 dark:text-slate-300">
-              Set <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono dark:bg-black/30">SENTRY_AUTH_TOKEN</code> in Lightsail <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono dark:bg-black/30">.env</code> to list unresolved issues directly inside this tab, or click <strong>Open Sentry Console ↗</strong>.
+            <p className="mt-4 text-sm text-[#5C5650] dark:text-slate-300">
+              {sentryData?.apiError ? 'Sentry did not accept our token, so its list cannot be shown here.' : 'Sentry receives our crashes, but its list is not connected to this page yet. It needs a token in the server settings.'} The console button opens it.
             </p>
           ) : sentryData.issues.length === 0 ? (
             <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-xs font-semibold text-emerald-700 dark:text-emerald-200">
@@ -633,6 +634,7 @@ export function ObservabilityPanel() {
               ))}
             </div>
           )}
+          {!sentryData?.apiConnected && <OwnErrors />}
         </section>
       )}
 
