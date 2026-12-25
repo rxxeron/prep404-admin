@@ -32,6 +32,7 @@ import { ProfileForm } from '../components/profile-form';
 import { AdminSidebar } from '../components/admin-sidebar';
 import { ObservabilityPanel } from '../components/observability-panel';
 import { LogsPanel } from '../components/logs-panel';
+import { AiWorkPanel } from '../components/ai-work-panel';
 import { EducatorApplicationsTab } from '../components/educator-applications-tab';
 import { NeedsPersonPanel } from '../components/needs-person-panel';
 import { SettingsAndCirclesTab } from '../components/settings-circles-tab';
@@ -78,6 +79,7 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: str
   { id: 'analytics', label: 'Learning analytics', caption: 'Observed activity', icon: 'chart' },
   { id: 'audit', label: 'Audit history', caption: 'Staff actions', icon: 'clock' },
   { id: 'logs', label: 'Logs', caption: 'Everything that happened, and why', icon: 'lines' },
+  { id: 'aiWork', label: 'AI at work', caption: 'What the AI read, found and got fixed', icon: 'chart' },
   { id: 'health', label: 'Grafana & Prometheus', caption: 'Live AI telemetry & system health', icon: 'chart' },
   { id: 'incidents', label: 'Exam incidents', caption: 'Live issue log', icon: 'clock' },
   { id: 'coverage', label: 'Content coverage', caption: 'Topic gaps and quality', icon: 'book' },
@@ -902,7 +904,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             })()}
             groups={(() => {
               const groups: MobileNavGroup[] = [];
-              const pinned = visibleNavItems.filter((i) => i.id === 'overview' || i.id === 'logs' || i.id === 'health');
+              const pinned = visibleNavItems.filter((i) => i.id === 'overview' || i.id === 'logs' || i.id === 'aiWork' || i.id === 'health');
               if (pinned.length) {
                 groups.push({
                   id: 'pinned',
@@ -1341,6 +1343,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
             {activeTab === 'notifications' && <NotificationStudio />}
             {activeTab === 'panda' && <PandaPanel />}
             {activeTab === 'logs' && <LogsPanel />}
+            {activeTab === 'aiWork' && <AiWorkPanel />}
             {activeTab === 'profile' && <ProfileForm key={staffUser.email} email={staffUser.email} roleLabel={staffUser.role.replace('_', ' ')} suggested={{ name: staffUser.name === staffUser.email ? '' : staffUser.name }} />}
           </main>
         </div>

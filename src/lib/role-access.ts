@@ -26,6 +26,7 @@ export const PORTAL_TAB_CATALOG: Record<Portal, ReadonlyArray<{ id: string; labe
     { id: 'billing', label: 'Billing & Payments' },
     { id: 'audit', label: 'Audit Log' },
     { id: 'logs', label: 'Logs' },
+    { id: 'aiWork', label: 'AI at work' },
     { id: 'health', label: 'System Health' },
     { id: 'incidents', label: 'Incidents' },
     { id: 'settings', label: 'Settings' },
@@ -132,6 +133,7 @@ const TAB_MODULE_REQUIREMENT: Partial<Record<AdminTab, StaffModulePermission>> =
   billing: 'billing',
   audit: 'audit',
   logs: 'audit',
+  aiWork: 'audit',
   health: 'audit',
   incidents: 'audit',
   staff: 'staff_admin',
@@ -141,7 +143,7 @@ const TAB_MODULE_REQUIREMENT: Partial<Record<AdminTab, StaffModulePermission>> =
 };
 
 export const ADMIN_TAB_IDS = [
-  'overview', 'authoring', 'pool', 'exams', 'telemetry', 'review', 'analytics', 'audit', 'logs',
+  'overview', 'authoring', 'pool', 'exams', 'telemetry', 'review', 'analytics', 'audit', 'logs', 'aiWork',
   'health', 'incidents', 'coverage', 'support', 'reports', 'aiReports', 'battleReports', 'staff', 'notifications', 'panda',
   'universities', 'learners', 'billing', 'ingestion', 'roles', 'mentoring', 'questionSets', 'applications', 'settings', 'profile',
 ] as const;
@@ -158,6 +160,7 @@ const TAB_PATHS: Record<AdminTab, string> = {
   analytics: '/analytics',
   audit: '/audit',
   logs: '/logs',
+  aiWork: '/ai-at-work',
   health: '/health',
   incidents: '/incidents',
   coverage: '/coverage',

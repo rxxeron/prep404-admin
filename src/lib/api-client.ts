@@ -32,6 +32,7 @@ import { getSupabaseBrowserClient } from './supabase-client';
 import { ensureStaffAccessInSync } from './access-sync.ts';
 import { marksPerQuestion } from './exam-marks';
 import type { LogLine, LogQuery } from './log-lines';
+import type { AiWork } from './ai-work';
 import type { PandaEvent, PandaEventInput, PandaGiftInput } from './panda';
 
 const BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4140').replace(/\/+$/, '');
@@ -2963,6 +2964,13 @@ export class AdminApiClient {
       body: JSON.stringify(input),
     });
     if (!res.ok) throw new Error(await parseError(res, 'Unable to run mentor AI assistant'));
+    return res.json();
+  }
+
+  /** What the AI did with learners' mistakes, newest first. */
+  static async fetchAiWork(): Promise<AiWork> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/ai/mistake-checks?limit=30`, { headers: this.getHeaders() });
+    if (!res.ok) throw new Error(await parseError(res, 'The AI’s work could not be read.'));
     return res.json();
   }
 
