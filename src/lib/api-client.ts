@@ -2206,6 +2206,15 @@ export class AdminApiClient {
     if (!res.ok) throw new Error(await parseError(res, 'Failed to save batch'));
   }
 
+  static async deleteBatch(code: string): Promise<{ code: string; deleted: boolean; deactivated: boolean }> {
+    const res = await fetch(`${BASE_URL}/api/v2/management/billing/batches/${encodeURIComponent(code)}`, {
+      method: 'DELETE',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(await parseError(res, 'Failed to remove batch'));
+    return res.json();
+  }
+
   static async fetchPlans(): Promise<any[]> {
     const res = await fetch(`${BASE_URL}/api/v2/management/billing/plans`, { headers: this.getHeaders() });
     if (!res.ok) throw new Error(await parseError(res, 'Failed to load plans'));

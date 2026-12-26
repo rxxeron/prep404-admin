@@ -41,7 +41,7 @@ export const CohortsPlansPanel: React.FC = () => {
   const [batchCode, setBatchCode] = useState('');
   const [batchName, setBatchName] = useState('');
   const [batchYear, setBatchYear] = useState('2027');
-  const [batchKind, setBatchKind] = useState('admission');
+  const [batchKind, setBatchKind] = useState('hsc');
 
   const [planCode, setPlanCode] = useState('');
   const [planName, setPlanName] = useState('');
@@ -153,6 +153,28 @@ export const CohortsPlansPanel: React.FC = () => {
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save batch.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteBatch = async (batch: any) => {
+    if (!window.confirm(`Remove batch "${batch.name}" (${batch.code})? Linked batches will be deactivated instead of deleted.`)) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await AdminApiClient.deleteBatch(batch.code);
+      setNotice(
+        res.deactivated
+          ? `Deactivated batch ${batch.code} (still linked to existing plans or cohorts).`
+          : `Removed batch ${batch.code}.`,
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to remove batch.');
     } finally {
       setBusy(false);
     }
@@ -320,12 +342,54 @@ export const CohortsPlansPanel: React.FC = () => {
           <h3 className="text-sm font-semibold text-white">Batches ({shown(batchState, batches.length)})</h3>
           <div className="flex flex-wrap gap-2">
             {batches.map((b) => (
-              <div key={b.code} className="rounded-xl border border-white/[0.08] bg-[#111827] px-3 py-2 text-xs">
-                <div className="font-semibold text-white">
-                  {b.name} <span className="font-mono text-[10px] text-[#FF7A36]">({b.code})</span>
+              <div
+                key={b.code}
+                className={`flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 text-xs ${
+                  b.is_active === false
+                    ? 'border-white/[0.05] bg-[#111827]/50 opacity-65'
+                    : 'border-white/[0.08] bg-[#111827]'
+                }`}
+              >
+                <div>
+                  <div className="font-semibold text-white">
+                    {b.name} <span className="font-mono text-[10px] text-[#FF7A36]">({b.code})</span>
+                    {b.kind && (
+                      <span className="ml-1.5 rounded bg-white/[0.08] px-1.5 py-0.5 text-[10px] uppercase text-slate-300">
+                        {String(b.kind).replace('_', ' ')}
+                      </span>
+                    )}
+                    {b.is_active === false && (
+                      <span className="ml-1.5 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] text-rose-300">
+                        Inactive
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    {b.cohort_count ?? 0} cohorts · {b.active_learners ?? 0} enrolled
+                  </div>
                 </div>
-                <div className="text-[11px] text-slate-400">
-                  {b.cohort_count ?? 0} cohorts · {b.active_learners ?? 0} enrolled
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setBatchCode(b.code);
+                      setBatchName(b.name);
+                      setBatchYear(b.target_year ? String(b.target_year) : '');
+                      setBatchKind(b.kind || 'hsc');
+                    }}
+                    className="rounded-lg border border-white/[0.12] px-2 py-1 text-[11px] font-semibold text-slate-200 hover:border-[#FF7A36]/50 disabled:opacity-50"
+                  >
+                    {b.is_active === false ? 'Restore' : 'Edit'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleDeleteBatch(b)}
+                    className="rounded-lg border border-rose-400/25 bg-rose-500/10 px-2 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+                  >
+                    Remove
+                  </button>
                 </div>
               </div>
             ))}
@@ -335,14 +399,14 @@ export const CohortsPlansPanel: React.FC = () => {
               required
               value={batchCode}
               onChange={(e) => setBatchCode(e.target.value.toUpperCase())}
-              placeholder="Code (ENG_2027)"
+              placeholder="Code (SSC_2027 / HSC_2028)"
               className="h-10 rounded-xl border border-white/[0.1] bg-[#111827] px-3 font-mono text-xs text-white"
             />
             <input
               required
               value={batchName}
               onChange={(e) => setBatchName(e.target.value)}
-              placeholder="Engineering 2027 Bootcamp"
+              placeholder="SSC 2027 / HSC 2028"
               className="h-10 rounded-xl border border-white/[0.1] bg-[#111827] px-3 text-xs text-white"
             />
             <input
@@ -359,6 +423,7 @@ export const CohortsPlansPanel: React.FC = () => {
               onChange={(e) => setBatchKind(e.target.value)}
               className="h-10 rounded-xl border border-white/[0.1] bg-[#111827] px-3 text-xs text-white"
             >
+              <option value="ssc">SSC</option>
               <option value="hsc">HSC</option>
               <option value="admission">Admission</option>
               <option value="private_university">Private University</option>
