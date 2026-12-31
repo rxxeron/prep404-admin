@@ -13,7 +13,7 @@ export function RolesPermissionsTab({ currentRole }: { currentRole: string }) {
       <header className="max-w-3xl space-y-2 text-sm text-[#7A6470] dark:text-slate-400">
         <h2 id="roles-heading" className="font-display text-2xl font-bold text-[#2A1225] dark:text-white">Roles &amp; permissions</h2>
         <p>Access is given in the Staff directory by ticking tabs. A ticked tab allows only the work that tab has buttons for, and the server checks it.</p>
-        <p>A role counts only for people whose tabs were never chosen. A super admin always has everything.</p>
+        <p>A role counts only for people whose tabs were never chosen. The table shows the areas a role works in; some roles can also open a few overview pages. A super admin always has everything.</p>
         <p>Questions: only the Review Queue tab approves them, and nobody approves a question they wrote. A super admin may.</p>
       </header>
       <div className="overflow-x-auto rounded-2xl border border-[#F1E4D6] bg-white p-4 dark:border-white/[0.08] dark:bg-[#1A0E18]">

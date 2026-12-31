@@ -84,6 +84,12 @@ test('when the access check fails nobody but a super admin sees a section', asyn
   assert.deepEqual(withoutCheckedAccess({ role: 'super_admin' }), { role: 'super_admin' });
 });
 
+test('approving goes with the Review Queue tab, however it was given', async () => {
+  const { canReviewQuestions } = await import('../src/lib/role-access.ts');
+  assert.equal(canReviewQuestions({ role: 'question_setter', permissions: ['questions'], access: null }), true); assert.equal(canReviewQuestions({ role: 'question_setter', access: null }), false);
+  assert.equal(canReviewQuestions({ role: 'reviewer', access: null }), true); assert.equal(canReviewQuestions({ role: 'analyst', permissions: ['questions'], access: { admin: ['pool'] } }), false);
+});
+
 test('the roles page shows the eight real roles and what the server allows', async () => {
   const { mount, answer } = await import('./helpers/render.mjs'); const { RolesPermissionsTab } = await import('../src/components/roles-permissions-tab.tsx');
   const view = await mount(RolesPermissionsTab, { currentRole: 'super_admin' }, () => answer({}));

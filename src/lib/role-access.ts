@@ -203,9 +203,6 @@ export const EXAM_SCHEDULER_ROLES: ReadonlySet<StaffRole> = new Set([
 export const LEARNER_SUPPORT_ROLES: ReadonlySet<StaffRole> = new Set([
   'support', 'finance', 'admin', 'super_admin',
 ]);
-export const REVIEW_ROLES: ReadonlySet<StaffRole> = new Set([
-  'reviewer', 'content_lead', 'admin', 'super_admin',
-]);
 
 const V2_TO_UI_ROLE: Record<string, StaffRole> = {
   super_admin: 'super_admin',
@@ -324,12 +321,9 @@ export function canViewExamResults(user: Pick<StaffUser, 'role' | 'access'>): bo
   return EXAM_SCHEDULER_ROLES.has(user.role);
 }
 
-export function canReviewQuestions(user: Pick<StaffUser, 'role' | 'access'>): boolean {
-  if (user.role === 'super_admin') return true;
-  if (user.access != null) {
-    return Boolean(user.access.admin?.includes('review'));
-  }
-  return REVIEW_ROLES.has(user.role);
+/** Whoever has the Review Queue tab, however it was given. */
+export function canReviewQuestions(user: Pick<StaffUser, 'role' | 'access'> & Partial<Pick<StaffUser, 'permissions'>>): boolean {
+  return canAccessAdminTab(user.role, 'review', user.permissions, user.access);
 }
 
 const LEGACY_MENTOR_ROLES = new Set<StaffRole>(['question_setter', 'reviewer', 'content_lead', 'admin']);
