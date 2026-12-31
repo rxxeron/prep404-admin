@@ -22,11 +22,10 @@ test('super admins can access every admin section', () => {
 });
 
 test('staff roles only receive their assigned workspace sections', () => {
-  assert.deepEqual(tabsFor('setter'), ['overview', 'authoring', 'pool', 'exams', 'analytics', 'coverage', 'universities', 'mentoring', 'questionSets']);
-  assert.deepEqual(tabsFor('moderator'), ['overview', 'authoring', 'pool', 'exams', 'review', 'analytics', 'coverage', 'reports', 'aiReports', 'battleReports', 'universities', 'learners', 'mentoring', 'questionSets']);
-  assert.deepEqual(tabsFor('scheduler'), ['overview', 'pool', 'exams', 'telemetry', 'analytics', 'incidents', 'coverage', 'notifications', 'universities', 'learners']);
+  assert.deepEqual(tabsFor('question_setter'), ['overview', 'authoring', 'pool', 'analytics', 'coverage']);
+  assert.equal(canAccessAdminTab('content_lead', 'ingestion'), true); assert.equal(canAccessAdminTab('reviewer', 'ingestion'), false); assert.equal(canAccessAdminTab('content_lead', 'roles'), false);
   assert.deepEqual(tabsFor('support'), ['support', 'reports', 'aiReports', 'battleReports', 'learners', 'billing', 'mentoring', 'applications']);
-  assert.deepEqual(tabsFor('finance'), ['overview', 'analytics', 'learners', 'billing']);
+  assert.deepEqual(tabsFor('finance'), ['overview', 'support', 'billing']);
   assert.equal(canAccessAdminTab('admin', 'billing'), true);
   assert.equal(canAccessAdminTab('admin', 'staff'), false);
   assert.equal(canAccessAdminTab('admin', 'roles'), false);
@@ -44,14 +43,14 @@ test('all 8 real backend roles round-trip losslessly', () => {
 });
 
 test('unknown roles and tabs are denied', () => {
-  assert.equal(isStaffRole('owner'), false);
+  for (const name of ['owner', 'setter', 'moderator', 'scheduler']) assert.equal(isStaffRole(name), false, name);
   assert.equal(canAccessAdminTab('owner', 'overview'), false);
   assert.equal(canAccessAdminTab('super_admin', 'unknown'), false);
 });
 
 test('default workspace lands support staff in their queue', () => {
   assert.equal(defaultWorkspaceTab('support'), 'support');
-  assert.equal(defaultWorkspaceTab('setter'), 'overview');
+  assert.equal(defaultWorkspaceTab('question_setter'), 'overview');
 });
 
 test('every admin tab has a matching direct route and the special report paths round-trip', () => {
@@ -65,22 +64,28 @@ test('every admin tab has a matching direct route and the special report paths r
 });
 
 test('custom staff module permissions override role defaults for tab access and landing tab', () => {
-  assert.equal(canAccessAdminTab('setter', 'universities', null), true);
-  assert.equal(canAccessAdminTab('setter', 'universities', ['stats', 'blueprints']), true);
-  assert.equal(canAccessAdminTab('setter', 'authoring', ['stats', 'blueprints']), false);
-  assert.equal(canAccessAdminTab('setter', 'universities', ['exams']), false);
-  assert.equal(defaultWorkspaceTab('setter', ['exams']), 'exams');
+  assert.equal(canAccessAdminTab('question_setter', 'universities', null), false);
+  assert.equal(canAccessAdminTab('question_setter', 'universities', ['stats', 'blueprints']), true);
+  assert.equal(canAccessAdminTab('question_setter', 'authoring', ['stats', 'blueprints']), false);
+  assert.equal(canAccessAdminTab('question_setter', 'universities', ['exams']), false);
+  assert.equal(defaultWorkspaceTab('question_setter', ['exams']), 'exams');
   assert.equal(defaultWorkspaceTab('support', ['blueprints', 'stats']), 'overview');
-  assert.deepEqual(defaultModulesForRole('setter'), ['questions', 'blueprints', 'exams', 'stats']);
+  assert.deepEqual(defaultModulesForRole('finance'), ['billing', 'support', 'stats']);
 });
 
 test('when the access check fails nobody but a super admin sees a section', async () => {
   const { withoutCheckedAccess } = await import('../src/lib/role-access.ts');
-  for (const role of ['admin', 'moderator', 'support', 'analyst']) {
+  for (const role of ['admin', 'content_lead', 'support', 'analyst']) {
     const user = withoutCheckedAccess({ role });
     assert.equal(user.accessUnchecked, true);
     for (const tab of ['overview', 'pool', 'learners', 'billing', 'audit', 'staff']) assert.equal(canAccessAdminTab(role, tab, user.permissions, user.access), false, `${role} ${tab}`);
     assert.equal(canAccessAdminTab(role, 'profile', user.permissions, user.access), true);
   }
   assert.deepEqual(withoutCheckedAccess({ role: 'super_admin' }), { role: 'super_admin' });
+});
+
+test('the roles page shows the eight real roles and what the server allows', async () => {
+  const { mount, answer } = await import('./helpers/render.mjs'); const { RolesPermissionsTab } = await import('../src/components/roles-permissions-tab.tsx');
+  const view = await mount(RolesPermissionsTab, { currentRole: 'super_admin' }, () => answer({}));
+  const rows = [...view.host.querySelectorAll('tbody tr')]; assert.equal(rows.length, 8); assert.match(rows[0].textContent, /Super admin \(you\)(Yes){10}/); assert.match(rows[3].textContent, /Question setterYes(No){9}/);
 });
