@@ -34,6 +34,7 @@ export const PORTAL_TAB_CATALOG: Record<Portal, ReadonlyArray<{ id: string; labe
   staff: [
     { id: 'classes', label: 'Classes & Assignments' },
     { id: 'setter', label: 'Question Setter Studio' },
+    { id: 'curriculum', label: 'Subjects, Chapters & Topics' },
     { id: 'blueprints', label: 'University Blueprints' },
     { id: 'questionSets', label: 'Model Tests & Papers' },
     { id: 'exams', label: 'Exam Scheduler & Topics' },
@@ -379,7 +380,7 @@ export function defaultPortalAccessForRole(
   );
   const staffTabs: string[] = [];
   if (modules.has('classrooms')) staffTabs.push('classes');
-  if (modules.has('questions')) staffTabs.push('setter');
+  if (modules.has('questions')) staffTabs.push('setter', 'curriculum');
   if (modules.has('blueprints')) staffTabs.push('blueprints');
   if (modules.has('questions') || modules.has('exams')) staffTabs.push('questionSets');
   if (modules.has('exams')) staffTabs.push('exams');
