@@ -6,11 +6,7 @@ export type StaffRole =
   | 'reviewer'
   | 'support'
   | 'finance'
-  | 'analyst'
-  // Legacy aliases retained for backward-compatible type checks
-  | 'setter'
-  | 'moderator'
-  | 'scheduler';
+  | 'analyst';
 
 export interface BillingReviewItem {
   id: string;

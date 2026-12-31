@@ -70,7 +70,7 @@ const NAV_ITEMS: Array<{ id: AdminTab; label: string; caption: string; icon: str
   { id: 'panda', label: 'Panda events', caption: 'Study events, prizes and gifts', icon: 'grid' },
   { id: 'authoring', label: 'Question setter', caption: 'Bangla + English stems, learner preview', icon: 'edit' },
   { id: 'ingestion', label: 'Data ingestion', caption: 'Papers, scans and spreadsheets into the bank', icon: 'book' },
-  { id: 'roles', label: 'Roles & permissions', caption: '14 roles, 4 groups, scoped access', icon: 'grid' },
+  { id: 'roles', label: 'Roles & permissions', caption: 'What each role and tab allows', icon: 'grid' },
   { id: 'pool', label: 'Question bank', caption: 'Browse content', icon: 'book' },
   { id: 'questionSets', label: 'Model tests & papers', caption: 'Private-university sets into exams', icon: 'exam' },
   { id: 'exams', label: 'Exam operations', caption: 'Schedule and monitor', icon: 'exam' },
@@ -1425,7 +1425,7 @@ export default function AdminDashboardPage({ initialTab = 'overview' }: { initia
           setInspectorNote('');
         }}
         footerActions={
-          inspectorType === 'questionReview' && (inspectorItem?.status === 'under_review' || inspectorItem?.reviewStatus === 'under_review') ? (
+          inspectorType === 'questionReview' && canReview && (inspectorItem?.status === 'under_review' || inspectorItem?.reviewStatus === 'under_review') ? (
             <>
               <button
                 type="button"

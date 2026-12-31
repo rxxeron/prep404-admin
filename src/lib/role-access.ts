@@ -1,5 +1,4 @@
 import type { Portal, PortalAccess, PortalAccessChoice, StaffModulePermission, StaffRole, StaffUser } from '../types/admin';
-import { can, designRoleFor, grantFor, type Permission } from './rbac.ts';
 
 export const PORTAL_TAB_CATALOG: Record<Portal, ReadonlyArray<{ id: string; label: string }>> = {
   admin: [
@@ -92,6 +91,7 @@ export const STAFF_MODULE_PERMISSIONS: Array<{
   { id: 'staff_admin', label: 'Staff Directory', description: 'Inspect staff accounts & roles' },
 ];
 
+/** The same list as DEFAULT_ROLE_PERMISSIONS in the backend (packages/platform/src/http.ts), which is the one that decides. */
 export const DEFAULT_ROLE_MODULES: Record<StaffRole, readonly StaffModulePermission[]> = {
   super_admin: STAFF_MODULE_PERMISSIONS.map((m) => m.id),
   admin: ['questions', 'blueprints', 'exams', 'stats', 'classrooms', 'learners', 'support', 'billing', 'audit'],
@@ -99,12 +99,8 @@ export const DEFAULT_ROLE_MODULES: Record<StaffRole, readonly StaffModulePermiss
   question_setter: ['questions'],
   reviewer: ['questions', 'stats'],
   support: ['support', 'learners', 'billing', 'stats'],
-  finance: ['billing', 'learners', 'stats'],
+  finance: ['billing', 'support', 'stats'],
   analyst: ['stats', 'blueprints', 'exams', 'learners'],
-  // Legacy aliases
-  setter: ['questions', 'blueprints', 'exams', 'stats'],
-  moderator: ['questions', 'blueprints', 'exams', 'stats', 'learners', 'support'],
-  scheduler: ['stats', 'blueprints', 'exams', 'learners', 'audit'],
 };
 
 export function defaultModulesForRole(role: StaffRole): StaffModulePermission[] {
@@ -199,16 +195,13 @@ export function adminTabForSection(section: string): AdminTab | null {
 }
 
 export const QUESTION_AUTHOR_ROLES: ReadonlySet<StaffRole> = new Set([
-  'question_setter', 'content_lead', 'admin', 'super_admin', 'setter', 'moderator',
+  'question_setter', 'content_lead', 'admin', 'super_admin',
 ]);
 export const EXAM_SCHEDULER_ROLES: ReadonlySet<StaffRole> = new Set([
-  'content_lead', 'analyst', 'admin', 'super_admin', 'scheduler', 'moderator',
+  'content_lead', 'analyst', 'admin', 'super_admin',
 ]);
 export const LEARNER_SUPPORT_ROLES: ReadonlySet<StaffRole> = new Set([
   'support', 'finance', 'admin', 'super_admin',
-]);
-export const REVIEW_ROLES: ReadonlySet<StaffRole> = new Set([
-  'reviewer', 'content_lead', 'admin', 'super_admin', 'moderator',
 ]);
 
 const V2_TO_UI_ROLE: Record<string, StaffRole> = {
@@ -231,10 +224,6 @@ const UI_TO_V2_ROLE: Record<StaffRole, string> = {
   support: 'support',
   finance: 'finance',
   analyst: 'analyst',
-  // Legacy aliases
-  moderator: 'content_lead',
-  setter: 'question_setter',
-  scheduler: 'analyst',
 };
 
 export function mapV2StaffRole(value: unknown): StaffRole | null {
@@ -253,34 +242,19 @@ export function mapUiRoleToV2(role: StaffRole | string): string {
 const ROLE_TABS: Record<StaffRole, ReadonlySet<AdminTab>> = {
   super_admin: new Set(ADMIN_TAB_IDS),
   admin: new Set(ADMIN_TAB_IDS.filter((t) => t !== 'staff' && t !== 'roles')),
-  content_lead: new Set(['overview', 'authoring', 'pool', 'exams', 'review', 'analytics', 'coverage', 'reports', 'aiReports', 'battleReports', 'universities', 'learners', 'mentoring']),
+  content_lead: new Set(['overview', 'authoring', 'pool', 'ingestion', 'exams', 'review', 'analytics', 'coverage', 'reports', 'aiReports', 'battleReports', 'universities', 'learners', 'mentoring']),
   question_setter: new Set(['overview', 'authoring', 'pool', 'analytics', 'coverage']),
   reviewer: new Set(['overview', 'pool', 'review', 'analytics', 'coverage', 'reports']),
   support: new Set(['support', 'learners', 'billing', 'reports', 'aiReports', 'battleReports', 'mentoring', 'applications']),
-  finance: new Set(['overview', 'billing', 'learners', 'analytics']),
+  finance: new Set(['overview', 'billing', 'support']),
   analyst: new Set(['overview', 'exams', 'telemetry', 'analytics', 'coverage', 'universities', 'learners']),
-  // Legacy aliases
-  setter: new Set(['overview', 'authoring', 'pool', 'exams', 'analytics', 'coverage', 'universities', 'mentoring', 'questionSets']),
-  moderator: new Set(['overview', 'authoring', 'pool', 'exams', 'review', 'analytics', 'coverage', 'reports', 'aiReports', 'battleReports', 'universities', 'learners', 'mentoring', 'questionSets']),
-  scheduler: new Set(['overview', 'pool', 'exams', 'telemetry', 'analytics', 'incidents', 'coverage', 'notifications', 'universities', 'learners']),
 };
 
-const ALL_ACCEPTED_ROLES: ReadonlySet<string> = new Set([
-  ...STAFF_ROLES,
-  'setter',
-  'moderator',
-  'scheduler',
-]);
+const ALL_ACCEPTED_ROLES: ReadonlySet<string> = new Set(STAFF_ROLES);
 
 export function isStaffRole(value: unknown): value is StaffRole {
   return typeof value === 'string' && ALL_ACCEPTED_ROLES.has(value);
 }
-
-/** Tabs added with the Admin Studio redesign are gated purely by the RBAC permission map. */
-const PERMISSION_TABS: Partial<Record<AdminTab, Permission>> = {
-  ingestion: 'data.ingest',
-  roles: 'users.manage',
-};
 
 export function canAccessAdminTab(
   role: string,
@@ -298,14 +272,6 @@ export function canAccessAdminTab(
     const req = TAB_MODULE_REQUIREMENT[tab as AdminTab];
     return req ? customPermissions.includes(req) : false;
   }
-  const permission = PERMISSION_TABS[tab as AdminTab];
-  if (tab === 'roles') {
-    // Only super_admin (or explicit staff_admin custom permission above) may manage People & Access / Roles.
-    if (role === 'admin') return false;
-    const design = designRoleFor(role);
-    return design != null && grantFor(design, 'users.manage')?.scope === 'any';
-  }
-  if (permission) return can({ role }, permission);
   return ROLE_TABS[role].has(tab as AdminTab);
 }
 
@@ -355,15 +321,12 @@ export function canViewExamResults(user: Pick<StaffUser, 'role' | 'access'>): bo
   return EXAM_SCHEDULER_ROLES.has(user.role);
 }
 
-export function canReviewQuestions(user: Pick<StaffUser, 'role' | 'access'>): boolean {
-  if (user.role === 'super_admin') return true;
-  if (user.access != null) {
-    return Boolean(user.access.admin?.includes('review'));
-  }
-  return REVIEW_ROLES.has(user.role);
+/** Whoever has the Review Queue tab, however it was given. */
+export function canReviewQuestions(user: Pick<StaffUser, 'role' | 'access'> & Partial<Pick<StaffUser, 'permissions'>>): boolean {
+  return canAccessAdminTab(user.role, 'review', user.permissions, user.access);
 }
 
-const LEGACY_MENTOR_ROLES = new Set<StaffRole>(['question_setter', 'reviewer', 'content_lead', 'admin', 'setter', 'moderator']);
+const LEGACY_MENTOR_ROLES = new Set<StaffRole>(['question_setter', 'reviewer', 'content_lead', 'admin']);
 
 /** Pre-ticks the portals and tabs an older role-based account already receives. */
 export function defaultPortalAccessForRole(
