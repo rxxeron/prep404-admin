@@ -19,7 +19,7 @@ test('PORTAL_TAB_CATALOG matches backend tabs and excludes super-admin-only tabs
   assert.equal(PORTAL_TAB_CATALOG.admin.some((t) => t.id === 'staff' || t.id === 'roles'), false);
   assert.deepEqual(
     PORTAL_TAB_CATALOG.staff.map((t) => t.id),
-    ['classes', 'setter', 'blueprints', 'questionSets', 'exams', 'cohorts', 'stats'],
+    ['classes', 'setter', 'curriculum', 'blueprints', 'questionSets', 'exams', 'cohorts', 'stats'],
   );
   assert.deepEqual(
     PORTAL_TAB_CATALOG.mentor.map((t) => t.id),
